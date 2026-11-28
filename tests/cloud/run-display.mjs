@@ -294,6 +294,14 @@ function deviceReport({ doc, bateria = 87, volts = 3.91, versao = '1.8.0', falha
 await step('a tela grava a bateria sem login, só com os campos certos', async () => {
   assert(published, 'sem config.json publicado');
   const doc = published.relatorio_doc;
+  // Sem o registro criado por uma pessoa da casa, o aparelho não consegue gravar (nada de códigos inventados).
+  const before = await deviceReport({ doc });
+  assert(before.status === 403, `sem o registro da casa deveria ser recusado (HTTP ${before.status})`);
+  const otherCode = doc.replace(CODE, newPublishCode());
+  assert((await deviceReport({ doc: otherCode })).status === 403, 'código inventado deveria ser recusado');
+  // Uma pessoa da casa cria o registro (o app faz isso ao abrir Configurações → Tela e-ink).
+  await cloud.ensureScreenStatus(hid, CODE);
+  await cloud.ensureScreenStatus(hid, CODE); // de novo: não apaga nada
   const ok = await deviceReport({ doc });
   assert(ok.status === 200, `gravação do aparelho recusada: HTTP ${ok.status} ${await ok.text()}`);
   const saved = (await adminList(`households/${hid}/telaStatus`)).find((d) => d.name.endsWith(`/telaStatus/${CODE}`));

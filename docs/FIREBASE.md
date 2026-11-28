@@ -83,9 +83,10 @@ por `allow create: if canCreateHousehold(casa);`, publique, crie a casa no app (
 > regras da versão 1.4 (a conta de tela só lê).
 >
 > **Versão 1.8 (bateria da tela no app):** publique as regras de novo. Elas passam a deixar a
-> **própria tela e-ink** gravar, sem login, um único registro com a bateria e a versão do programa
+> **própria tela e-ink** atualizar, sem login, um único registro com a bateria e a versão do programa
 > (`households/{casa}/telaStatus/{código}`, só esses campos, com a hora do servidor; o código é o
-> do endereço secreto da imagem). Sem isso o resto continua igual; só Configurações → Tela e-ink
+> do endereço secreto da imagem). Esse registro é **criado pelo app** de uma pessoa da casa ao abrir
+> Configurações → Tela e-ink (a tela não cria registros: ninguém de fora consegue inventar códigos). Sem isso o resto continua igual; só Configurações → Tela e-ink
 > fica em "A tela ainda não mandou notícia". Se você ativou o **App Check com "Aplicar"** no
 > Firestore, a tela não consegue gravar (ela não tem como passar no App Check): a bateria não aparece
 > no app, mas a tela continua funcionando.

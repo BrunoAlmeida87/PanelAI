@@ -15,7 +15,8 @@ rules_version = '2';
 //  - Contas de tela (viewerEmails, ex.: a conta que gera a imagem do display
 //    no GitHub) só LEEM: não gravam nada e não mexem na casa. Só o responsável
 //    adiciona ou remove contas de tela.
-//  - A tela e-ink grava só a própria situação (bateria) em telaStatus/{código}.
+//  - A tela e-ink só atualiza a própria situação (bateria) em telaStatus/{código},
+//    num registro criado antes por uma pessoa da casa.
 //  - Ninguém de fora das listas vê nada.
 
 service cloud.firestore {
@@ -91,23 +92,26 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // Situação da tela e-ink (bateria, versão do programa, última notícia),
-      // gravada pelo PRÓPRIO APARELHO, sem login, pela API REST do Firestore.
-      // O id do documento é o código secreto do endereço da imagem (só o
-      // aparelho e a casa sabem). Só aceita estes campos, com a hora do servidor.
+      // Situação da tela e-ink (bateria, versão do programa, última notícia).
+      // O registro é CRIADO pelo app de uma pessoa da casa (ao abrir Configurações →
+      // Tela e-ink), com o código secreto do endereço da imagem como id. Depois, o
+      // PRÓPRIO APARELHO só ATUALIZA esse registro, sem login, pela API REST do
+      // Firestore. Assim ninguém de fora cria registros com códigos inventados.
+      // Só aceita estes campos, com a hora do servidor.
       // Quem lê: as pessoas da casa e a conta de tela (regra geral logo abaixo).
+      function validTelaStatus(d) {
+        return d.keys().hasOnly(['bateria', 'volts', 'versao', 'falhas', 'em'])
+          && d.bateria is int && d.bateria >= -1 && d.bateria <= 100
+          && d.volts is number && d.volts >= 0 && d.volts <= 9
+          && d.versao is string && d.versao.size() <= 20
+          && d.falhas is int && d.falhas >= 0 && d.falhas <= 99
+          && d.em == request.time;
+      }
       match /telaStatus/{codigo} {
-        allow create, update: if codigo.matches('^[A-Za-z0-9]{24,64}$')
-          && exists(/databases/$(database)/documents/households/$(casa))
-          && request.resource.data.keys().hasOnly(['bateria', 'volts', 'versao', 'falhas', 'em'])
-          && request.resource.data.bateria is int
-          && request.resource.data.bateria >= -1 && request.resource.data.bateria <= 100
-          && request.resource.data.volts is number
-          && request.resource.data.volts >= 0 && request.resource.data.volts <= 9
-          && request.resource.data.versao is string && request.resource.data.versao.size() <= 20
-          && request.resource.data.falhas is int
-          && request.resource.data.falhas >= 0 && request.resource.data.falhas <= 99
-          && request.resource.data.em == request.time;
+        allow create: if isMember(casa)
+          && codigo.matches('^[A-Za-z0-9]{24,64}$')
+          && validTelaStatus(request.resource.data);
+        allow update: if validTelaStatus(request.resource.data);
       }
 
       // Dados do app: um documento por registro, com o JSON em "v".

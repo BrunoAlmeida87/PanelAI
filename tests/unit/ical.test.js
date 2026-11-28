@@ -85,3 +85,32 @@ describe('agendas do Google (iCal)', () => {
     expect(sem[0].title).toBe('Ocupado');
   });
 });
+
+describe('agendas do Google: repetições antigas e horário de verão', () => {
+  it('evento diário desde 2010 continua aparecendo hoje (o limite vale só para a janela pedida)', () => {
+    const text = ics(['UID:velho', 'DTSTART;TZID=America/Sao_Paulo:20100101T080000', 'RRULE:FREQ=DAILY', 'SUMMARY:Remédio diário']);
+    const got = parseICal(text, { timeZone: SP, from: '2026-12-01', to: '2026-12-31' });
+    expect(got).toHaveLength(31);
+    expect(got[0]).toMatchObject({ date: '2026-12-01', time: '08:00' });
+    // COUNT continua contando desde o começo: 10 vezes a partir de 2010 não chegam a 2026.
+    const count = ics(['UID:c', 'DTSTART;VALUE=DATE:20100101', 'RRULE:FREQ=DAILY;COUNT=10', 'SUMMARY:Dez dias']);
+    expect(parseICal(count, { timeZone: SP, from: '2026-12-01', to: '2026-12-31' })).toEqual([]);
+  });
+
+  it('cada ocorrência é convertida no seu dia (horário de verão de Nova York)', () => {
+    // 9h em Nova York: 10h em São Paulo com horário de verão lá (26/10), 11h depois que acaba (02/11).
+    const text = ics(['UID:ny', 'DTSTART;TZID=America/New_York:20261026T090000', 'RRULE:FREQ=WEEKLY;COUNT=2', 'SUMMARY:Reunião NY']);
+    expect(parseICal(text, { timeZone: SP, from: '2026-10-01', to: '2026-11-30' }).map((e) => `${e.date} ${e.time}`)).toEqual([
+      '2026-10-26 10:00',
+      '2026-11-02 11:00',
+    ]);
+  });
+
+  it('noite em outro fuso pode cair no dia seguinte na casa', () => {
+    const text = ics(['UID:t', 'DTSTART;TZID=America/Los_Angeles:20261203T210000', 'RRULE:FREQ=WEEKLY;COUNT=2', 'SUMMARY:Jogo']);
+    expect(parseICal(text, { timeZone: SP, from: '2026-12-01', to: '2026-12-31' }).map((e) => `${e.date} ${e.time}`)).toEqual([
+      '2026-12-04 02:00',
+      '2026-12-11 02:00',
+    ]);
+  });
+});

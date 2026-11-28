@@ -374,6 +374,19 @@ export function startSync(householdId, { onChanges, onHousehold, onPending, onEr
 }
 
 /**
+ * Cria o registro da situação da tela (vazio: sem versão = "ainda não deu notícia"), se ainda
+ * não existe. Só uma pessoa da casa pode criar (firestore.rules); o aparelho só atualiza.
+ */
+export async function ensureScreenStatus(householdId, code) {
+  init();
+  const ref = doc(db, HOUSEHOLDS, householdId, 'telaStatus', code);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) tx.set(ref, { bateria: -1, volts: 0, versao: '', falhas: 0, em: serverTimestamp() });
+  });
+}
+
+/**
  * Ouve a situação da tela e-ink (bateria, última notícia, versão), que o próprio
  * aparelho grava em households/<casa>/telaStatus/<código> (fora das coleções
  * sincronizadas: não entra no estado do app nem nos backups).

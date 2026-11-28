@@ -158,9 +158,12 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   UNTIL, BYDAY, BYMONTHDAY, EXDATE, RECURRENCE-ID, CANCELLED) e guarda em `s.externalEvents` (só memória).
   O `#panelai-publicacao` expõe `calendars` e `agendas` (`'pendente'` ou nº de eventos). No app, os eventos
   do Google **não** aparecem (só na tela e-ink).
-- **Bateria no app (1.8.0):** a tela grava, **sem login**, pela API REST do Firestore (`documents:commit`,
-  sem chave de API) em `households/{casa}/telaStatus/{código}` só `bateria, volts, versao, falhas, em`
-  (= hora do servidor) — regra própria em `firestore.rules` (**o dono precisa publicar as regras**). Manda
+- **Bateria no app (1.8.0):** a tela **atualiza**, **sem login**, pela API REST do Firestore (`documents:commit`,
+  sem chave de API) `households/{casa}/telaStatus/{código}` só com `bateria, volts, versao, falhas, em`
+  (= hora do servidor) — regra própria em `firestore.rules` (**o dono precisa publicar as regras**). Quem
+  **cria** o registro é uma pessoa da casa (`ensureScreenStatus`, ao abrir Ajustes → Tela e-ink; versão
+  vazia = "ainda não deu notícia"): sem isso, qualquer um com o id da casa criaria registros com códigos
+  inventados (achado do Codex no PR #9). Manda
   ao redesenhar e no máximo a cada 3 h (`relatar_agora`). Endereço vem do `config.json`
   (`reportEndpoint` em schedule.js; o `#panelai-publicacao` expõe `report`). O app lê com
   `watchScreenStatus` (fora das coleções sincronizadas) e mostra em Ajustes → Tela e-ink

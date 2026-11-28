@@ -190,7 +190,8 @@ function ScreenHealth({ code, now }) {
         <BatteryMedium size={18} />
         <span>
           A tela ainda não mandou notícia. Ela manda a bateria a partir do programa 1.8.0 (instale pelo botão <strong>Instalar o programa na tela</strong>,
-          mais abaixo) e depois de as regras do Firebase serem publicadas de novo (docs/FIREBASE.md, versão 1.8).
+          mais abaixo) e depois de as regras do Firebase serem publicadas de novo (docs/FIREBASE.md, versão 1.8). Esta página já
+          deixou o registro da tela pronto para ela.
         </span>
       </div>
     );
@@ -236,8 +237,11 @@ function useScreenStatus(code) {
     let alive = true;
     setRaw(undefined);
     import('../../cloud/session.js')
-      .then(({ watchScreenStatus }) => {
-        if (alive) off = watchScreenStatus(code, setRaw);
+      .then(({ ensureScreenStatus, watchScreenStatus }) => {
+        if (!alive) return;
+        // O aparelho só atualiza o registro: quem cria é uma pessoa da casa (firestore.rules).
+        ensureScreenStatus(code);
+        off = watchScreenStatus(code, setRaw);
       })
       .catch(() => alive && setRaw(null));
     return () => {

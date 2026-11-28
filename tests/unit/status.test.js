@@ -25,12 +25,15 @@ describe('situação da tela e-ink', () => {
   });
 
   it('avisa bateria fraca e tela sumida', () => {
-    expect(screenStatusSummary({ bateria: 64, em: NOW - H }, NOW).level).toBe('ok');
-    expect(screenStatusSummary({ bateria: LOW_BATTERY - 1, em: NOW - H }, NOW).level).toBe('low');
-    expect(screenStatusSummary({ bateria: LOW_BATTERY, em: NOW - H }, NOW).level).toBe('ok');
-    expect(screenStatusSummary({ bateria: 90, em: NOW - (STALE_HOURS + 1) * H }, NOW).level).toBe('stale');
+    const v = { versao: '1.8.0' };
+    expect(screenStatusSummary({ ...v, bateria: 64, em: NOW - H }, NOW).level).toBe('ok');
+    expect(screenStatusSummary({ ...v, bateria: LOW_BATTERY - 1, em: NOW - H }, NOW).level).toBe('low');
+    expect(screenStatusSummary({ ...v, bateria: LOW_BATTERY, em: NOW - H }, NOW).level).toBe('ok');
+    expect(screenStatusSummary({ ...v, bateria: 90, em: NOW - (STALE_HOURS + 1) * H }, NOW).level).toBe('stale');
     // Sumida vale mais que bateria fraca (a última leitura pode estar velha).
-    expect(screenStatusSummary({ bateria: 5, em: NOW - 20 * H }, NOW).level).toBe('stale');
+    expect(screenStatusSummary({ ...v, bateria: 5, em: NOW - 20 * H }, NOW).level).toBe('stale');
+    // Registro criado pelo app (sem versão): a tela ainda não deu notícia.
+    expect(screenStatusSummary({ bateria: -1, volts: 0, versao: '', falhas: 0, em: NOW }, NOW).level).toBe('none');
     expect(screenStatusSummary(null, NOW)).toMatchObject({ level: 'none', battery: null });
     expect(screenStatusSummary({ versao: '1.8.0' }, NOW)).toMatchObject({ level: 'none', version: '1.8.0' });
   });

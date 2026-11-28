@@ -225,7 +225,10 @@ bateria aparecer no app.
   em **Configurações → Tela e-ink** ("Bateria da tela: 87% · última notícia"), com aviso abaixo de 20% e
   quando a tela passa mais de 9 horas sem dar notícia (sem Wi-Fi, sem bateria). A tela manda a bateria
   sempre que redesenha e, fora isso, a cada 3 horas no máximo. Precisa das regras da versão 1.8 no
-  Firestore; com o App Check em "Aplicar", a tela não consegue mandar (o resto funciona igual).
+  Firestore e de alguém da casa abrir **Configurações → Tela e-ink** uma vez (é o app que cria o
+  registro da tela; a tela só atualiza, então ninguém de fora consegue criar registros). Depois de
+  **Trocar endereço**, abra essa página de novo. Com o App Check em "Aplicar", a tela não consegue
+  mandar (o resto funciona igual).
 - **Trocar o endereço** (se vazou): Configurações → Tela e-ink → **Trocar endereço**. O endereço antigo
   para de funcionar na próxima publicação. Depois, segure o KEY3 por 5 segundos e cole o
   novo endereço na página dele.

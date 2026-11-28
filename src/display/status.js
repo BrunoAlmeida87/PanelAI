@@ -38,7 +38,8 @@ export function normalizeScreenStatus(raw) {
  */
 export function screenStatusSummary(raw, nowMs) {
   const st = normalizeScreenStatus(raw);
-  if (!st || st.seenAt == null) return { level: 'none', battery: null, seenAt: null, version: st?.version ?? null, failures: 0 };
+  // Sem versão: registro criado pelo app, a tela ainda não mandou nada.
+  if (!st || st.seenAt == null || !st.version) return { level: 'none', battery: null, seenAt: null, version: st?.version ?? null, failures: 0 };
   let level = 'ok';
   if (nowMs - st.seenAt > STALE_HOURS * HOUR) level = 'stale';
   else if (st.battery != null && st.battery < LOW_BATTERY) level = 'low';

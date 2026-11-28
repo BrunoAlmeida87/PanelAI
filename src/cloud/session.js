@@ -203,6 +203,18 @@ export const resendVerification = () => cloud.resendVerification();
 export const resetPassword = (email) => cloud.resetPassword(email);
 export const findMyHousehold = () => cloud.findMyHousehold();
 
+/** Prepara o registro da situação da tela (só pessoas da casa; a conta de tela só lê). */
+export async function ensureScreenStatus(code) {
+  const st = getState();
+  const householdId = st.cloud.household?.id;
+  if (!householdId || !code || st.cloud.readOnly) return;
+  try {
+    await cloud.ensureScreenStatus(householdId, code);
+  } catch (err) {
+    console.warn('Não foi possível preparar o registro da tela', err?.code ?? err);
+  }
+}
+
 /** Situação da tela e-ink da casa aberta (src/display/status.js). Devolve a função que para de ouvir. */
 export function watchScreenStatus(code, cb) {
   const householdId = getState().cloud.household?.id;

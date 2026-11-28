@@ -101,21 +101,57 @@ const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 
 /**
+ * Data/hora como está no .ics (relógio de origem): { date, hour, minute, allDay, zone }.
+ * zone: 'UTC' (terminado em Z), o TZID da agenda, ou null (hora "flutuante": vale como está).
+ */
+export function parseDateValue(value, params) {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(value ?? '').trim());
+  if (!m) return null;
+  const [, y, mo, d, hh, mi, , z] = m;
+  const date = isoOf(y, mo, d);
+  if (hh == null || params?.VALUE === 'DATE') return { date, hour: 0, minute: 0, allDay: true, zone: null };
+  const zone = z ? 'UTC' : params?.TZID && isValidTimeZone(params.TZID) ? params.TZID : null;
+  return { date, hour: Number(hh), minute: Number(mi), allDay: false, zone };
+}
+
+/** Instante (ms) do relógio de origem `src` no dia `date` (do mesmo relógio); null se for flutuante. */
+function sourceMs(src, date) {
+  const parts = { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)), day: Number(date.slice(8, 10)), hour: src.hour, minute: src.minute };
+  if (src.zone === 'UTC') return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  if (src.zone) return zonedTimeToMs(parts, src.zone);
+  return null;
+}
+
+/**
+ * A ocorrência do dia `date` (no relógio de origem) no relógio da casa: { date, time }.
+ * Cada ocorrência é convertida separadamente, então uma repetição semanal às 9h de Nova York
+ * muda de horário na casa quando lá entra ou sai o horário de verão.
+ */
+function atHouse(src, date, timeZone) {
+  if (src.allDay) return { date, time: '' };
+  const ms = sourceMs(src, date);
+  if (ms == null) return { date, time: `${pad(src.hour)}:${pad(src.minute)}` };
+  const p = zonedParts(ms, timeZone);
+  return { date: isoOf(p.year, p.month, p.day), time: `${pad(p.hour)}:${pad(p.minute)}` };
+}
+
+/** Dia (no relógio de origem de `ref`) de um instante dado em outro formato (ex.: UNTIL em UTC). */
+function dateIn(ref, value) {
+  if (value.allDay || !ref.zone || value.zone === ref.zone) return value.date;
+  const ms = sourceMs(value, value.date);
+  if (ms == null) return value.date;
+  const p = zonedParts(ms, ref.zone === 'UTC' ? 'UTC' : ref.zone);
+  return isoOf(p.year, p.month, p.day);
+}
+
+/**
  * Data/hora do .ics no relógio da casa.
  * { date: 'AAAA-MM-DD', time: 'HH:MM' | '', allDay } ou null.
  */
 export function toHouseTime(value, params, timeZone) {
-  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(value ?? '').trim());
-  if (!m) return null;
-  const [, y, mo, d, hh, mi, , z] = m;
-  if (hh == null || params?.VALUE === 'DATE') return { date: isoOf(y, mo, d), time: '', allDay: true };
-  const parts = { year: Number(y), month: Number(mo), day: Number(d), hour: Number(hh), minute: Number(mi) };
-  let ms = null;
-  if (z) ms = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-  else if (params?.TZID && isValidTimeZone(params.TZID)) ms = zonedTimeToMs(parts, params.TZID);
-  if (ms == null) return { date: isoOf(y, mo, d), time: `${hh}:${mi}`, allDay: false }; // hora "flutuante": como está
-  const p = zonedParts(ms, timeZone);
-  return { date: isoOf(p.year, p.month, p.day), time: `${pad(p.hour)}:${pad(p.minute)}`, allDay: false };
+  const src = parseDateValue(value, params);
+  if (!src) return null;
+  return { ...atHouse(src, src.date, timeZone), allDay: src.allDay };
 }
 
 // Datas como número de dias (sem fuso), para somar e comparar.
@@ -151,19 +187,23 @@ function nthWeekday(y, m, spec) {
 }
 
 /**
- * Datas de início das repetições (inclusive a primeira), até `to`.
- * `start` é a data local do primeiro evento; `until` a última data permitida.
+ * Datas de início das repetições (inclusive a primeira), de `from` até `to`.
+ * `start` é a data do primeiro evento; `until` a última data permitida. As repetições
+ * antes de `from` contam para o COUNT, mas não entram no resultado (nem no limite de
+ * MAX_OCCURRENCES): um evento diário desde 2010 continua aparecendo hoje.
  */
-export function expandRule(rule, start, to, until = null) {
+export function expandRule(rule, start, to, until = null, from = start) {
   const freq = rule.FREQ;
   const interval = Math.max(1, Number(rule.INTERVAL) || 1);
   const count = rule.COUNT ? Math.max(1, Number(rule.COUNT)) : Infinity;
   const last = until && until < to ? until : to;
   const out = [];
+  let seen = 0; // repetições já passadas (para o COUNT)
   const push = (d) => {
     if (d < start) return true;
-    if (out.length >= count || d > last || out.length >= MAX_OCCURRENCES) return false;
-    out.push(d);
+    if (seen >= count || d > last || out.length >= MAX_OCCURRENCES) return false;
+    seen++;
+    if (d >= from) out.push(d);
     return true;
   };
   const sy = Number(start.slice(0, 4));
@@ -236,8 +276,8 @@ export function parseICal(text, { timeZone, from, to, calendar = '' }) {
     const p = parseLine(line);
     if (!p) continue;
     if (p.name === 'SUMMARY') cur.title = unescapeText(p.value);
-    else if (p.name === 'DTSTART') cur.start = toHouseTime(p.value, p.params, timeZone);
-    else if (p.name === 'DTEND') cur.end = toHouseTime(p.value, p.params, timeZone);
+    else if (p.name === 'DTSTART') cur.start = parseDateValue(p.value, p.params);
+    else if (p.name === 'DTEND') cur.end = parseDateValue(p.value, p.params);
     else if (p.name === 'RRULE') cur.rule = parseRule(p.value);
     else if (p.name === 'STATUS') cur.cancelled = /CANCELLED/i.test(p.value);
     else if (p.name === 'UID') cur.uid = p.value;
@@ -263,26 +303,31 @@ export function parseICal(text, { timeZone, from, to, calendar = '' }) {
   for (const e of events) {
     if (!e.start || e.cancelled) continue;
     const title = e.title || 'Ocupado';
-    // Duração em dias (0 = um dia só). Dia inteiro: o fim é o dia seguinte ao último.
+    // Duração em dias (0 = um dia só), no relógio de origem. Dia inteiro: o fim é o dia seguinte ao último.
     let span = 0;
     if (e.end) {
-      const diff = dayNum(e.end.date) - dayNum(e.start.date);
-      span = e.start.allDay ? Math.max(0, diff - 1) : Math.max(0, e.end.time === '00:00' ? diff - 1 : diff);
+      const diff = dayNum(dateIn(e.start, e.end)) - dayNum(e.start.date);
+      span = e.start.allDay ? Math.max(0, diff - 1) : Math.max(0, e.end.hour === 0 && e.end.minute === 0 ? diff - 1 : diff);
     }
-    // A repetição começa a valer antes de `from` para pegar eventos de vários dias que já começaram.
+    // Repetições no relógio de origem; um dia de folga de cada lado por causa da diferença de fuso,
+    // e começando antes de `from` para pegar eventos de vários dias que já começaram.
     let starts;
     if (e.rule && !e.recurrenceOf) {
-      const untilRaw = e.rule.UNTIL ? toHouseTime(e.rule.UNTIL, {}, timeZone)?.date : null;
-      starts = expandRule(e.rule, e.start.date, to, untilRaw);
+      const until = e.rule.UNTIL ? parseDateValue(e.rule.UNTIL, {}) : null;
+      const winFrom = isoFromNum(dayNum(from) - span - 1);
+      const winTo = isoFromNum(dayNum(to) + 1);
+      starts = expandRule(e.rule, e.start.date, winTo, until ? dateIn(e.start, until) : null, winFrom);
     } else starts = [e.start.date];
     const skip = e.uid && !e.recurrenceOf ? overridden.get(e.uid) : null;
-    for (const date of starts) {
+    for (const srcDate of starts) {
+      const { date, time } = atHouse(e.start, srcDate, timeZone);
       if (e.exdates.has(date) || skip?.has(date)) continue;
       const endDate = span ? isoFromNum(dayNum(date) + span) : '';
       if ((endDate || date) < from || date > to) continue;
-      out.push({ title, date, time: e.start.allDay ? '' : e.start.time, endDate, calendar });
-      if (out.length >= MAX_OCCURRENCES) return out;
+      out.push({ title, date, time, endDate, calendar });
+      if (out.length >= MAX_OCCURRENCES) break;
     }
+    if (out.length >= MAX_OCCURRENCES) break;
   }
   return out.sort((a, b) => (a.date === b.date ? (a.time < b.time ? -1 : 1) : a.date < b.date ? -1 : 1));
 }
