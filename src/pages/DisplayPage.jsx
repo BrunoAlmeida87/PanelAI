@@ -24,9 +24,11 @@ import {
   ListChecks,
   Loader2,
   RefreshCw,
+  MousePointerClick,
 } from 'lucide-preact';
-import { useStore } from '../storage/store.js';
-import { createLayout, deleteLayout, duplicateLayout, requestScreenUpdate, saveLayout, setActiveLayout } from '../storage/displayActions.js';
+import { getState, setState, useStore } from '../storage/store.js';
+import { parseICal } from '../display/ical.js';
+import { createLayout, deleteLayout, duplicateLayout, requestScreenUpdate, saveLayout, setActiveLayout, setKeyLayout } from '../storage/displayActions.js';
 import { isValidGithubToken } from '../display/github.js';
 import {
   BORDERS,
@@ -59,11 +61,12 @@ import {
   screenSize,
 } from '../display/model.js';
 import { buildDisplayData } from '../display/data.js';
-import { formatTimes, normalizeDisplayDevice } from '../display/schedule.js';
+import { SCREEN_KEYS, formatTimes, keyLayoutField, normalizeDisplayDevice, reportEndpoint } from '../display/schedule.js';
+import { emulatorHost, firebaseConfig } from '../cloud/firebase-config.js';
 import { DisplayRender, cardTitle } from '../display/DisplayRender.jsx';
 import { searchPlaces, useForecastsReady } from '../display/useWeather.js';
 import { Chip, Menu, Modal, Segmented, Stepper, confirmDialog, toast } from '../components/ui.jsx';
-import { formatDateTime } from '../utils/dates.js';
+import { addDays, formatDateTime, todayISO } from '../utils/dates.js';
 import { uid } from '../utils/id.js';
 import { useNow } from '../utils/hooks.js';
 
@@ -76,7 +79,7 @@ function useDisplayData(fixedNow = null) {
   const real = ticking.getTime();
   return useMemo(
     () => buildDisplayData(s, now, ticking),
-    [s.weeks, s.tasks, s.taskTemplates, s.recipes, s.marmitas, s.pantry, s.ingredients, s.settings, s.children, s.montessoriLogs, at, real],
+    [s.weeks, s.tasks, s.taskTemplates, s.recipes, s.marmitas, s.pantry, s.ingredients, s.settings, s.children, s.montessoriLogs, s.events, s.externalEvents, at, real],
   );
 }
 
@@ -110,10 +113,16 @@ export function DisplayPage() {
 
   const layout = s.displayLayouts[currentId] ?? s.displayLayouts[s.settings.displayLayoutId] ?? layouts[0];
   if (!layout) return <p class="muted">Preparando o editor…</p>;
-  return <Editor key={layout.id} layout={layout} layouts={layouts} activeId={s.settings.displayLayoutId} onSwitch={setCurrentId} />;
+  const dev = normalizeDisplayDevice(s.settings.displayDevice);
+  // Layout de cada botão do aparelho: { 1: id, 2: id }.
+  const keyIds = Object.fromEntries(SCREEN_KEYS.map((k) => [k, dev[keyLayoutField(k)]]));
+  return <Editor key={layout.id} layout={layout} layouts={layouts} activeId={s.settings.displayLayoutId} keyIds={keyIds} onSwitch={setCurrentId} />;
 }
 
-function Editor({ layout: stored, layouts, activeId, onSwitch }) {
+/** Botão do aparelho (1 ou 2) cujo layout é `id`; 0 = nenhum. */
+const keyOf = (keyIds, id) => SCREEN_KEYS.find((k) => keyIds[k] === id) ?? 0;
+
+function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
   const data = useDisplayData();
   const [draft, setDraft] = useState(null); // durante arrastar/redimensionar
   const [selectedId, setSelectedId] = useState(null);
@@ -144,6 +153,7 @@ function Editor({ layout: stored, layouts, activeId, onSwitch }) {
   const selected = layout.cards.find((c) => c.id === selectedId) ?? null;
   const overlapping = useMemo(() => overlappingIds(layout.cards), [layout.cards]);
   const isActive = activeId === layout.id;
+  const myKey = isActive ? 0 : keyOf(keyIds, layout.id);
 
   const commit = (next, { track = true } = {}) => {
     if (track) {
@@ -326,7 +336,7 @@ function Editor({ layout: stored, layouts, activeId, onSwitch }) {
           {layouts.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
-              {l.id === activeId ? ' (no display)' : ''}
+              {l.id === activeId ? ' (no display)' : keyOf(keyIds, l.id) ? ` (KEY${keyOf(keyIds, l.id)})` : ''}
             </option>
           ))}
         </select>
@@ -359,6 +369,35 @@ function Editor({ layout: stored, layouts, activeId, onSwitch }) {
           <button type="button" role="menuitem" onClick={() => onSwitch(duplicateLayout(layout.id).id)}>
             <Copy size={16} /> Duplicar layout
           </button>
+          {SCREEN_KEYS.map((k) =>
+            myKey === k ? (
+              <button
+                key={k}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setKeyLayout(k, null);
+                  toast(`O KEY${k} volta a só atualizar a tela.`);
+                }}
+              >
+                <MousePointerClick size={16} /> Tirar do KEY{k}
+              </button>
+            ) : (
+              <button
+                key={k}
+                type="button"
+                role="menuitem"
+                disabled={isActive}
+                title={isActive ? 'Este já é o layout principal da tela' : undefined}
+                onClick={() => {
+                  setKeyLayout(k, layout.id);
+                  toast(`Apertando o KEY${k}, a tela mostra "${layout.name}" por um tempo e depois volta para a principal.`);
+                }}
+              >
+                <MousePointerClick size={16} /> Mostrar no KEY{k}
+              </button>
+            ),
+          )}
           <button
             type="button"
             role="menuitem"
@@ -376,6 +415,8 @@ function Editor({ layout: stored, layouts, activeId, onSwitch }) {
           </button>
         </Menu>
       </div>
+
+      {myKey > 0 && <ButtonLayoutNotice keyNumber={myKey} layout={layout} active={layouts.find((l) => l.id === activeId)} />}
 
       <div class="display-editor">
         <div>
@@ -545,6 +586,25 @@ function SendToScreen({ layoutId, isActive }) {
     <button type="button" class="btn btn-secondary" onClick={send} disabled={busy} title="Pede ao GitHub a imagem nova da tela agora">
       {busy ? <Loader2 size={16} class="spin" /> : <RefreshCw size={16} />} Atualizar a tela agora
     </button>
+  );
+}
+
+/** Aviso no layout da tela do botão: quando aparece e se o tamanho bate com o da tela principal. */
+function ButtonLayoutNotice({ keyNumber, layout, active }) {
+  const s = useStore();
+  const minutes = normalizeDisplayDevice(s.settings.displayDevice).buttonMinutes;
+  const a = active ? screenSize(active) : null;
+  const b = screenSize(layout);
+  const sameSize = !a || (a.w === b.w && a.h === b.h);
+  return (
+    <div class={`notice ${sameSize ? 'info' : ''}`} role="note" style="margin-bottom:12px">
+      <MousePointerClick size={18} />
+      <span>
+        Este é o layout do <strong>KEY{keyNumber}</strong>: apertando esse botão no aparelho, ele aparece por {minutes} minutos e depois a tela volta
+        sozinha para a principal{active ? ` ("${active.name}")` : ''}. Apertar de novo volta na hora. O tempo fica em Ajustes → Tela e-ink.
+        {!sameSize && ` Atenção: o tamanho (${b.w} × ${b.h}) é diferente do layout principal (${a.w} × ${a.h}); a imagem do botão não é gerada assim.`}
+      </span>
+    </div>
   );
 }
 
@@ -1073,6 +1133,39 @@ function OptionField({ def, value, onChange }) {
   }
 }
 
+/**
+ * Ponte com o gerador da imagem (scripts/display-png.mjs): ele baixa as agendas do Google
+ * (o navegador não consegue, por causa do CORS) e chama window.__panelaiAgendas([{ name, text }]).
+ * Os eventos ficam só na memória desta página (s.externalEvents), no fuso da casa.
+ * Devolve 'pendente' até receber e então o número de eventos lidos.
+ */
+function useExternalAgendas(enabled) {
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    window.__panelaiAgendas = (list) => {
+      const tz = normalizeDisplayDevice(getState().settings.displayDevice).timeZone;
+      const today = todayISO();
+      const range = { timeZone: tz, from: addDays(today, -45), to: addDays(today, 80) };
+      const events = [];
+      for (const c of Array.isArray(list) ? list : []) {
+        try {
+          events.push(...parseICal(c.text, { ...range, calendar: c.name }));
+        } catch (err) {
+          console.warn('Agenda ilegível', c.name, err?.message);
+        }
+      }
+      setState({ externalEvents: events });
+      setCount(events.length);
+      return events.length;
+    };
+    return () => {
+      delete window.__panelaiAgendas;
+    };
+  }, [enabled]);
+  return count == null ? 'pendente' : count;
+}
+
 /** `momento` na rota: segundos UTC (epoch). Inválido ou ausente → relógio normal. */
 function parseMoment(value) {
   const sec = Number(value);
@@ -1109,6 +1202,7 @@ export function DisplayScreen({ params }) {
   // Para a foto: só se declara pronta depois que a previsão do tempo chegou (ou desistiu).
   const places = layout.cards.filter((c) => c.type === 'weather' && c.options?.place).map((c) => c.options.place);
   const weatherReady = useForecastsReady(places);
+  const agendas = useExternalAgendas(params.publicar === '1');
   const publish =
     params.publicar === '1' && weatherReady
       ? JSON.stringify({
@@ -1116,6 +1210,16 @@ export function DisplayScreen({ params }) {
           // threshold: espessura escolhida em Letras (limiar do preto e branco no gerador).
           layout: { id: layout.id, name: layout.name, width: w, height: h, colorMode: layout.colorMode, threshold: inkThreshold(normalizeTypography(layout.typography).ink) },
           moment: data.now.getTime(),
+          // Para onde a tela manda a bateria (null sem nuvem ou sem endereço).
+          report: reportEndpoint({
+            projectId: firebaseConfig.projectId,
+            householdId: s.cloud.household?.id,
+            code: normalizeDisplayDevice(s.settings.displayDevice).code,
+            emulatorHost,
+          }),
+          // Agendas do Google: o gerador baixa cada uma e entrega o texto (window.__panelaiAgendas).
+          calendars: (s.calendars ?? []).map((c) => ({ id: c.id, name: c.name, url: c.url })),
+          agendas,
         })
       : null;
   return (

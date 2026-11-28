@@ -81,6 +81,16 @@ por `allow create: if canCreateHousehold(casa);`, publique, crie a casa no app (
 > **Versão 1.5 (aba Montessori):** **não precisa** publicar as regras. A criança e os registros
 > ficam nas coleções novas `children`, `montessoriLogs` e `montessoriLogsArchive`, já aceitas pelas
 > regras da versão 1.4 (a conta de tela só lê).
+>
+> **Versão 1.8 (bateria da tela no app):** publique as regras de novo. Elas passam a deixar a
+> **própria tela e-ink** gravar, sem login, um único registro com a bateria e a versão do programa
+> (`households/{casa}/telaStatus/{código}`, só esses campos, com a hora do servidor; o código é o
+> do endereço secreto da imagem). Sem isso o resto continua igual; só Configurações → Tela e-ink
+> fica em "A tela ainda não mandou notícia". Se você ativou o **App Check com "Aplicar"** no
+> Firestore, a tela não consegue gravar (ela não tem como passar no App Check): a bateria não aparece
+> no app, mas a tela continua funcionando.
+> O **calendário** (Tarefas → Calendário) usa a coleção nova `events` e as agendas do Google ficam em
+> `meta/calendars`: as duas já são aceitas pelas regras gerais (a conta de tela só lê).
 
 ### 6. Colocar a configuração no PanelAI
 

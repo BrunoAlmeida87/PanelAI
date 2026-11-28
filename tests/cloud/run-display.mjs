@@ -9,12 +9,15 @@
 // script grava tela.png e as imagens de cada horário (1 bit, 800 × 480) e
 // config.json no endereço secreto; nada é gravado na casa pela conta de tela;
 // "Atualizar a tela agora" salva a chave do GitHub, pede a imagem (GitHub
-// simulado) e marca o pedido; publicação desligada não grava nada; senha
-// errada falha com mensagem clara.
+// simulado) e marca o pedido; as telas dos botões KEY1 e KEY2 saem em tela-botao1.png e
+// tela-botao2.png (KEY2 = calendário do mês, com uma agenda .ics lida pelo gerador);
+// a tela grava a bateria sem login (só os campos certos) e ela aparece em
+// Configurações; publicação desligada não grava nada; senha errada falha com
+// mensagem clara.
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +104,19 @@ const publishScript = (dir, env = {}) =>
 // ---------- preparação: app dos emuladores e casa com conta de tela ----------
 
 await run('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir'], { VITE_FIREBASE_CONFIG: CONFIG, VITE_FIREBASE_EMULATOR: HOST });
+// Agenda "do Google" de teste (arquivo .ics servido pelo próprio preview).
+const AGENDA_ICS = [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'BEGIN:VEVENT',
+  'UID:teste-1',
+  `DTSTART;VALUE=DATE:${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+  'RRULE:FREQ=WEEKLY;COUNT=3',
+  'SUMMARY:Evento do Google teste',
+  'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+await writeFile(path.join(outDir, 'agenda-teste.ics'), AGENDA_ICS);
 const server = spawn('npx', ['vite', 'preview', '--outDir', outDir, '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore', shell: process.platform === 'win32' });
 for (let i = 0; i < 100; i++) {
   try {
@@ -121,19 +137,41 @@ await cloud.signInEmail(OWNER, PASSWORD);
 const { buildSeed } = await import('../../src/data/seed.js');
 const { seedOps } = await import('../../src/storage/store.js');
 const { newLayout } = await import('../../src/display/model.js');
-const { newPublishCode, slotImageFile } = await import('../../src/display/schedule.js');
+const { buttonImageFile, newPublishCode, slotImageFile } = await import('../../src/display/schedule.js');
 const { pngSize } = await import('../../scripts/lib/png.mjs');
 
 const CODE = newPublishCode();
 const seed = buildSeed();
 const layout = newLayout({ name: 'Cozinha teste' }, { name: 'Dona' });
-seed.displayLayouts = { [layout.id]: layout };
+// Layouts das telas dos botões: KEY1 = semana, KEY2 = calendário do mês.
+const key1Layout = newLayout({ name: 'Semana teste', presetId: 'semana' }, { name: 'Dona' });
+const key2Layout = newLayout({ name: 'Calendário teste', presetId: 'calendario' }, { name: 'Dona' });
+seed.displayLayouts = { [layout.id]: layout, [key1Layout.id]: key1Layout, [key2Layout.id]: key2Layout };
+// Calendário: um compromisso e um aniversário; e duas agendas "do Google" (uma quebrada).
+const { newEvent } = await import('../../src/models/calendar.js');
+const todayIso = new Date().toISOString().slice(0, 10);
+const ev = newEvent({ title: 'Consulta teste', date: todayIso, time: '15:00' }, { name: 'Dona' });
+const bday = newEvent({ kind: 'birthday', title: 'Vó teste', date: `1950${todayIso.slice(4)}` }, { name: 'Dona' });
+seed.events = { [ev.id]: ev, [bday.id]: bday };
+seed.calendars = [
+  { id: 'g1', name: 'Agenda teste', url: `${BASE}agenda-teste.ics` },
+  { id: 'g2', name: 'Agenda quebrada', url: `${BASE}nao-existe-segredo.ics` },
+];
 // Último "Atualizar a tela agora": há 20 min (a tela de Configurações já não acompanha esse pedido).
 const REQUESTED = Date.now() - 20 * 60_000;
 seed.settings = {
   ...seed.settings,
   displayLayoutId: layout.id,
-  displayDevice: { times: ['06:00', '18:00'], timeZone: 'America/Sao_Paulo', code: CODE, checkMinutes: 15, requestedAt: REQUESTED },
+  displayDevice: {
+    times: ['06:00', '18:00'],
+    timeZone: 'America/Sao_Paulo',
+    code: CODE,
+    checkMinutes: 15,
+    requestedAt: REQUESTED,
+    key1LayoutId: key1Layout.id,
+    key2LayoutId: key2Layout.id,
+    buttonMinutes: 10,
+  },
 };
 // Chave do GitHub da casa (meta/github): a conta de tela lê junto, sem efeito no display.
 seed.githubToken = `github_pat_${'T3st'.repeat(20)}`;
@@ -174,7 +212,9 @@ await step('conta de tela entra pela tela de entrar e só vê o display', async 
   await page.close();
 });
 
-await step('publica tela.png, as imagens de cada horário (1 bit, 800 × 480) e config.json no endereço secreto', async () => {
+let published = null; // config.json da primeira publicação
+
+await step('publica tela.png, as imagens de cada horário, a tela do botão (1 bit, 800 × 480) e config.json no endereço secreto', async () => {
   const before = Date.now();
   const { code, out } = await publishScript(tmp);
   assert(code === 0, `o script falhou: ${out.trim().split('\n').pop()}`);
@@ -185,7 +225,7 @@ await step('publica tela.png, as imagens de cada horário (1 bit, 800 × 480) e 
   assert(size.width === 800 && size.height === 480, `tamanho ${size.width}×${size.height}`);
   assert(size.bitDepth === 1 && size.colorType === 0, `PNG deveria ser 1 bit em cinza (veio ${size.bitDepth}/${size.colorType})`);
   const cfg = JSON.parse(await readFile(path.join(dir, 'config.json'), 'utf8'));
-  assert(cfg.versao === 2 && cfg.largura === 800 && cfg.altura === 480, 'cabeçalho do config.json');
+  assert(cfg.versao === 3 && cfg.largura === 800 && cfg.altura === 480, 'cabeçalho do config.json');
   assert(JSON.stringify(cfg.horarios) === '["06:00","18:00"]' && cfg.fuso === 'America/Sao_Paulo', 'horários e fuso');
   assert(cfg.gerado * 1000 >= before - 1000 && cfg.referencia >= cfg.gerado, 'momentos da imagem');
   assert(cfg.proximas.length >= 10 && cfg.proximas[0] > cfg.gerado, 'próximas atualizações');
@@ -197,9 +237,27 @@ await step('publica tela.png, as imagens de cada horário (1 bit, 800 × 480) e 
     cfg.conferir_cada === 900 && [14, 16].includes(cfg.conferir.length) && cfg.conferir[1] - cfg.conferir[0] <= 17 * 3600,
     `janelas de conferência (${cfg.conferir.length})`,
   );
+  // Telas dos botões e para onde mandar a bateria (o emulador, nos testes).
+  assert(cfg.botao1 === 1 && cfg.botao2 === 1 && cfg.botao_por === 600, `telas dos botões: ${cfg.botao1}/${cfg.botao2}/${cfg.botao_por}`);
+  assert(cfg.relatorio === `${FS}/v1/projects/${PROJECT}/databases/(default)/documents:commit`, `relatorio: ${cfg.relatorio}`);
+  assert(cfg.relatorio_doc === `projects/${PROJECT}/databases/(default)/documents/households/${hid}/telaStatus/${CODE}`, 'relatorio_doc');
+  const key1 = await readFile(path.join(dir, buttonImageFile(1)));
+  const key2 = await readFile(path.join(dir, buttonImageFile(2)));
+  for (const b of [key1, key2]) {
+    const bs = pngSize(b);
+    assert(bs.width === 800 && bs.height === 480 && bs.bitDepth === 1, `tela do botão: ${bs.width}×${bs.height}`);
+    assert(!b.equals(png), 'a tela do botão deveria ser outro layout');
+  }
+  assert(!key1.equals(key2), 'KEY1 e KEY2 deveriam mostrar layouts diferentes');
+  // Agendas: a boa entrou (3 ocorrências semanais, as que caem perto de hoje), a quebrada só avisa, sem mostrar o endereço.
+  const m = /Agendas do Google: (\d+) eventos/.exec(out);
+  assert(m && Number(m[1]) >= 2, `eventos do Google: ${m?.[1]}`);
+  assert(out.includes('agenda "Agenda quebrada" não lida'), 'deveria avisar da agenda quebrada');
+  assert(!out.includes('nao-existe-segredo'), 'o endereço da agenda apareceu no log');
+  published = cfg;
   // Uma imagem pronta para cada horário, no mesmo formato.
   const files = (await readdir(dir)).sort();
-  const expected = ['config.json', 'tela.png', ...cfg.proximas.map(slotImageFile)].sort();
+  const expected = ['config.json', 'tela.png', buttonImageFile(1), buttonImageFile(2), ...cfg.proximas.map(slotImageFile)].sort();
   assert(JSON.stringify(files) === JSON.stringify(expected), `arquivos: ${files.join(', ')}`);
   let differs = 0;
   for (const sec of cfg.proximas) {
@@ -219,6 +277,43 @@ await step('a conta de tela não gravou nada na casa', async () => {
     const byScreen = docs.filter((d) => d.fields?.by?.stringValue === SCREEN);
     assert(!byScreen.length, `${coll}: ${byScreen.length} documento(s) gravado(s) pela conta de tela`);
   }
+});
+
+/**
+ * O que o aparelho manda (esphome/panelai_tela.h → corpo_relatorio), pela API REST,
+ * SEM login. `extra` mexe nos campos para conferir que as regras recusam.
+ */
+function deviceReport({ doc, bateria = 87, volts = 3.91, versao = '1.8.0', falhas = 0, extra = {}, serverTime = true }) {
+  const fields = { bateria: { integerValue: String(bateria) }, volts: { doubleValue: volts }, versao: { stringValue: versao }, falhas: { integerValue: String(falhas) }, ...extra };
+  if (!serverTime) fields.em = { timestampValue: '2026-01-01T00:00:00Z' };
+  const write = { update: { name: doc, fields } };
+  if (serverTime) write.updateTransforms = [{ fieldPath: 'em', setToServerValue: 'REQUEST_TIME' }];
+  return fetch(published.relatorio, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ writes: [write] }) });
+}
+
+await step('a tela grava a bateria sem login, só com os campos certos', async () => {
+  assert(published, 'sem config.json publicado');
+  const doc = published.relatorio_doc;
+  const ok = await deviceReport({ doc });
+  assert(ok.status === 200, `gravação do aparelho recusada: HTTP ${ok.status} ${await ok.text()}`);
+  const saved = (await adminList(`households/${hid}/telaStatus`)).find((d) => d.name.endsWith(`/telaStatus/${CODE}`));
+  assert(saved?.fields?.bateria?.integerValue === '87' && saved.fields.versao.stringValue === '1.8.0' && saved.fields.em?.timestampValue, 'documento da tela');
+  // As regras recusam: campo a mais, hora inventada, bateria fora da faixa, código inválido, casa que não existe.
+  // (Um de cada vez: pedidos simultâneos no mesmo documento dão "conflito" no emulador.)
+  const bad = [
+    ['campo a mais', { doc, extra: { v: { stringValue: 'x' } } }],
+    ['hora do aparelho', { doc, serverTime: false }],
+    ['bateria 150%', { doc, bateria: 150 }],
+    ['código curto', { doc: doc.replace(CODE, 'curto') }],
+    ['outra casa', { doc: doc.replace(`/households/${hid}/`, '/households/nao-existe/') }],
+    ['outra coleção', { doc: doc.replace('/telaStatus/', '/tasks/') }],
+  ];
+  for (const [name, opts] of bad) {
+    const r = await deviceReport(opts);
+    assert(r.status === 403, `${name}: deveria ser recusado (HTTP ${r.status})`);
+  }
+  // Valores de volta ao normal para a tela de Configurações.
+  assert((await deviceReport({ doc, bateria: 64 })).status === 200, 'segunda gravação');
 });
 
 /** Entra pela tela de entrar, como uma pessoa faria. */
@@ -265,6 +360,10 @@ await step('"Atualizar a tela agora": salva a chave do GitHub, pede a imagem e m
       const text = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
       throw new Error(`${e.message.split('\n')[0]} — na página: ${text.slice(0, 400)}`);
     });
+  // Bateria mandada pela tela (passo anterior) e a tela do botão.
+  await tela.getByText('Bateria da tela: 64%').waitFor({ timeout: 15000 });
+  await tela.getByText('Programa da tela: 1.8.0').waitFor({ timeout: 5000 });
+  await tela.getByText('Semana teste').first().waitFor({ timeout: 5000 });
   // A chave da casa aparece só mascarada.
   await tela.getByText(`github_pat_…${seed.githubToken.slice(-4)}`).waitFor({ timeout: 10000 });
   assert(!(await page.content()).includes(seed.githubToken), 'a chave apareceu inteira na página');
@@ -292,7 +391,7 @@ await step('"Atualizar a tela agora": salva a chave do GitHub, pede a imagem e m
   assert(settings?.value?.displayDevice?.requestedAt >= before, `pedido salvo: ${settings?.value?.displayDevice?.requestedAt}`);
   assert((await readRecord('meta', 'github'))?.value?.token === NEW_TOKEN, 'chave nova não foi salva na casa');
   // Muda a conferência para 30 minutos.
-  await tela.locator('select').selectOption('30');
+  await tela.getByRole('combobox', { name: 'A tela confere se houve pedido' }).selectOption('30');
   await page.waitForTimeout(1500);
   assert((await readRecord('meta', 'settings'))?.value?.displayDevice?.checkMinutes === 30, 'conferência não foi salva');
   // No celular: tudo cabe na largura (sem rolagem para o lado).
@@ -304,6 +403,18 @@ await step('"Atualizar a tela agora": salva a chave do GitHub, pede a imagem e m
   assert(!errors.length, errors[0]);
   await page.close();
   seed.settings = settings.value; // as próximas verificações partem do que está na nuvem
+});
+
+await step('layout do KEY1 apagado: sem tela-botao1.png e botao1 = 0 (o KEY2 continua)', async () => {
+  await setSettings({ displayDevice: { ...seed.settings.displayDevice, key1LayoutId: 'display_que_nao_existe' } });
+  const dir2 = await mkdtemp(path.join(os.tmpdir(), 'panelai-display-botao-'));
+  const { code, out } = await publishScript(dir2);
+  assert(code === 0, `o script falhou: ${out.trim().split('\n').pop()}`);
+  const cfg = JSON.parse(await readFile(path.join(dir2, 'tela', CODE, 'config.json'), 'utf8'));
+  assert(cfg.botao1 === 0 && cfg.botao2 === 1, `botões: ${cfg.botao1}/${cfg.botao2}`);
+  const files = await readdir(path.join(dir2, 'tela', CODE));
+  assert(!files.includes(buttonImageFile(1)) && files.includes(buttonImageFile(2)), `arquivos: ${files.filter((f) => f.includes('botao')).join(', ')}`);
+  await rm(dir2, { recursive: true, force: true });
 });
 
 await step('publicação desligada: não grava nada e termina sem erro', async () => {

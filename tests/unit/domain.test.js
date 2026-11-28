@@ -226,6 +226,21 @@ describe('exportação e importação', () => {
     expect(r.data.settings.people).toBe(3);
   });
 
+  it('leva o calendário (sem as agendas do Google); backup antigo sem ele não apaga nada', () => {
+    const ev = { id: 'evt_1', kind: 'event', title: 'Pediatra', date: '2026-12-03', time: '15:00' };
+    const bday = { id: 'evt_2', kind: 'birthday', title: 'Vó', date: '1946-12-07' };
+    const backup = buildBackup({ ...data(), events: { [ev.id]: ev, [bday.id]: bday }, calendars: [{ id: 'g', name: 'X', url: 'https://segredo/basic.ics' }] });
+    expect(JSON.stringify(backup)).not.toContain('segredo');
+    const r = validateBackup(JSON.stringify(backup));
+    expect(r.ok).toBe(true);
+    expect(Object.keys(r.data.events)).toEqual(['evt_1', 'evt_2']);
+    const old = buildBackup(data());
+    delete old.data.events;
+    expect(validateBackup(old).data.events).toBeUndefined();
+    const bad = buildBackup({ ...data(), events: { x: { id: 'x', title: 'Sem data' } } });
+    expect(validateBackup(bad).ok).toBe(false);
+  });
+
   it('leva a criança e os registros Montessori; backup antigo (sem eles) não apaga nada', () => {
     const child = { id: 'crianca_1', name: 'Ana', birthDate: '2025-07-10' };
     const log = { id: 'mreg_1', childId: 'crianca_1', activityId: 'regar-as-plantas', date: '2026-11-20', interest: 'alto', autonomy: 'ajuda' };

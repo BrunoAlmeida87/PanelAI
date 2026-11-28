@@ -109,10 +109,11 @@ export const DISPLAY_STORES = new Set([
   'displayLayouts',
   'children', // card Montessori (atividades do dia)
   'montessoriLogs',
+  'events', // calendário do mês
   'meta',
 ]);
 
-/** Alguma operação de gravação mexe no que aparece na tela? (meta: só as configurações.) */
+/** Alguma operação de gravação mexe no que aparece na tela? (meta: só as configurações e as agendas do Google.) */
 export function touchesDisplay(ops) {
-  return ops.some((op) => DISPLAY_STORES.has(op.store) && (op.store !== 'meta' || op.value?.key === 'settings'));
+  return ops.some((op) => DISPLAY_STORES.has(op.store) && (op.store !== 'meta' || ['settings', 'calendars'].includes(op.value?.key)));
 }

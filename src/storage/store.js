@@ -36,9 +36,14 @@ let state = {
   // Aba Montessori: crianças (com as atividades escolhidas para o dia) e registros.
   children: {},
   montessoriLogs: {},
+  events: {},
   // Chave do GitHub da casa (meta/github) para pedir a imagem da tela agora.
   // Fica fora das configurações para não entrar nos backups (src/display/github.js).
   githubToken: null,
+  // Agendas do Google ligadas ao calendário (meta/calendars, fora dos backups: os endereços são secretos).
+  calendars: [],
+  // Eventos das agendas do Google entregues pelo gerador da imagem (só na tela pronta; não é gravado).
+  externalEvents: [],
   // 'local' | 'cloud' | 'gate' (nuvem configurada, sem login: só a tela de entrar)
   // | 'demo' (modo de teste: dados de exemplo só neste navegador, sem nuvem)
   mode: 'local',
@@ -157,7 +162,7 @@ const byKey = (list, key) => Object.fromEntries(list.map((x) => [x[key], x]));
 
 export function seedOps(seed) {
   const ops = [];
-  for (const s of ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs']) {
+  for (const s of ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events']) {
     ops.push({ store: s, type: 'clear' });
     for (const v of Object.values(seed[s] ?? {})) ops.push({ store: s, type: 'put', value: v });
   }
@@ -171,6 +176,8 @@ export function seedOps(seed) {
   if (seed.mealTexts && Object.keys(seed.mealTexts).length) ops.push({ store: 'meta', type: 'put', value: { key: 'mealTexts', value: seed.mealTexts } });
   // A chave do GitHub não vem de backups: a que já existia continua.
   if (seed.githubToken) ops.push({ store: 'meta', type: 'put', value: { key: 'github', value: { token: seed.githubToken } } });
+  // Agendas do Google também não vêm de backups: as ligadas continuam.
+  if (seed.calendars?.length) ops.push({ store: 'meta', type: 'put', value: { key: 'calendars', value: { list: seed.calendars } } });
   return ops;
 }
 
@@ -192,6 +199,7 @@ export function applyFullData(data) {
     displayLayouts: data.displayLayouts ?? {},
     children: data.children ?? {},
     montessoriLogs: data.montessoriLogs ?? {},
+    events: data.events ?? {},
   });
 }
 
@@ -209,6 +217,7 @@ function reduceChanges(s, store, changes) {
       else if (c.key === 'countDraft') patch.countDraft = v ?? {};
       else if (c.key === 'mealTexts') patch.mealTexts = v ?? {};
       else if (c.key === 'github') patch.githubToken = v?.token ?? null;
+      else if (c.key === 'calendars') patch.calendars = Array.isArray(v?.list) ? v.list : [];
     }
     return patch;
   }
@@ -253,7 +262,9 @@ export function loadFromChanges(initial) {
     displayLayouts: {},
     children: {},
     montessoriLogs: {},
+    events: {},
     githubToken: null,
+    calendars: [],
   };
   for (const [store, changes] of Object.entries(initial)) s = { ...s, ...reduceChanges(s, store, changes) };
   setState(s);
@@ -341,6 +352,7 @@ export async function readLocalData() {
       displayLayouts: byKey(all.displayLayouts, 'id'),
       children: byKey(all.children, 'id'),
       montessoriLogs: byKey(all.montessoriLogs, 'id'),
+      events: byKey(all.events, 'id'),
       settings: { ...DEFAULT_SETTINGS, ...(meta.settings?.value ?? {}) },
       monthlySession: meta.monthlySession?.value ?? EMPTY_SESSION,
       countDraft: meta.countDraft?.value ?? {},
@@ -382,7 +394,9 @@ async function bootstrapLocal({ demo = false } = {}) {
         displayLayouts: byKey(all.displayLayouts, 'id'),
         children: byKey(all.children, 'id'),
         montessoriLogs: byKey(all.montessoriLogs, 'id'),
+        events: byKey(all.events, 'id'),
         githubToken: meta.github?.value?.token ?? null,
+        calendars: Array.isArray(meta.calendars?.value?.list) ? meta.calendars.value.list : [],
       });
     }
     setState({ ready: true, persistent, mode: demo ? 'demo' : 'local' });

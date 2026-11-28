@@ -84,8 +84,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   endereço da imagem colado na página do aparelho (entidade `text` "Endereço da imagem",
   `restore_value`). Pinos: SPI CLK 7 / MOSI 9; tela CS 44, DC 10, RST 38, BUSY 4 (invertido),
   `epaper_spi` modelo `waveshare-7.5in-v2`; botões na lateral KEY1 = D1 GPIO2, KEY2 = D2 GPIO3, **KEY3 = D4 GPIO5 (acorda, ext0)** e RESET;
-  bateria ADC GPIO1 com ADC_EN GPIO6. Botão: apertar = atualizar; segurar 5 s = modo de configuração
-  (fica acordado até 15 min com instruções na tela).
+  bateria ADC GPIO1 com ADC_EN GPIO6. KEY3: apertar = atualizar; segurar 5 s = modo de configuração
+  (fica acordado até 15 min com instruções na tela). KEY1/KEY2: cada um mostra o seu layout (1.8.0).
 - **Instalação:** `public/instalar-tela.html` (ESP Web Tools 10.4.0 via unpkg) lê
   `https://raw.githubusercontent.com/BrunoAlmeida87/PanelAI/firmware/manifest.json` (raw tem CORS).
   O branch `firmware` (um commit só) é publicado pelo `esphome.yml` a cada mudança em `esphome/` na
@@ -124,12 +124,54 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   (o script ajusta o fuso do navegador via CDP).
   O "Atualizado às" do card de data usa a hora **real** da geração (`data.updatedAt`, terceiro
   argumento de `buildDisplayData`), não o momento — antes mostrava sempre o horário agendado (ex.: 00:00).
-- **Contrato `config.json` v2** (`buildDeviceConfig`): `versao, gerado, referencia, horarios, fuso,
+- **Contrato `config.json` v3** (`buildDeviceConfig`): `versao, gerado, referencia, horarios, fuso,
   proximas[] (epoch UTC, até 24), pedido (requestedAt em s; 0 = nunca), conferir_cada (s; 0 = não
-  confere), conferir[] (pares início/fim das 06:00–23:00 no fuso da casa, 8 dias), largura, altura`.
-  Mudar campos exige mudar o firmware e subir `DEVICE_CONFIG_VERSION`. `displayDevice` ganhou
-  `checkMinutes` (5/10/15/30/0, padrão 10), `autoGenerate` (padrão true) e `requestedAt`.
-- **Aparelho (firmware 1.7.1):** canto de baixo à direita mostra ícone + percentual da bateria
+  confere), conferir[] (pares início/fim das 06:00–23:00 no fuso da casa, 8 dias), botao1, botao2 (1 = tela-botao1.png /
+  tela-botao2.png publicada), botao_por (s), relatorio, relatorio_doc (para onde a tela manda a bateria; vazio = não manda),
+  largura, altura`. Mudar campos exige mudar o firmware e subir `DEVICE_CONFIG_VERSION`. `displayDevice`
+  ganhou `checkMinutes` (5/10/15/30/0, padrão 10), `autoGenerate` (padrão true), `requestedAt`,
+  `key1LayoutId`, `key2LayoutId` (null) e `buttonMinutes` (5/10/15/30, padrão 10).
+- **Telas dos botões (1.8.0, pedido do dono 28/11/2026):** uma tela fixa (layout "no display") e, para
+  **cada** botão KEY1/KEY2, um layout que aparece por `buttonMinutes` e volta sozinho; apertar o mesmo
+  botão de novo volta na hora, o outro troca. O dono quer **KEY2 = calendário do mês**. Escolhido **no
+  editor** (⋯ → "Mostrar no KEY1/KEY2", `setKeyLayout`; o principal não pode ir para um botão; um layout
+  fica num botão só; apagar o layout tira do botão). O gerador grava `tela-botao1.png`/`tela-botao2.png`
+  (`buttonImageFile`) com o mesmo `momento` da principal, só se o layout existe e tem o mesmo tamanho.
+  Firmware: `escolher_tela` (enquanto uma tela de botão está na tela, horários e pedidos esperam),
+  KEY1/KEY2 acordam pelo **ext1** (`panelai_hw.h`: `botao_que_acordou`, pull-ups RTC; KEY3 continua no
+  ext0); botão preso (3 acordadas ≤ 3 s depois de dormir) pausa KEY1/KEY2 por 6 h.
+- **Calendário (1.8.0, pedido do dono 28/11/2026):** aba **Tarefas → Calendário** (`#/tarefas/calendario`,
+  sem a barra da semana; o menu continua com 6 módulos). Coleção nova **`events`** (IndexedDB v4):
+  `{ id, kind: 'event'|'birthday', title, date, time, endDate, noYear, notes }` — compromisso com horário
+  opcional ou de vários dias (até 62), aniversário repete todo ano (29/02 → 28/02; idade se tiver o ano).
+  Regras puras em `src/models/calendar.js` (`calendarItems` junta compromissos, aniversários, tarefas da
+  casa com as fixas ainda não criadas e eventos externos). Entra no backup (opcional; backup antigo sem
+  ela mantém os atuais) e fica ao restaurar demonstração/começar do zero. Card do display **`calendar`**
+  ("Calendário do mês", layout sugerido "Calendário"). `useDisplayData` precisa listar `s.events` e
+  `s.externalEvents` nas dependências (já pegou o card sem atualizar).
+- **Agendas do Google (1.8.0):** pelo **endereço secreto no formato iCal** (sem login do Google), em
+  **`meta/calendars` (`{ list: [{ id, name, url, addedBy }] }`)**, fora de `settings` e dos backups (como a
+  chave do GitHub; `seedOps` preserva). O navegador não lê (sem CORS): o **gerador** baixa cada .ics
+  (`loadAgendas`, mascara o endereço nos logs, falha de uma agenda só avisa) e entrega o texto à tela pronta
+  por `window.__panelaiAgendas([{ name, text }])`; a página lê com `parseICal` (`src/display/ical.js`: dia
+  inteiro, vários dias, TZID/UTC → fuso da casa, RRULE diária/semanal/mensal/anual com INTERVAL, COUNT,
+  UNTIL, BYDAY, BYMONTHDAY, EXDATE, RECURRENCE-ID, CANCELLED) e guarda em `s.externalEvents` (só memória).
+  O `#panelai-publicacao` expõe `calendars` e `agendas` (`'pendente'` ou nº de eventos). No app, os eventos
+  do Google **não** aparecem (só na tela e-ink).
+- **Bateria no app (1.8.0):** a tela grava, **sem login**, pela API REST do Firestore (`documents:commit`,
+  sem chave de API) em `households/{casa}/telaStatus/{código}` só `bateria, volts, versao, falhas, em`
+  (= hora do servidor) — regra própria em `firestore.rules` (**o dono precisa publicar as regras**). Manda
+  ao redesenhar e no máximo a cada 3 h (`relatar_agora`). Endereço vem do `config.json`
+  (`reportEndpoint` em schedule.js; o `#panelai-publicacao` expõe `report`). O app lê com
+  `watchScreenStatus` (fora das coleções sincronizadas) e mostra em Ajustes → Tela e-ink
+  (`src/display/status.js`: fraca < 20%, sumida > 9 h). App Check "Aplicar" bloquearia a gravação.
+- **Atualização sozinha (OTA, 1.8.0):** `update: platform: http_request` lendo o `manifest.json` do branch
+  `firmware` uma vez por dia e ao ligar (`buscar_firmware_agora`); versão diferente → instala
+  (`panelai-tela.ota.bin`, md5 no manifest) e reinicia sem perder NVS (Wi-Fi/endereço). `safe_mode` +
+  rollback do ESP-IDF: se a nova não inicia, volta à anterior (o sono profundo confirma a versão boa).
+  **O manifest usa exatamente `esphome.project.version`: mudou o firmware, suba a versão**, senão os
+  aparelhos não pegam a mudança. Da 1.7 para a 1.8 ainda é pelo cabo (última vez).
+- **Aparelho (firmware 1.8.0):** canto de baixo à direita mostra ícone + percentual da bateria
   (`percentual_bateria`: curva LiPo 3,30 V = 0% … 4,20 V = 100%, -1 = não desenha; fonte
   `fonte_bateria` só com números e "%"; mediana de 3 leituras no sensor). Além disso: dorme no máximo 6 h por vez (relógio do ESP32 deriva), última
   soneca ≤ 1 h antes do horário; das 6h às 23h acorda também a cada `conferir_cada` para conferir
@@ -140,9 +182,9 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   `referencia` (`horario_da_imagem`), senão `tela.png` (e cai para `tela.png` se a do horário faltar);
   falhas tentam de novo em 5/10/20/30 min; vigia de 150 s. Essas regras ficam em
   `esphome/panelai_tela.h` (C++ puro, testado com g++ no CI) — mude lá, não nos lambdas.
-- **Reinstalar o firmware** (versão nova): pelo instalador; a imagem `factory.bin` começa no endereço
-  0 e cobre a NVS, então o aparelho **normalmente esquece Wi-Fi e endereço** (o instalador pede o Wi-Fi;
-  o dono cola o endereço de novo). O firmware não tem OTA.
+- **Reinstalar o firmware pelo cabo** (só na primeira vez ou da 1.7 para a 1.8): pelo instalador; a
+  imagem `factory.bin` começa no endereço 0 e cobre a NVS, então o aparelho **normalmente esquece Wi-Fi e
+  endereço** (o instalador pede o Wi-Fi; o dono cola o endereço de novo). Da 1.8.0 em diante, OTA.
 - **Card de clima** (`weather`): previsão do **Open-Meteo** (grátis, sem chave, CORS liberado), pedida
   pelo navegador com o fuso do navegador. Regras puras em `src/display/weather.js` (testes
   `tests/unit/weather.test.js`); busca e cache (memória + localStorage até 12 h) em

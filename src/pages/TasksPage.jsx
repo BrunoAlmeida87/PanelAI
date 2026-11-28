@@ -57,6 +57,8 @@ import { useIsPhone } from '../utils/hooks.js';
 import { addDays, formatDateTime, formatDayMonth, formatWeekRange, parseISODate, todayISO, weekDates, weekStartOf, weekdayIndex, weekdayName, weekdayShort, WEEKDAY_SHORT } from '../utils/dates.js';
 import { normalizeText } from '../utils/id.js';
 import { copyText, whatsappUrl } from '../services/share.js';
+import { navigate } from '../utils/router.js';
+import { CalendarView } from './tasks/CalendarView.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'Todas' },
@@ -75,7 +77,38 @@ function matches(t, filter, person) {
   return true;
 }
 
-export function TasksPage() {
+const TABS = [
+  { id: 'semana', label: 'Tarefas da semana' },
+  { id: 'calendario', label: 'Calendário' },
+];
+
+/** Abas da página: tarefas da semana e calendário do mês. */
+function TasksTabs({ tab }) {
+  return (
+    <div class="pantry-tabs">
+      <Segmented options={TABS} value={tab} onChange={(id) => navigate(id === 'calendario' ? '/tarefas/calendario' : '/tarefas', { replace: true })} label="Tarefas ou calendário" block />
+    </div>
+  );
+}
+
+/** Tarefas (#/tarefas) ou Calendário (#/tarefas/calendario). */
+export function TasksSection({ tab }) {
+  if (tab !== 'calendario') return <TasksPage tabs={<TasksTabs tab="semana" />} />;
+  return (
+    <div>
+      <div class="page-head">
+        <div class="grow">
+          <h1>Calendário</h1>
+          <p class="sub">Compromissos, aniversários e tarefas do mês. Também pode ir para a tela e-ink.</p>
+        </div>
+      </div>
+      <TasksTabs tab="calendario" />
+      <CalendarView />
+    </div>
+  );
+}
+
+function TasksPage({ tabs = null }) {
   const s = useStore();
   const weekId = useWeekId();
   const isPhone = useIsPhone();
@@ -168,6 +201,8 @@ export function TasksPage() {
           </Menu>
         </div>
       </div>
+
+      {tabs}
 
       {summary.total > 0 && (
         <div style="margin-bottom:12px">

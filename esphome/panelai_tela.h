@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 namespace panelai {
@@ -114,7 +115,7 @@ struct Soneca {
  * Se a atualização falhou, ela fica pendente (alvo no passado) e é tentada de novo.
  */
 inline Soneca calcular_soneca(uint32_t agora, const Agenda &agenda, bool falhou, bool atualizando, uint8_t falhas,
-                              const Janelas &janelas = Janelas{}, uint32_t cada = 0) {
+                              const Janelas &janelas = Janelas{}, uint32_t cada = 0, uint32_t botao_ate = 0) {
   const bool tem_hora = hora_valida(agora);
   Soneca s{SEM_HORA, 0};
   if (falhou && atualizando) {
@@ -139,8 +140,136 @@ inline Soneca calcular_soneca(uint32_t agora, const Agenda &agenda, bool falhou,
       if (conferir != 0) s.segundos = std::min(s.segundos, conferir);
     }
   }
+  // Mostrando a tela do botão: acorda quando ela termina, para voltar à principal.
+  if (tem_hora && botao_ate > agora) s.segundos = std::min(s.segundos, botao_ate - agora);
   s.segundos = std::max(s.segundos, SONECA_MIN);
   return s;
+}
+
+// ---------- Tela do botão (KEY1 / KEY2) ----------
+
+// Quanto tempo a tela do botão fica na tela (segundos), se o config.json não disser.
+constexpr uint32_t BOTAO_PADRAO = 600;
+constexpr uint32_t BOTAO_MIN = 60;
+constexpr uint32_t BOTAO_MAX = 3600;
+
+/** Tempo da tela do botão lido do config.json ("botao_por"), dentro dos limites (0 = padrão). */
+inline uint32_t intervalo_botao(uint32_t segundos) {
+  return segundos == 0 ? BOTAO_PADRAO : std::min(std::max(segundos, BOTAO_MIN), BOTAO_MAX);
+}
+
+// O que desenhar nesta vez acordado. BOTAO1/BOTAO2: a tela do KEY1 / do KEY2.
+enum Tela : uint8_t { NADA = 0, PRINCIPAL = 1, BOTAO1 = 2, BOTAO2 = 3 };
+
+struct Escolha {
+  Tela tela;
+  uint32_t botao_ate;  // até quando a tela do botão fica (0 = não está nela)
+  uint8_t botao;       // qual tela de botão está (ou vai estar) na tela: 0, 1 ou 2
+};
+
+/**
+ * Qual tela desenhar agora.
+ *  - apertou: acordou pelo KEY1 (1) ou KEY2 (2); 0 = não;
+ *  - tem1, tem2: o config.json diz que existe a imagem da tela do KEY1 / do KEY2;
+ *  - botao, botao_ate: qual tela de botão está na tela e até quando (guardados; 0 = a principal);
+ *  - mostrar_por: quanto tempo a tela do botão fica (segundos);
+ *  - forcar: botão KEY3, aparelho ligado agora ou saída da configuração (principal na hora);
+ *  - atualizar: chegou um horário ou alguém pediu "Atualizar a tela agora".
+ * Apertar o mesmo botão com a tela dele já na tela volta para a principal; apertar
+ * o outro troca de tela. Botão sem tela (nenhum layout escolhido) só atualiza a principal.
+ * Enquanto uma tela de botão está na tela, horários e pedidos esperam ela terminar.
+ */
+inline Escolha escolher_tela(uint32_t agora, uint8_t apertou, bool tem1, bool tem2, uint8_t botao, uint32_t botao_ate,
+                             uint32_t mostrar_por, bool forcar, bool atualizar) {
+  const bool tem_hora = hora_valida(agora);
+  const bool no_botao = tem_hora && botao_ate != 0 && agora + FOLGA < botao_ate;
+  if (apertou == 1 || apertou == 2) {
+    const bool tem = apertou == 1 ? tem1 : tem2;
+    if (!tem || !tem_hora || (no_botao && botao == apertou)) return {PRINCIPAL, 0, 0};
+    return {apertou == 1 ? BOTAO1 : BOTAO2, agora + intervalo_botao(mostrar_por), apertou};
+  }
+  if (forcar) return {PRINCIPAL, 0, 0};
+  if (botao_ate != 0 && !no_botao) return {PRINCIPAL, 0, 0};  // acabou o tempo da tela do botão
+  if (no_botao) return {NADA, botao_ate, botao};
+  return {atualizar ? PRINCIPAL : NADA, 0, 0};
+}
+
+// Proteção: se KEY1/KEY2 acordam o aparelho logo depois de ele dormir, várias
+// vezes seguidas, o botão está preso (ou ligado de outro jeito nesta placa). Para
+// não acabar com a bateria, esses dois botões param de acordar o aparelho por 6 horas.
+constexpr uint32_t BOTAO_PRESO_SEG = 3;
+constexpr uint8_t BOTAO_PRESO_VEZES = 3;
+constexpr uint32_t BOTAO_PAUSA = 6 * 3600;
+
+struct BotaoPreso {
+  uint8_t seguidas;    // vezes seguidas que acordou "na hora" pelo KEY1/KEY2
+  uint32_t pausa_ate;  // até quando KEY1/KEY2 não acordam (0 = acordam)
+};
+
+/** Acordou pelo KEY1/KEY2: foi logo depois de dormir (em `dormiu_em`)? */
+inline BotaoPreso conferir_botao_preso(uint32_t agora, uint32_t dormiu_em, uint8_t seguidas) {
+  if (!hora_valida(agora) || dormiu_em == 0 || agora < dormiu_em || agora - dormiu_em > BOTAO_PRESO_SEG) return {0, 0};
+  if (seguidas + 1 >= BOTAO_PRESO_VEZES) return {0, agora + BOTAO_PAUSA};
+  return {static_cast<uint8_t>(seguidas + 1), 0};
+}
+
+/** KEY1/KEY2 podem acordar o aparelho agora? */
+inline bool botoes_ativos(uint32_t agora, uint32_t pausa_ate) { return !(hora_valida(agora) && agora < pausa_ate); }
+
+// ---------- Situação do aparelho (bateria) para o PanelAI ----------
+
+// Manda a situação ao redesenhar e, fora isso, no máximo a cada 3 horas.
+constexpr uint32_t RELATAR_CADA = 3 * 3600;
+
+/** Hora de mandar a bateria e a versão para o PanelAI? */
+inline bool relatar_agora(uint32_t agora, uint32_t ultimo, bool redesenhando) {
+  if (redesenhando) return true;
+  if (!hora_valida(agora)) return false;
+  return ultimo == 0 || agora < ultimo || agora - ultimo >= RELATAR_CADA;
+}
+
+/** Endereço e documento do config.json ("relatorio" e "relatorio_doc") parecem certos? */
+inline bool relatorio_valido(const std::string &url, const std::string &doc) {
+  const bool http = url.rfind("https://", 0) == 0 || url.rfind("http://", 0) == 0;
+  if (!http || doc.rfind("projects/", 0) != 0 || doc.size() > 300) return false;
+  for (const char c : url + doc) {
+    if (c == '"' || c == '\\' || c < 0x20) return false;  // nada que estrague o JSON
+  }
+  return true;
+}
+
+/**
+ * Corpo do pedido ao Firestore (documents:commit): grava bateria, tensão, versão
+ * e falhas no documento da tela; a hora ("em") é a do servidor.
+ * bateria = -1 quando não há leitura válida.
+ */
+inline std::string corpo_relatorio(const std::string &doc, int bateria, float volts, const std::string &versao, int falhas) {
+  if (std::isnan(volts) || volts < 0 || volts > 9) volts = 0;
+  bateria = std::min(std::max(bateria, -1), 100);
+  std::string v;
+  for (const char c : versao.substr(0, 20)) {
+    if (c != '"' && c != '\\' && c >= 0x20) v += c;
+  }
+  char num[64];
+  std::snprintf(num, sizeof num, "%.2f", (double) volts);
+  return std::string("{\"writes\":[{\"update\":{\"name\":\"") + doc + "\",\"fields\":{" +
+         "\"bateria\":{\"integerValue\":\"" + std::to_string(bateria) + "\"}," +
+         "\"volts\":{\"doubleValue\":" + num + "}," +
+         "\"versao\":{\"stringValue\":\"" + v + "\"}," +
+         "\"falhas\":{\"integerValue\":\"" + std::to_string(std::min(std::max(falhas, 0), 99)) + "\"}}}," +
+         "\"updateTransforms\":[{\"fieldPath\":\"em\",\"setToServerValue\":\"REQUEST_TIME\"}]}]}";
+}
+
+// ---------- Programa novo pela internet ----------
+
+// Procura versão nova do programa uma vez por dia (e quando o aparelho é ligado).
+constexpr uint32_t FIRMWARE_CADA = 24 * 3600;
+
+/** Hora de procurar versão nova do programa? */
+inline bool buscar_firmware_agora(uint32_t agora, uint32_t ultima, bool ligado) {
+  if (ligado) return true;
+  if (!hora_valida(agora)) return false;
+  return ultima == 0 || agora < ultima || agora - ultima >= FIRMWARE_CADA;
 }
 
 /**

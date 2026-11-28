@@ -15,6 +15,7 @@ rules_version = '2';
 //  - Contas de tela (viewerEmails, ex.: a conta que gera a imagem do display
 //    no GitHub) só LEEM: não gravam nada e não mexem na casa. Só o responsável
 //    adiciona ou remove contas de tela.
+//  - A tela e-ink grava só a própria situação (bateria) em telaStatus/{código}.
 //  - Ninguém de fora das listas vê nada.
 
 service cloud.firestore {
@@ -89,6 +90,25 @@ service cloud.firestore {
              == resource.data.memberEmails.toSet().difference([myEmail()].toSet());
 
       allow delete: if false;
+
+      // Situação da tela e-ink (bateria, versão do programa, última notícia),
+      // gravada pelo PRÓPRIO APARELHO, sem login, pela API REST do Firestore.
+      // O id do documento é o código secreto do endereço da imagem (só o
+      // aparelho e a casa sabem). Só aceita estes campos, com a hora do servidor.
+      // Quem lê: as pessoas da casa e a conta de tela (regra geral logo abaixo).
+      match /telaStatus/{codigo} {
+        allow create, update: if codigo.matches('^[A-Za-z0-9]{24,64}$')
+          && exists(/databases/$(database)/documents/households/$(casa))
+          && request.resource.data.keys().hasOnly(['bateria', 'volts', 'versao', 'falhas', 'em'])
+          && request.resource.data.bateria is int
+          && request.resource.data.bateria >= -1 && request.resource.data.bateria <= 100
+          && request.resource.data.volts is number
+          && request.resource.data.volts >= 0 && request.resource.data.volts <= 9
+          && request.resource.data.versao is string && request.resource.data.versao.size() <= 20
+          && request.resource.data.falhas is int
+          && request.resource.data.falhas >= 0 && request.resource.data.falhas <= 99
+          && request.resource.data.em == request.time;
+      }
 
       // Dados do app: um documento por registro, com o JSON em "v".
       // Qualquer coleção com nome simples (cardápio, receitas, despensa,

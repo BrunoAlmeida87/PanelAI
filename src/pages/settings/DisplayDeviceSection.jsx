@@ -3,11 +3,33 @@
 // GitHub publica para ele. Como tudo funciona: docs/DISPLAY.md.
 
 import { useEffect, useState } from 'preact/hooks';
-import { Clock, Copy, Download, ExternalLink, KeyRound, Loader2, MonitorSmartphone, Plus, Power, RefreshCw, Timer, Trash2, X } from 'lucide-preact';
+import {
+  BatteryFull,
+  BatteryLow,
+  BatteryMedium,
+  BatteryWarning,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  MonitorSmartphone,
+  MousePointerClick,
+  Plus,
+  Power,
+  RefreshCw,
+  Timer,
+  Trash2,
+  X,
+} from 'lucide-preact';
 import { useStore } from '../../storage/store.js';
 import { requestScreenUpdate, setGithubToken, updateDisplayDevice } from '../../storage/displayActions.js';
 import { screenSize } from '../../display/model.js';
 import {
+  BUTTON_OPTIONS,
+  SCREEN_KEYS,
+  keyLayoutField,
   CHECK_FROM,
   CHECK_OPTIONS,
   CHECK_UNTIL,
@@ -24,6 +46,7 @@ import {
   publishUrl,
 } from '../../display/schedule.js';
 import { isValidGithubToken, maskToken, tokenCreationUrl } from '../../display/github.js';
+import { LOW_BATTERY, STALE_HOURS, compareVersions, screenStatusSummary } from '../../display/status.js';
 import { copyText } from '../../services/share.js';
 import { useNow } from '../../utils/hooks.js';
 import { confirmDialog, toast } from '../../components/ui.jsx';
@@ -34,6 +57,8 @@ const DEVICE_SCREEN = { w: 800, h: 480 };
 const siteUrl = () => `${window.location.origin}${import.meta.env.BASE_URL}`;
 // Página que instala o programa do PanelAI no aparelho pelo cabo USB (public/instalar-tela.html).
 const installerUrl = () => `${import.meta.env.BASE_URL}instalar-tela.html`;
+// Versão mais nova do programa da tela (o mesmo arquivo que o instalador e o aparelho leem).
+const FIRMWARE_MANIFEST = 'https://raw.githubusercontent.com/BrunoAlmeida87/PanelAI/firmware/manifest.json';
 // Um pedido de "Atualizar a tela agora" é acompanhado por até 15 minutos.
 const FOLLOW_REQUEST_MS = 15 * 60_000;
 const hhmmHere = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -75,9 +100,11 @@ export function DisplayDeviceSection() {
         <MonitorSmartphone size={18} /> Tela e-ink
       </h2>
       <p class="small muted" style="margin:0">
-        O aparelho fica desligado e acorda sozinho nos horários abaixo: baixa a imagem da tela pela internet, mostra e volta a dormir. O botão do
-        aparelho atualiza na hora.
+        O aparelho fica desligado e acorda sozinho nos horários abaixo: baixa a imagem da tela pela internet, mostra e volta a dormir. O botão KEY3
+        do aparelho atualiza na hora.
       </p>
+
+      {url && <ScreenHealth code={device.code} now={now.getTime()} />}
 
       {url && <UpdateNow device={device} token={s.githubToken} status={status} following={following} />}
 
@@ -133,6 +160,8 @@ export function DisplayDeviceSection() {
 
       <LayoutCheck layout={layout} />
 
+      <ButtonScreen device={device} main={layout} layouts={s.displayLayouts} />
+
       {url && (
         <>
           <div class="divider" />
@@ -143,6 +172,159 @@ export function DisplayDeviceSection() {
       <div class="divider" />
       <Publish device={device} cloud={cloud} url={url} status={status} />
     </section>
+  );
+}
+
+/**
+ * Bateria, última notícia e versão do programa, mandadas pela própria tela (src/display/status.js).
+ * Aparece só com a nuvem e o endereço ativado.
+ */
+function ScreenHealth({ code, now }) {
+  const raw = useScreenStatus(code);
+  const latest = useLatestFirmware();
+  if (raw === undefined) return null; // ainda carregando
+  const st = screenStatusSummary(raw, now);
+  if (st.level === 'none') {
+    return (
+      <div class="notice info" role="status">
+        <BatteryMedium size={18} />
+        <span>
+          A tela ainda não mandou notícia. Ela manda a bateria a partir do programa 1.8.0 (instale pelo botão <strong>Instalar o programa na tela</strong>,
+          mais abaixo) e depois de as regras do Firebase serem publicadas de novo (docs/FIREBASE.md, versão 1.8).
+        </span>
+      </div>
+    );
+  }
+  const seen = describeUpdate(st.seenAt, now, localTimeZone());
+  const Icon = st.level === 'stale' ? BatteryWarning : st.battery == null ? BatteryMedium : st.battery < LOW_BATTERY ? BatteryLow : st.battery >= 70 ? BatteryFull : BatteryMedium;
+  const kind = st.level === 'ok' ? 'ok' : '';
+  const outdated = latest && st.version && compareVersions(st.version, latest) < 0;
+  return (
+    <div class={`notice ${kind}`} role="status">
+      <Icon size={18} />
+      <span>
+        {st.battery != null ? (
+          <>
+            Bateria da tela: <strong>{st.battery}%</strong>
+            {st.volts ? ` (${st.volts.toFixed(2).replace('.', ',')} V)` : ''}.
+          </>
+        ) : (
+          'A tela não conseguiu ler a bateria.'
+        )}{' '}
+        Última notícia: {seen}.
+        {st.level === 'low' && ' Está fraca: carregue pelo cabo USB-C (a tela continua funcionando enquanto carrega).'}
+        {st.level === 'stale' &&
+          ` Faz mais de ${STALE_HOURS} horas que a tela não dá notícia: confira se ela está ligada, com bateria e com o Wi-Fi da casa (aperte o botão KEY3 dela).`}
+        {st.failures > 0 && st.level !== 'stale' && ` Falhas seguidas na última vez: ${st.failures} (Wi-Fi ou internet).`}
+        {st.version && (
+          <span class="xsmall muted" style="display:block;margin-top:4px">
+            Programa da tela: {st.version}
+            {outdated ? ` · versão ${latest} publicada: a tela se atualiza sozinha em até 1 dia.` : latest ? ' (o mais novo).' : '.'}
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Situação mandada pela tela (Firestore, em tempo real). undefined = carregando; null = nada ainda. */
+function useScreenStatus(code) {
+  const [raw, setRaw] = useState(undefined);
+  useEffect(() => {
+    if (!code) return undefined;
+    let off = () => {};
+    let alive = true;
+    setRaw(undefined);
+    import('../../cloud/session.js')
+      .then(({ watchScreenStatus }) => {
+        if (alive) off = watchScreenStatus(code, setRaw);
+      })
+      .catch(() => alive && setRaw(null));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [code]);
+  return raw;
+}
+
+/** Versão mais nova do programa da tela publicada (manifest do instalador); null se não deu para ver. */
+function useLatestFirmware() {
+  const [version, setVersion] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(FIRMWARE_MANIFEST, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => alive && typeof m?.version === 'string' && setVersion(m.version.split('+')[0]))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return version;
+}
+
+/** Telas dos botões KEY1 e KEY2: qual layout cada um mostra e por quanto tempo. Os layouts se escolhem no editor do Display. */
+function ButtonScreen({ device, main, layouts }) {
+  const a = main ? screenSize(main) : null;
+  const any = SCREEN_KEYS.some((k) => device[keyLayoutField(k)]);
+  return (
+    <div class="field">
+      <span class="label with-icon">
+        <MousePointerClick size={14} /> Botões KEY1 e KEY2
+      </span>
+      <ul style="margin:0;padding-left:20px;display:grid;gap:4px" class="small">
+        {SCREEN_KEYS.map((k) => {
+          const id = device[keyLayoutField(k)];
+          const layout = id ? layouts[id] : null;
+          const b = layout ? screenSize(layout) : null;
+          const sameSize = !a || !b || (a.w === b.w && a.h === b.h);
+          return (
+            <li key={k}>
+              <strong>KEY{k}</strong>:{' '}
+              {layout ? (
+                <>
+                  mostra o layout <strong>{layout.name}</strong>
+                  {!sameSize && (
+                    <span style="color:var(--danger)">
+                      {' '}
+                      (tamanho {b.w} × {b.h}, diferente do principal {a.w} × {a.h}: a imagem não é gerada; use o mesmo modelo de tela)
+                    </span>
+                  )}
+                </>
+              ) : id ? (
+                'o layout escolhido foi apagado; só atualiza a tela'
+              ) : (
+                'só atualiza a tela'
+              )}
+              .
+            </li>
+          );
+        })}
+      </ul>
+      <span class="hint">
+        Para escolher, abra o layout no <a href="#/display">editor do Display</a> e use <strong>⋯ → Mostrar no KEY1</strong> (ou KEY2). A tela do
+        botão volta sozinha para a principal; apertar o mesmo botão de novo volta na hora.
+      </span>
+      {any && (
+        <label class="field" style="margin-top:6px">
+          <span class="hint">Volta para a principal depois de</span>
+          <select
+            class="input"
+            style="max-width:200px"
+            value={String(device.buttonMinutes)}
+            onChange={(e) => updateDisplayDevice({ buttonMinutes: Number(e.currentTarget.value) })}
+          >
+            {BUTTON_OPTIONS.map((m) => (
+              <option key={m} value={String(m)}>
+                {m} minutos
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <span class="hint">Precisa do programa 1.8.0 ou mais novo na tela.</span>
+    </div>
   );
 }
 

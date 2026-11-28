@@ -203,6 +203,16 @@ export const resendVerification = () => cloud.resendVerification();
 export const resetPassword = (email) => cloud.resetPassword(email);
 export const findMyHousehold = () => cloud.findMyHousehold();
 
+/** Situação da tela e-ink da casa aberta (src/display/status.js). Devolve a função que para de ouvir. */
+export function watchScreenStatus(code, cb) {
+  const householdId = getState().cloud.household?.id;
+  if (!householdId || !code) {
+    cb(null);
+    return () => {};
+  }
+  return cloud.watchScreenStatus(householdId, code, cb);
+}
+
 /** "Já confirmei meu e-mail". */
 export async function checkVerification() {
   return afterSignIn(await cloud.refreshUser());

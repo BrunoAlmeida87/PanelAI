@@ -373,6 +373,28 @@ export function startSync(householdId, { onChanges, onHousehold, onPending, onEr
   });
 }
 
+/**
+ * Ouve a situação da tela e-ink (bateria, última notícia, versão), que o próprio
+ * aparelho grava em households/<casa>/telaStatus/<código> (fora das coleções
+ * sincronizadas: não entra no estado do app nem nos backups).
+ * cb({ bateria, volts, versao, falhas, em: ms } | null). Devolve a função que para de ouvir.
+ */
+export function watchScreenStatus(householdId, code, cb) {
+  init();
+  return onSnapshot(
+    doc(db, HOUSEHOLDS, householdId, 'telaStatus', code),
+    (snap) => {
+      if (!snap.exists()) return cb(null);
+      const d = snap.data();
+      cb({ ...d, em: typeof d.em?.toMillis === 'function' ? d.em.toMillis() : null });
+    },
+    (err) => {
+      console.warn('Situação da tela indisponível', err?.code ?? err);
+      cb(null);
+    },
+  );
+}
+
 export function stopSync() {
   if (!active) return;
   for (const u of active.unsubs) u();

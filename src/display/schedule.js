@@ -9,7 +9,8 @@
 //
 // Formato guardado em settings.displayDevice:
 //   { times: ['06:00', '18:00'], timeZone: 'America/Sao_Paulo', code: 'Ab3…' | null,
-//     checkMinutes: 10, autoGenerate: true, requestedAt: 0 }
+//     checkMinutes: 10, autoGenerate: true, requestedAt: 0, key1LayoutId: null, key2LayoutId: null,
+//     buttonMinutes: 10 }
 //   - times: horários de atualização (HH:MM, sem repetição, em ordem). Vazio =
 //     a tela só atualiza quando alguém aperta o botão do aparelho.
 //   - code: código secreto do endereço da imagem. null = publicação desligada.
@@ -17,6 +18,9 @@
 //     "Atualizar a tela agora" (só das 6h às 23h; 0 = não confere).
 //   - autoGenerate: o site pede uma imagem nova ao GitHub quando algo muda.
 //   - requestedAt: quando alguém tocou em "Atualizar a tela agora" (ms; 0 = nunca).
+//   - key1LayoutId, key2LayoutId: layout que aparece ao apertar o KEY1 / o KEY2 do
+//     aparelho, escolhido no editor do Display. null = aquele botão só atualiza a tela.
+//   - buttonMinutes: quanto tempo a tela do botão fica antes de voltar à principal.
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
 export const MAX_TIMES = 8;
@@ -28,12 +32,22 @@ export const IMAGE_FILE = 'tela.png';
 export const CONFIG_FILE = 'config.json';
 /** Imagem pronta para um horário de atualização (segundos UTC): tela-1764136800.png. */
 export const slotImageFile = (sec) => `tela-${sec}.png`;
+/** Botões do aparelho que mostram uma tela própria (KEY1 e KEY2). */
+export const SCREEN_KEYS = [1, 2];
+/** Imagem da tela de um botão (1 = KEY1, 2 = KEY2): tela-botao1.png. */
+export const buttonImageFile = (key) => `tela-botao${key}.png`;
+/** Campo de displayDevice com o layout de um botão. */
+export const keyLayoutField = (key) => `key${key}LayoutId`;
 /**
  * Versão do formato do config.json lido pelo aparelho (esphome/panelai-tela.yaml).
  * 2: + pedido, conferir_cada, conferir e as imagens prontas por horário.
- * Os campos da versão 1 continuam iguais (aparelhos antigos seguem funcionando).
+ * 3: + botao1, botao2, botao_por (telas dos botões KEY1/KEY2) e relatorio, relatorio_doc (bateria para o PanelAI).
+ * Os campos das versões anteriores continuam iguais (aparelhos antigos seguem funcionando).
  */
-export const DEVICE_CONFIG_VERSION = 2;
+export const DEVICE_CONFIG_VERSION = 3;
+
+/** Quanto tempo a tela do botão pode ficar antes de voltar à principal (minutos). */
+export const BUTTON_OPTIONS = [5, 10, 15, 30];
 
 /** De quanto em quanto tempo a tela pode conferir pedidos (minutos; 0 = não confere). */
 export const CHECK_OPTIONS = [5, 10, 15, 30, 0];
@@ -49,10 +63,15 @@ export const DEFAULT_DISPLAY_DEVICE = Object.freeze({
   checkMinutes: 10,
   autoGenerate: true,
   requestedAt: 0,
+  key1LayoutId: null,
+  key2LayoutId: null,
+  buttonMinutes: 10,
 });
 
 const CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const CODE_RE = /^[A-Za-z0-9]{24,64}$/;
+const LAYOUT_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+const HOUSEHOLD_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const TIME_RE = /^(\d{1,2}):(\d{2})$/;
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -91,6 +110,8 @@ export function isValidTimeZone(tz) {
   }
 }
 
+const validLayoutId = (id) => (typeof id === 'string' && LAYOUT_ID_RE.test(id) ? id : null);
+
 export const isValidPublishCode = (code) => typeof code === 'string' && CODE_RE.test(code);
 
 /** Configuração da tela sempre num formato válido (dados antigos ou incompletos viram o padrão). */
@@ -104,6 +125,9 @@ export function normalizeDisplayDevice(device) {
     checkMinutes: CHECK_OPTIONS.includes(d.checkMinutes) ? d.checkMinutes : DEFAULT_DISPLAY_DEVICE.checkMinutes,
     autoGenerate: typeof d.autoGenerate === 'boolean' ? d.autoGenerate : DEFAULT_DISPLAY_DEVICE.autoGenerate,
     requestedAt: Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 0,
+    key1LayoutId: validLayoutId(d.key1LayoutId),
+    key2LayoutId: validLayoutId(d.key2LayoutId),
+    buttonMinutes: BUTTON_OPTIONS.includes(d.buttonMinutes) ? d.buttonMinutes : DEFAULT_DISPLAY_DEVICE.buttonMinutes,
   };
 }
 
@@ -261,11 +285,29 @@ export function renderMoment(device, nowMs, windowMs = 60 * 60_000) {
 }
 
 /**
+ * Para onde o aparelho manda a bateria: o documento households/<casa>/telaStatus/<código>
+ * no Firestore, gravado pela API REST (documents:commit), sem login. As regras
+ * (firestore.rules) só aceitam bateria, tensão, versão e falhas, com a hora do servidor.
+ * Com o emulador (testes), o endereço é o do emulador. null se faltar algum dado.
+ */
+export function reportEndpoint({ projectId, householdId, code, emulatorHost = '' }) {
+  if (!projectId || !/^[a-z0-9-]{1,64}$/.test(projectId) || !HOUSEHOLD_RE.test(householdId ?? '') || !isValidPublishCode(code)) return null;
+  const base = emulatorHost ? `http://${emulatorHost}:8080` : 'https://firestore.googleapis.com';
+  const db = `projects/${projectId}/databases/(default)/documents`;
+  return { url: `${base}/v1/${db}:commit`, doc: `${db}/households/${householdId}/${SCREEN_STATUS_COLLECTION}/${code}` };
+}
+
+/** Coleção (dentro da casa) com a situação da tela, escrita pelo próprio aparelho. */
+export const SCREEN_STATUS_COLLECTION = 'telaStatus';
+
+/**
  * Conteúdo do config.json lido pelo aparelho a cada vez que acorda.
  * Os nomes dos campos são parte do contrato com esphome/panelai-tela.yaml:
  * mudar algum exige mudar o aparelho também (e subir DEVICE_CONFIG_VERSION).
+ *  - buttons: botões (1, 2) cuja imagem (buttonImageFile) foi publicada;
+ *  - report: { url, doc } de reportEndpoint (ou null: o aparelho não manda a bateria).
  */
-export function buildDeviceConfig({ device, nowMs, referenceMs = nowMs, width, height, limit = 24 }) {
+export function buildDeviceConfig({ device, nowMs, referenceMs = nowMs, width, height, limit = 24, buttons = [], report = null }) {
   const dev = normalizeDisplayDevice(device);
   const sec = (ms) => Math.floor(ms / 1000);
   return {
@@ -281,6 +323,13 @@ export function buildDeviceConfig({ device, nowMs, referenceMs = nowMs, width, h
     // De quanto em quanto tempo conferir pedidos (segundos; 0 = não confere) e em que janelas.
     conferir_cada: dev.checkMinutes * 60,
     conferir: checkWindows(dev, nowMs),
+    // Telas dos botões: 1 = tela-botao1.png (KEY1) / tela-botao2.png (KEY2) publicada; por quanto tempo ficam (s).
+    botao1: buttons.includes(1) ? 1 : 0,
+    botao2: buttons.includes(2) ? 1 : 0,
+    botao_por: dev.buttonMinutes * 60,
+    // Para onde mandar a bateria (vazio = não manda).
+    relatorio: report?.url ?? '',
+    relatorio_doc: report?.doc ?? '',
     largura: width,
     altura: height,
   };

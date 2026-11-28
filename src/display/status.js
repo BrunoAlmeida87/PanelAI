@@ -1,0 +1,56 @@
+// Situação da tela e-ink (bateria, última vez que deu notícia e versão do programa),
+// escrita pelo próprio aparelho em households/<casa>/telaStatus/<código> (veja
+// reportEndpoint em schedule.js e o script "online" de esphome/panelai-tela.yaml).
+// Funções puras: usadas em Configurações → Tela e-ink.
+
+/** Abaixo disso, avisa para carregar. */
+export const LOW_BATTERY = 20;
+/**
+ * Sem notícia há mais que isso: algo está errado (sem Wi-Fi, sem bateria).
+ * O aparelho manda a situação ao redesenhar e pelo menos a cada 3 horas, mas só
+ * acorda a cada até 6 horas à noite: 9 horas dá folga.
+ */
+export const STALE_HOURS = 9;
+
+const HOUR = 3_600_000;
+
+/** Documento do Firestore (com `em` já em ms) num formato seguro; null se não houver. */
+export function normalizeScreenStatus(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const battery = Number(raw.bateria);
+  const volts = Number(raw.volts);
+  const failures = Number(raw.falhas);
+  const seenAt = Number(raw.em);
+  return {
+    // -1 = o aparelho não conseguiu ler a bateria.
+    battery: Number.isInteger(battery) && battery >= 0 && battery <= 100 ? battery : null,
+    volts: Number.isFinite(volts) && volts > 0 ? Math.round(volts * 100) / 100 : null,
+    version: typeof raw.versao === 'string' && raw.versao ? raw.versao.slice(0, 20) : null,
+    failures: Number.isInteger(failures) && failures > 0 ? failures : 0,
+    seenAt: Number.isFinite(seenAt) && seenAt > 0 ? seenAt : null,
+  };
+}
+
+/**
+ * Resumo para a tela de Configurações:
+ *  - level: 'none' (nunca deu notícia) | 'stale' (sumiu) | 'low' (bateria fraca) | 'ok';
+ *  - battery (0–100 ou null), seenAt (ms), version, failures.
+ */
+export function screenStatusSummary(raw, nowMs) {
+  const st = normalizeScreenStatus(raw);
+  if (!st || st.seenAt == null) return { level: 'none', battery: null, seenAt: null, version: st?.version ?? null, failures: 0 };
+  let level = 'ok';
+  if (nowMs - st.seenAt > STALE_HOURS * HOUR) level = 'stale';
+  else if (st.battery != null && st.battery < LOW_BATTERY) level = 'low';
+  return { level, battery: st.battery, volts: st.volts, seenAt: st.seenAt, version: st.version, failures: st.failures };
+}
+
+/** "1.8.0" < "1.10.0"? Compara versões x.y.z (o que não é número conta como 0). */
+export function compareVersions(a, b) {
+  const pa = String(a ?? '').split(/[.+-]/).slice(0, 3).map((n) => Number(n) || 0);
+  const pb = String(b ?? '').split(/[.+-]/).slice(0, 3).map((n) => Number(n) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0) ? -1 : 1;
+  }
+  return 0;
+}
