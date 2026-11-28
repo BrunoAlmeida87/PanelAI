@@ -793,3 +793,118 @@
   min-height: 34px;
   white-space: normal;
 }
+
+/* ---------- Calendário do mês ---------- */
+.eink-cal {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.eink-cal-head {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-spacing);
+  text-transform: var(--title-case);
+  font-size: 1.05em;
+  line-height: 1.1;
+  margin-bottom: 0.2em;
+}
+.eink-cal-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 2px solid #000;
+  border-left: 1px solid #000;
+}
+.eink-cal-wd {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  font-size: 0.66em;
+  text-transform: var(--title-case);
+  letter-spacing: var(--title-spacing);
+  text-align: center;
+  padding: 0.1em 0;
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
+}
+.eink-cal-day {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
+  padding: 0.1em 0.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05em;
+}
+.eink-cal-n {
+  font-weight: min(900, calc(var(--text-weight) + 250));
+  font-size: 0.8em;
+  line-height: 1.15;
+  align-self: flex-start;
+  padding: 0 0.25em;
+}
+/* Hoje: número em tarja preta e borda grossa. */
+.eink-cal-day.today {
+  box-shadow: inset 0 0 0 2px #000;
+}
+.eink-cal-day.today .eink-cal-n {
+  background: #000;
+  color: #fff;
+}
+/* Dias de outro mês: só o número, fininho. */
+.eink-cal-day.out .eink-cal-n {
+  font-weight: var(--text-weight);
+}
+.eink-cal-day.out .eink-cal-item,
+.eink-cal-day.out .eink-cal-more {
+  display: none;
+}
+.eink-cal-item {
+  font-size: 0.7em;
+  line-height: 1.15;
+  /* Nome comprido: até 2 linhas, depois "…". */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  flex: none;
+}
+.eink-cal-item b {
+  font-weight: min(900, calc(var(--text-weight) + 250));
+}
+.eink-cal-item.birthday {
+  font-weight: min(900, calc(var(--text-weight) + 200));
+}
+.eink-cal-item.task::before {
+  content: '';
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  border: 1px solid currentColor;
+  margin-right: 0.25em;
+  vertical-align: -0.02em;
+}
+.eink-cal-item.done {
+  text-decoration: line-through;
+}
+.eink-cal-more {
+  font-size: 0.65em;
+  line-height: 1.1;
+}
+.eink-card.invert .eink-cal-grid,
+.eink-card.invert .eink-cal-wd,
+.eink-card.invert .eink-cal-day {
+  border-color: #fff;
+}
+.eink-card.invert .eink-cal-day.today {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.eink-card.invert .eink-cal-day.today .eink-cal-n {
+  background: #fff;
+  color: #000;
+}

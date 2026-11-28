@@ -373,6 +373,41 @@ export function startSync(householdId, { onChanges, onHousehold, onPending, onEr
   });
 }
 
+/**
+ * Cria o registro da situação da tela (vazio: sem versão = "ainda não deu notícia"), se ainda
+ * não existe. Só uma pessoa da casa pode criar (firestore.rules); o aparelho só atualiza.
+ */
+export async function ensureScreenStatus(householdId, code) {
+  init();
+  const ref = doc(db, HOUSEHOLDS, householdId, 'telaStatus', code);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) tx.set(ref, { bateria: -1, volts: 0, versao: '', falhas: 0, em: serverTimestamp() });
+  });
+}
+
+/**
+ * Ouve a situação da tela e-ink (bateria, última notícia, versão), que o próprio
+ * aparelho grava em households/<casa>/telaStatus/<código> (fora das coleções
+ * sincronizadas: não entra no estado do app nem nos backups).
+ * cb({ bateria, volts, versao, falhas, em: ms } | null). Devolve a função que para de ouvir.
+ */
+export function watchScreenStatus(householdId, code, cb) {
+  init();
+  return onSnapshot(
+    doc(db, HOUSEHOLDS, householdId, 'telaStatus', code),
+    (snap) => {
+      if (!snap.exists()) return cb(null);
+      const d = snap.data();
+      cb({ ...d, em: typeof d.em?.toMillis === 'function' ? d.em.toMillis() : null });
+    },
+    (err) => {
+      console.warn('Situação da tela indisponível', err?.code ?? err);
+      cb(null);
+    },
+  );
+}
+
 export function stopSync() {
   if (!active) return;
   for (const u of active.unsubs) u();

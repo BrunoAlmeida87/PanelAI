@@ -9,6 +9,7 @@ import { forecastView, formatMm } from './weather.js';
 import { useForecast } from './useWeather.js';
 import { formatDayMonth, weekdayName, weekdayShort, addDays, weekStartOf, formatWeekRange, parseISODate } from '../utils/dates.js';
 import { formatAge, montessoriCategory } from '../models/montessori.js';
+import { MONTH_NAMES, monthGrid, monthOf } from '../models/calendar.js';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -109,6 +110,8 @@ function CardBody({ card, data }) {
       return <Weather o={o} data={data} />;
     case 'montessori':
       return <Montessori o={o} data={data} />;
+    case 'calendar':
+      return <CalendarMonth o={o} data={data} />;
     case 'note':
       return <p class="eink-note" style={{ textAlign: o.align ?? 'center' }}>{o.text}</p>;
     default:
@@ -520,6 +523,61 @@ function Montessori({ o, data }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Calendário do mês (ou das próximas 5 semanas): uma coluna por dia da semana; em cada dia,
+ * aniversários, compromissos (com o horário), eventos do Google e tarefas da casa.
+ */
+function CalendarMonth({ o, data }) {
+  const weekStart = o.weekStart === '1' ? 1 : 0;
+  const month = monthOf(data.today);
+  let weeks;
+  if (o.range === 'weeks') {
+    const offset = (parseISODate(data.today).getDay() - weekStart + 7) % 7;
+    const first = addDays(data.today, -offset);
+    weeks = Array.from({ length: 5 }, (_, w) => Array.from({ length: 7 }, (_, i) => ({ date: addDays(first, w * 7 + i), inMonth: true })));
+  } else weeks = monthGrid(month, weekStart).weeks;
+  const from = weeks[0][0].date;
+  const to = weeks[weeks.length - 1][6].date;
+  const byDay = data.calendar(from, to, { tasks: o.showTasks !== false, birthdays: o.showBirthdays !== false, google: o.showGoogle !== false });
+  const max = o.maxPerDay ?? 3;
+  const names = weeks[0].map((d) => weekdayShort(d.date));
+  const [y, m] = month.split('-').map(Number);
+  return (
+    <div class="eink-cal">
+      <div class="eink-cal-head">
+        {MONTH_NAMES[m - 1]} {y}
+      </div>
+      <div class="eink-cal-grid" style={{ gridTemplateRows: `auto repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        {names.map((n) => (
+          <div key={n} class="eink-cal-wd">
+            {n}
+          </div>
+        ))}
+        {weeks.flat().map(({ date, inMonth }) => {
+          let items = byDay[date] ?? [];
+          if (!o.showDone) items = items.filter((it) => !(it.kind === 'task' && it.done));
+          const extra = Math.max(0, items.length - max);
+          const past = date < data.today;
+          return (
+            <div key={date} class={`eink-cal-day ${inMonth ? '' : 'out'} ${date === data.today ? 'today' : ''} ${past ? 'past' : ''}`}>
+              <span class="eink-cal-n">{parseISODate(date).getDate()}</span>
+              {items.slice(0, max).map((it) => (
+                <span key={it.key} class={`eink-cal-item ${it.kind} ${it.done ? 'done' : ''}`}>
+                  {it.kind === 'birthday' ? '★ ' : ''}
+                  {it.time && <b>{it.time.replace(':00', 'h').replace(':', 'h')} </b>}
+                  {it.title}
+                  {it.kind === 'birthday' && it.age ? ` (${it.age})` : ''}
+                </span>
+              ))}
+              {extra > 0 && <span class="eink-cal-more">+{extra}</span>}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

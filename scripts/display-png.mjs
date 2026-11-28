@@ -13,6 +13,8 @@
 //   dist/tela/<código>/tela.png      1 bit (preto e branco), no tamanho exato da tela
 //   dist/tela/<código>/tela-<horário>.png  uma imagem pronta para cada próximo horário
 //                                    (com os dados daquele dia; o aparelho baixa a do horário)
+//   dist/tela/<código>/tela-botao1.png e tela-botao2.png  as telas dos botões KEY1 e KEY2 do
+//                                    aparelho, se houver layout escolhido para eles no editor do Display
 //   dist/tela/<código>/config.json   próximas atualizações (formato: src/display/schedule.js)
 // O código secreto e os horários vêm de Configurações → Tela e-ink. Com a
 // publicação desligada (sem código), não grava nada. E-mail e senha da conta de
@@ -46,6 +48,9 @@ import path from 'node:path';
 import { encodePng1Bit, pngSize, rgbaToBits } from './lib/png.mjs';
 import {
   CONFIG_FILE,
+  SCREEN_KEYS,
+  buttonImageFile,
+  keyLayoutField,
   DEFAULT_TIMEZONE,
   IMAGE_FILE,
   PUBLISH_DIR,
@@ -109,9 +114,9 @@ try {
 }
 
 /** Endereço da tela pronta (parâmetros explicados em src/pages/DisplayPage.jsx). */
-function screenUrl({ publish = false, moment = null } = {}) {
+function screenUrl({ publish = false, moment = null, layout = null } = {}) {
   const q = new URLSearchParams({ exato: '1' });
-  if (args.layout) q.set('id', String(args.layout));
+  if (layout ?? args.layout) q.set('id', String(layout ?? args.layout));
   if (publish) q.set('publicar', '1');
   if (moment != null) q.set('momento', String(moment));
   return `${SITE}#/display/tela?${q}`;
@@ -219,6 +224,35 @@ async function writeAtomic(file, data) {
 
 // ---------- 1. Publicação pelo GitHub ----------
 
+/** Tamanho máximo de cada agenda baixada (a página lê no máximo isso). */
+const MAX_AGENDA_CHARS = 4_000_000;
+
+/**
+ * Baixa as agendas do Google ligadas em Tarefas → Calendário (endereço secreto .ics) e
+ * entrega o texto à página (window.__panelaiAgendas), que lê os eventos no fuso da casa.
+ * Os endereços são secretos: somem dos logs do GitHub e nunca são impressos.
+ * Uma agenda que falha só fica de fora. Devolve quantos eventos a página leu.
+ */
+async function loadAgendas(page, calendars) {
+  if (!calendars?.length) return 0;
+  const list = [];
+  for (const c of calendars) {
+    if (inGitHub) console.log(`::add-mask::${c.url}`);
+    try {
+      const r = await fetch(c.url, { signal: AbortSignal.timeout(20_000), headers: { accept: 'text/calendar, */*' } });
+      if (!r.ok) throw new Error(`o servidor respondeu ${r.status}${r.status === 404 ? ' (endereço redefinido no Google?)' : ''}`);
+      const text = (await r.text()).slice(0, MAX_AGENDA_CHARS);
+      if (!text.includes('BEGIN:VCALENDAR')) throw new Error('não é uma agenda (.ics)');
+      list.push({ name: c.name, text });
+    } catch (e) {
+      // Só o nome da agenda: a mensagem do erro não leva o endereço.
+      console.warn(`Aviso: agenda "${c.name}" não lida (${e?.name === 'TimeoutError' ? 'demorou demais' : firstLine(e).replace(c.url, '…')}).`);
+    }
+  }
+  await page.waitForFunction(() => typeof window.__panelaiAgendas === 'function', null, { timeout: 30_000 });
+  return page.evaluate((l) => window.__panelaiAgendas(l), list);
+}
+
 /** Entra com e-mail e senha na tela de entrar e abre a casa (como uma pessoa faria). */
 async function signIn(page, email, password) {
   await page.goto(screenUrl({ publish: true }));
@@ -309,6 +343,9 @@ async function publish(outRoot) {
       await page.reload({ waitUntil: 'load' });
     }
 
+    // Agendas do Google ligadas no calendário: o GitHub baixa e entrega à página.
+    const agendaEvents = await loadAgendas(page, info.calendars);
+
     // Perto de um horário de atualização, a imagem já sai "para" ele.
     const nowMs = Date.now();
     const refMs = renderMoment(device, nowMs);
@@ -320,15 +357,15 @@ async function publish(outRoot) {
     if (size.width !== info.layout.width || size.height !== info.layout.height) {
       throw new UserError(`imagem com tamanho inesperado: ${size.width}×${size.height} (layout ${info.layout.width}×${info.layout.height}).`);
     }
-    const config = buildDeviceConfig({ device, nowMs, referenceMs: refMs, width: size.width, height: size.height });
     const dir = path.join(path.resolve(outRoot), PUBLISH_DIR, device.code);
     await writeAtomic(path.join(dir, IMAGE_FILE), png);
+    const proximas = buildDeviceConfig({ device, nowMs, width: size.width, height: size.height }).proximas;
 
     // Uma imagem pronta para cada próximo horário, com os dados daquele dia: a
     // tela mostra o dia certo mesmo se o GitHub demorar a gerar de novo.
     // Se uma falhar, as outras ficam de fora (o aparelho usa a tela.png).
     let slots = 0;
-    for (const sec of config.proximas) {
+    for (const sec of proximas) {
       try {
         let slotPng = png;
         if (sec !== moment) {
@@ -343,6 +380,23 @@ async function publish(outRoot) {
       }
     }
 
+    // Telas dos botões KEY1 e KEY2: outros layouts, com os dados do mesmo momento da principal.
+    const buttons = {};
+    for (const key of SCREEN_KEYS) {
+      const name = await publishButtonImage({ page, context, key, layoutId: device[keyLayoutField(key)], moment, size, file: path.join(dir, buttonImageFile(key)) });
+      if (name) buttons[key] = name;
+    }
+
+    const report = info.report?.url && info.report?.doc ? info.report : null;
+    const config = buildDeviceConfig({
+      device,
+      nowMs,
+      referenceMs: refMs,
+      width: size.width,
+      height: size.height,
+      buttons: Object.keys(buttons).map(Number),
+      report,
+    });
     await writeAtomic(path.join(dir, CONFIG_FILE), `${JSON.stringify(config)}\n`);
     await setOutput('publicado', 'true');
     console.log(
@@ -350,11 +404,43 @@ async function publish(outRoot) {
         `feita para ${hhmm(refMs, device.timeZone)} (${device.timeZone}). Próximas atualizações: ` +
         `${config.proximas.slice(0, 3).map((s) => hhmm(s * 1000, device.timeZone)).join(', ') || 'nenhuma (só pelo botão)'}` +
         ` (${slots} de ${config.proximas.length} com imagem pronta).` +
-        (config.pedido ? ` Último "Atualizar a tela agora": ${hhmm(config.pedido * 1000, device.timeZone)}.` : ''),
+        (config.pedido ? ` Último "Atualizar a tela agora": ${hhmm(config.pedido * 1000, device.timeZone)}.` : '') +
+        Object.entries(buttons).map(([k, name]) => ` KEY${k}: layout "${name}".`).join('') +
+        (info.calendars?.length ? ` Agendas do Google: ${agendaEvents} eventos.` : '') +
+        (report ? '' : ' Sem endereço para a bateria (a tela não manda a bateria).'),
     );
     if (info.layout.colorMode !== 'bw') console.warn('Aviso: o layout não está em "Preto e branco"; cores e cinzas viram preto ou branco na tela.');
   } finally {
     await browser.close();
+  }
+}
+
+/**
+ * Imagem da tela do botão, se houver layout escolhido para ela. Devolve o nome do
+ * layout (publicada) ou null (sem layout, layout apagado, tamanho diferente ou erro:
+ * o aparelho então usa os botões só para atualizar a principal).
+ */
+async function publishButtonImage({ page, context, key, layoutId, moment, size, file }) {
+  if (!layoutId) return null;
+  try {
+    const info = await readScreenInfo(page, screenUrl({ publish: true, moment, layout: layoutId }), moment * 1000);
+    // A tela cai no layout principal quando o id não existe: confere se é o pedido.
+    if (info.layout.id !== layoutId) {
+      console.warn(`Aviso: o layout do KEY${key} não existe mais; esse botão só atualiza a principal.`);
+      return null;
+    }
+    if (info.layout.width !== size.width || info.layout.height !== size.height) {
+      console.warn(`Aviso: o layout do KEY${key} ("${info.layout.name}") tem outro tamanho (${info.layout.width}×${info.layout.height}); imagem não gerada.`);
+      return null;
+    }
+    const png = await toOneBit(context, await shoot(page), thresholdFor(info));
+    const got = pngSize(png);
+    if (got.width !== size.width || got.height !== size.height) throw new Error(`tamanho inesperado ${got.width}×${got.height}`);
+    await writeAtomic(file, png);
+    return info.layout.name;
+  } catch (e) {
+    console.warn(`Aviso: imagem do KEY${key} não gerada (${firstLine(e)}); esse botão só atualiza a principal.`);
+    return null;
   }
 }
 

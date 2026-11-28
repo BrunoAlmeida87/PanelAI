@@ -8,8 +8,11 @@ oficial da Seeed para este kit). Não é preciso conta nem licença do TRMNL.
 
 A tela mostra o layout montado na aba **Display** e se atualiza sozinha, **nos horários escolhidos em
 Configurações → Tela e-ink**, buscando a imagem pela internet. Fora dos horários, o botão **Atualizar a
-tela agora** do site (ou o botão do aparelho) atualiza na hora. Nenhum computador da casa precisa
-ficar ligado.
+tela agora** do site (ou o botão KEY3 do aparelho) atualiza na hora. Os botões **KEY1 e KEY2** mostram,
+cada um, outro layout por alguns minutos (ex.: KEY2 = **calendário do mês**, com os compromissos e as
+agendas do Google). Nenhum computador da casa precisa
+ficar ligado. A tela manda a bateria para o PanelAI e, a partir do programa 1.8.0, **se atualiza
+sozinha** quando sai uma versão nova do programa.
 
 ## Como funciona
 
@@ -21,10 +24,15 @@ ficar ligado.
  GitHub Actions ── tira a foto de #/display/tela ──► publica junto com o site, num endereço secreto:
                                                      <site>/tela/<código>/tela.png            (1 bit, 800 × 480)
                                                      <site>/tela/<código>/tela-<horário>.png  (uma por horário)
+                                                     <site>/tela/<código>/tela-botao1.png     (KEY1)
+                                                     <site>/tela/<código>/tela-botao2.png     (KEY2)
                                                      <site>/tela/<código>/config.json         (horários e pedido)
         ▲
-        │  nos horários escolhidos, quando há pedido novo e quando alguém aperta o botão
+        │  nos horários escolhidos, quando há pedido novo e quando alguém aperta um botão
  Tela e-ink (programa do PanelAI) ── baixa a imagem, mostra e volta a dormir
+        │  manda a bateria (Firestore, só o registro dela)       ▲ uma vez por dia: versão nova?
+        ▼                                                        │ (branch "firmware" do GitHub)
+ Configurações → Tela e-ink: "Bateria da tela: 87%"             └─ se houver, instala sozinha
 ```
 
 - **Por que o GitHub tira a foto?** A placa da tela é um microcontrolador: não roda navegador nem o
@@ -145,20 +153,47 @@ que aparece na tela para colar o endereço da imagem.
 
 ### Atualizar o programa da tela (quando sair uma versão nova)
 
-Mesmo caminho do passo 8: **Instalar o programa na tela**, com o cabo USB. **Não precisa** marcar
-**Apagar o aparelho**. Ao reinstalar, o aparelho normalmente esquece o Wi-Fi e o endereço da imagem: o
-instalador pede o Wi-Fi de novo e depois é só colar o endereço (Configurações → Tela e-ink → **Copiar
-endereço**) na página do aparelho. A versão 1.7 do programa (a que confere os pedidos do botão
-**Atualizar a tela agora**) precisa dessa reinstalação; a versão 1.4 continua funcionando, mas só
-atualiza nos horários e no botão do aparelho.
+**A partir da versão 1.8.0, não precisa fazer nada:** uma vez por dia (e sempre que é ligada) a tela
+confere se saiu uma versão nova do programa e, se saiu, baixa e instala sozinha pela internet, **sem
+perder o Wi-Fi nem o endereço**. Leva perto de 1 minuto; depois ela reinicia e redesenha. Se a versão
+nova não conseguir iniciar, o ESP32 volta sozinho para a anterior. Em Configurações → Tela e-ink aparece
+a versão que está na tela.
+
+**Da versão 1.7 (ou mais antiga) para a 1.8.0: uma última vez pelo cabo.** Mesmo caminho do passo 8:
+**Instalar o programa na tela**, com o cabo USB. **Não precisa** marcar **Apagar o aparelho**. Ao
+reinstalar, o aparelho normalmente esquece o Wi-Fi e o endereço da imagem: o instalador pede o Wi-Fi de
+novo e depois é só colar o endereço (Configurações → Tela e-ink → **Copiar endereço**) na página do
+aparelho. Antes, publique as regras novas do Firestore (docs/FIREBASE.md, "Versão 1.8"), para a
+bateria aparecer no app.
 
 ## Dia a dia
 
 - **Atualizar agora**: Configurações → Tela e-ink → **Atualizar a tela agora** (precisa da chave do
   passo 6). A imagem nova fica pronta em uns 3 minutos e a tela mostra na próxima conferência (até 10
   minutos depois, das 6h às 23h; fora desse horário, na primeira conferência a partir das 6h). Na
-  hora mesmo: aperte o botão **KEY3** da lateral da placa (o mesmo que acordava o TRMNL; KEY1 e KEY2
-  não fazem nada); ele baixa a imagem publicada mais recente.
+  hora mesmo: aperte o botão **KEY3** da lateral da placa (o mesmo que acordava o TRMNL); ele baixa a
+  imagem publicada mais recente.
+- **Telas dos botões KEY1 e KEY2**: cada botão tem o seu layout. Na aba **Display**, abra o layout que
+  você quer ver de vez em quando e escolha **⋯ → Mostrar no KEY1** (ou **no KEY2**). Apertando o botão,
+  a tela mostra esse layout por 10 minutos (5, 10, 15 ou 30, em Configurações → Tela e-ink) e volta
+  sozinha para a principal; apertar o mesmo botão de novo volta na hora; apertar o outro troca de tela.
+  Nesse meio-tempo, horários e pedidos esperam. Botão sem layout só atualiza a tela, como o KEY3. O
+  layout precisa ter o mesmo tamanho do principal. Se um botão ficar preso (acordando a tela sem parar),
+  o aparelho para de ouvir KEY1 e KEY2 por 6 horas para poupar a bateria.
+- **Calendário do mês no KEY2**: na aba Display, **⋯ → Novo layout**, depois **Layouts sugeridos →
+  Calendário** e **⋯ → Mostrar no KEY2**. O card **Calendário do mês** mostra, em cada dia, os
+  aniversários (★, com a idade), os compromissos (com o horário), os eventos das agendas do Google e as
+  tarefas da casa (□); dá para escolher o mês atual ou "esta semana e as próximas 4", se a semana começa
+  no domingo ou na segunda e o que aparece. Os compromissos e aniversários se escrevem em **Tarefas →
+  Calendário**.
+- **Agendas do Google**: em **Tarefas → Calendário → Agendas do Google**, cole o **Endereço secreto no
+  formato iCal** de cada agenda (Google Agenda no computador → ⋮ da agenda → Configurações e
+  compartilhamento → Integrar agenda). Cada pessoa da casa pode ligar a sua (até 5). Quem lê a agenda é o
+  GitHub, na hora de gerar a imagem (o navegador não consegue: o Google não libera), então os eventos do
+  Google aparecem só na tela e-ink, e um evento novo aparece na próxima imagem (horário, mudança no
+  PanelAI ou "Atualizar a tela agora"). O endereço dá acesso de leitura à agenda inteira: fica nos dados
+  da casa (pessoas da casa e conta de tela), não vai para os backups e é escondido dos logs do GitHub.
+  Se vazar, use **Redefinir** no Google e ligue de novo.
 - **Mudar os horários**: Configurações → Tela e-ink. Com a chave salva, o `config.json` novo sai em
   poucos minutos e o aparelho passa a seguir os horários novos na próxima vez que acordar (na próxima
   conferência ou, com a conferência desligada, em até 6 horas). Para valer na hora, aperte o **botão**
@@ -184,7 +219,16 @@ atualiza nos horários e no botão do aparelho.
   bem mais; sem conferir, vários meses. Ligada no cabo USB, tanto faz.
 - **Modo de configuração** (trocar o endereço ou o Wi-Fi): **segure o KEY3 por 5 segundos**. A tela
   mostra as instruções e o aparelho fica acordado por até 15 minutos.
-- **Bateria fraca**: aparece um ícone de bateria no canto de baixo, à direita. Carregue pelo USB-C.
+- **Bateria**: o canto de baixo, à direita, mostra um ícone pequeno e o percentual (ex.: 87%),
+  medido na hora em que a tela atualizou. É uma estimativa pela tensão da bateria; ligada no USB, marca
+  100%. Carregue pelo USB-C quando estiver baixa. A partir do programa 1.8.0 a bateria aparece também
+  em **Configurações → Tela e-ink** ("Bateria da tela: 87% · última notícia"), com aviso abaixo de 20% e
+  quando a tela passa mais de 9 horas sem dar notícia (sem Wi-Fi, sem bateria). A tela manda a bateria
+  sempre que redesenha e, fora isso, a cada 3 horas no máximo. Precisa das regras da versão 1.8 no
+  Firestore e de alguém da casa abrir **Configurações → Tela e-ink** uma vez (é o app que cria o
+  registro da tela; a tela só atualiza, então ninguém de fora consegue criar registros). Depois de
+  **Trocar endereço**, abra essa página de novo. Com o App Check em "Aplicar", a tela não consegue
+  mandar (o resto funciona igual).
 - **Trocar o endereço** (se vazou): Configurações → Tela e-ink → **Trocar endereço**. O endereço antigo
   para de funcionar na próxima publicação. Depois, segure o KEY3 por 5 segundos e cole o
   novo endereço na página dele.
@@ -201,6 +245,10 @@ horas de uma vez (regras em `esphome/panelai_tela.h`, testadas no CI):
 - das 6h às 23h (no fuso da casa) acorda também a cada **N minutos** (escolhido no site) para conferir
   pedidos: se o `pedido` do `config.json` mudou desde a última imagem, baixa e redesenha;
 - a **última soneca** antes de um horário dura no máximo 1 hora, para acordar na hora certa;
+- **KEY1/KEY2** (com layout escolhido): baixa `tela-botao1.png` / `tela-botao2.png`, mostra e dorme
+  até o fim do tempo escolhido; ao acordar, baixa a principal de novo;
+- uma vez por dia (e ao ser ligado) confere o `manifest.json` do branch `firmware`: versão diferente
+  da sua → instala e reinicia;
 - no horário (ou quando o botão é apertado, quando é ligado ou quando há pedido): baixa a imagem,
   redesenha e dorme de novo. Escolhe a imagem do horário mais recente que já chegou
   (`tela-<horário>.png`) se ela for mais nova que a principal (`tela.png`); se faltar, usa a principal;
@@ -259,7 +307,10 @@ Riscos que continuam existindo, e o que fazer:
 | Peça | Arquivo |
 |---|---|
 | Agenda (horários, fuso, próximas atualizações, `config.json`) | `src/display/schedule.js` (testes: `tests/unit/schedule.test.js`) |
-| Seção Configurações → Tela e-ink (botão "Atualizar a tela agora", chave do GitHub) | `src/pages/settings/DisplayDeviceSection.jsx` |
+| Seção Configurações → Tela e-ink (botão "Atualizar a tela agora", chave do GitHub, bateria, tela do botão) | `src/pages/settings/DisplayDeviceSection.jsx` |
+| Calendário (compromissos, aniversários, grade do mês) | `src/models/calendar.js` (testes: `tests/unit/calendar.test.js`), aba em `src/pages/tasks/CalendarView.jsx`, ações em `src/storage/calendarActions.js`, card `calendar` em `src/display/DisplayRender.jsx` |
+| Agendas do Google (endereço iCal, leitura do .ics com repetições e fusos) | `src/display/ical.js` (testes: `tests/unit/ical.test.js`); o gerador baixa (`loadAgendas` em `scripts/display-png.mjs`) e entrega à tela pronta (`window.__panelaiAgendas`, `useExternalAgendas` em `DisplayPage.jsx`) |
+| Bateria e versão mandadas pela tela (regras puras) | `src/display/status.js` (testes: `tests/unit/status.test.js`); leitura em `src/cloud/cloud.js` (`watchScreenStatus`); gravação permitida em `firestore.rules` (`telaStatus`) |
 | Pedido ao GitHub, geração automática (regras puras) | `src/display/github.js` (testes: `tests/unit/github.test.js`) |
 | Ações (salvar a chave em `meta/github`, pedir a imagem) | `src/storage/displayActions.js` |
 | Geração automática depois de mudanças | `src/components/ScreenAutoUpdate.jsx` (ouve `onPersist` do `src/storage/store.js`) |
@@ -268,8 +319,8 @@ Riscos que continuam existindo, e o que fazer:
 | Conta de tela (só leitura) | `firestore.rules`, `src/cloud/cloud.js`, `src/cloud/session.js`, `src/pages/ViewerNotice.jsx` |
 | Gerador da imagem (PNG 1 bit sem dependências) | `scripts/display-png.mjs`, `scripts/lib/png.mjs` |
 | Publicação (pedidos do site e reserva a cada 30 min) | `.github/workflows/display.yml` |
-| Programa do aparelho (ESPHome) | `esphome/panelai-tela.yaml` + regras em `esphome/panelai_tela.h` (testes: `esphome/testes/`) |
-| Compilação e publicação do firmware | `.github/workflows/esphome.yml` (branch `firmware`: `manifest.json` + `panelai-tela.factory.bin`) |
+| Programa do aparelho (ESPHome) | `esphome/panelai-tela.yaml` + regras em `esphome/panelai_tela.h` (testes: `esphome/testes/`) + botões KEY1/KEY2 em `esphome/panelai_hw.h` |
+| Compilação e publicação do firmware | `.github/workflows/esphome.yml` (branch `firmware`: `manifest.json` + `panelai-tela.factory.bin` para o instalador + `panelai-tela.ota.bin` para a atualização sozinha). **Mudou o firmware? Suba `version` no YAML**: o aparelho só se atualiza quando a versão do manifest é diferente da sua. |
 | Instalador pelo navegador (ESP Web Tools) | `public/instalar-tela.html` |
 | Teste de ponta a ponta da publicação | `tests/cloud/run-display.mjs` (em `npm run test:cloud`) |
 
@@ -278,12 +329,12 @@ documentação da Seeed e no firmware do TRMNL: SPI CLK GPIO7 / MOSI GPIO9; tela
 RESET GPIO38, BUSY GPIO4 (invertido); botões KEY1 = D1 GPIO2, KEY2 = D2 GPIO3, KEY3 = D4 GPIO5 (o que acorda); bateria
 GPIO1 com o circuito ligado pelo GPIO6.
 
-Contrato do `config.json` (versão 2), lido pelo aparelho — mudar um campo exige mudar o firmware também
+Contrato do `config.json` (versão 3), lido pelo aparelho — mudar um campo exige mudar o firmware também
 (e subir `DEVICE_CONFIG_VERSION`):
 
 ```json
 {
-  "versao": 2,
+  "versao": 3,
   "gerado": 1764136020,
   "referencia": 1764136800,
   "horarios": ["06:00", "18:00"],
@@ -292,6 +343,11 @@ Contrato do `config.json` (versão 2), lido pelo aparelho — mudar um campo exi
   "pedido": 1764135900,
   "conferir_cada": 600,
   "conferir": [1764136800, 1764198000, 1764223200, 1764284400],
+  "botao1": 0,
+  "botao2": 1,
+  "botao_por": 600,
+  "relatorio": "https://firestore.googleapis.com/v1/projects/<projeto>/databases/(default)/documents:commit",
+  "relatorio_doc": "projects/<projeto>/databases/(default)/documents/households/<casa>/telaStatus/<código>",
   "largura": 800,
   "altura": 480
 }
@@ -301,8 +357,12 @@ Contrato do `config.json` (versão 2), lido pelo aparelho — mudar um campo exi
 `proximas`: próximas atualizações em segundos UTC (até 24), já convertidas do fuso da casa, cada uma
 com a sua imagem `tela-<horário>.png`; `pedido`: último "Atualizar a tela agora" (0 = nunca; a tela
 redesenha quando muda); `conferir_cada`: de quanto em quanto tempo conferir pedidos, em segundos
-(0 = não confere); `conferir`: janelas `[início, fim, …]` das 6h às 23h dos próximos 8 dias. A versão 1
-não tinha `pedido`, `conferir_cada` nem `conferir`; a versão 1.4 do programa ignora esses campos.
+(0 = não confere); `conferir`: janelas `[início, fim, …]` das 6h às 23h dos próximos 8 dias;
+`botao1` / `botao2`: 1 = `tela-botao1.png` / `tela-botao2.png` publicada (o KEY1 / KEY2 mostra ela),
+0 = aquele botão só atualiza;
+`botao_por`: segundos que a tela do botão fica; `relatorio` e `relatorio_doc`: para onde a tela manda
+a bateria (vazio = não manda). A versão 1 não tinha `pedido`, `conferir_cada` nem `conferir`; a versão 2
+não tinha os campos do botão e da bateria. Programas antigos ignoram os campos novos.
 
 Compilar e gravar o firmware sem o instalador (com o ESPHome no computador):
 

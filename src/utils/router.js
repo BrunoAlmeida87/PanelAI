@@ -12,7 +12,7 @@ const ROUTES = [
   ['receita', /^\/receitas\/([^/]+)$/],
   ['ajustes', /^\/ajustes$/],
   ['historico', /^\/historico$/],
-  ['tarefas', /^\/tarefas$/],
+  ['tarefas', /^\/tarefas(?:\/(calendario))?$/],
   ['montessori', /^\/montessori$/],
   ['display', /^\/display$/],
   ['display-tela', /^\/display\/tela$/],

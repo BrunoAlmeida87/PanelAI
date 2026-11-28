@@ -3,6 +3,7 @@
 
 #include "panelai_tela.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -144,6 +145,145 @@ int main() {
     CONFERE(horario_da_imagem(hoje_6h + 30, hoje_6h, ag) == 0);
     CONFERE(horario_da_imagem(0, ontem_22h, ag) == 0);
   }
+
+  // ---------- Bateria (percentual no canto da tela) ----------
+  CONFERE(percentual_bateria(4.20f) == 100);
+  CONFERE(percentual_bateria(4.35f) == 100);  // carregando pelo USB
+  CONFERE(percentual_bateria(3.82f) == 50);
+  CONFERE(percentual_bateria(3.845f) == 55);  // entre dois pontos da curva
+  CONFERE(percentual_bateria(3.30f) == 0);
+  CONFERE(percentual_bateria(3.00f) == 0);
+  CONFERE(percentual_bateria(NAN) == -1);     // sem leitura: não desenha
+  CONFERE(percentual_bateria(0.10f) == -1);   // sem bateria / leitura errada
+  CONFERE(percentual_bateria(7.00f) == -1);
+  {
+    // Quanto mais tensão, mais carga (nunca volta para trás).
+    int antes = 0;
+    for (float v = 3.0f; v <= 4.3f; v += 0.01f) {
+      const int p = percentual_bateria(v);
+      CONFERE(p >= antes && p >= 0 && p <= 100);
+      antes = p;
+    }
+  }
+
+  // Tela do botão (KEY1 / KEY2)
+  CONFERE(intervalo_botao(0) == 600);
+  CONFERE(intervalo_botao(5) == 60);
+  CONFERE(intervalo_botao(900) == 900);
+  CONFERE(intervalo_botao(99999) == 3600);
+  {
+    // KEY1: mostra a tela do KEY1 por 10 minutos.
+    const Escolha e = escolher_tela(AGORA, 1, true, true, 0, 0, 600, false, false);
+    CONFERE(e.tela == BOTAO1 && e.botao_ate == AGORA + 600 && e.botao == 1);
+    // KEY2: a tela do KEY2.
+    const Escolha e2 = escolher_tela(AGORA, 2, true, true, 0, 0, 600, false, false);
+    CONFERE(e2.tela == BOTAO2 && e2.botao == 2);
+  }
+  {
+    // Apertou o mesmo botão com a tela dele na tela: volta para a principal.
+    const Escolha e = escolher_tela(AGORA, 2, true, true, 2, AGORA + 300, 600, false, false);
+    CONFERE(e.tela == PRINCIPAL && e.botao_ate == 0 && e.botao == 0);
+  }
+  {
+    // Apertou o outro botão: troca de tela e conta os 10 minutos de novo.
+    const Escolha e = escolher_tela(AGORA, 1, true, true, 2, AGORA + 300, 600, false, false);
+    CONFERE(e.tela == BOTAO1 && e.botao_ate == AGORA + 600 && e.botao == 1);
+  }
+  {
+    // Botão sem tela (nenhum layout escolhido): só atualiza a principal.
+    const Escolha e = escolher_tela(AGORA, 1, false, true, 0, 0, 600, false, false);
+    CONFERE(e.tela == PRINCIPAL && e.botao_ate == 0);
+    CONFERE(escolher_tela(AGORA, 2, true, false, 0, 0, 600, false, false).tela == PRINCIPAL);
+  }
+  {
+    // Sem relógio certo não dá para contar os 10 minutos: mostra a principal.
+    CONFERE(escolher_tela(100, 1, true, true, 0, 0, 600, false, false).tela == PRINCIPAL);
+  }
+  {
+    // Conferência no meio dos 10 minutos (mesmo com pedido ou horário): não mexe na tela.
+    const Escolha e = escolher_tela(AGORA, 0, true, true, 2, AGORA + 400, 600, false, true);
+    CONFERE(e.tela == NADA && e.botao_ate == AGORA + 400 && e.botao == 2);
+  }
+  {
+    // Acabou o tempo (ou falta menos que a folga): volta para a principal.
+    const Escolha e = escolher_tela(AGORA, 0, true, true, 1, AGORA + 30, 600, false, false);
+    CONFERE(e.tela == PRINCIPAL && e.botao_ate == 0 && e.botao == 0);
+    const Escolha e2 = escolher_tela(AGORA, 0, true, true, 1, AGORA - 5000, 600, false, false);
+    CONFERE(e2.tela == PRINCIPAL && e2.botao_ate == 0);
+  }
+  {
+    // KEY3 (ou ligado agora) mostra a principal na hora, mesmo no meio dos 10 minutos.
+    const Escolha e = escolher_tela(AGORA, 0, true, true, 1, AGORA + 400, 600, true, false);
+    CONFERE(e.tela == PRINCIPAL && e.botao_ate == 0);
+  }
+  {
+    // Sem botão: segue os horários e pedidos de sempre.
+    CONFERE(escolher_tela(AGORA, 0, true, true, 0, 0, 600, false, true).tela == PRINCIPAL);
+    CONFERE(escolher_tela(AGORA, 0, true, true, 0, 0, 600, false, false).tela == NADA);
+  }
+  {
+    // Dormindo com a tela do botão: acorda quando ela termina, não no próximo horário.
+    const Soneca s = calcular_soneca(AGORA, agenda({AGORA + 8 * H}), false, true, 0, Janelas{}, 0, AGORA + 600);
+    CONFERE(s.segundos == 600);
+    CONFERE(s.alvo == AGORA + 8 * H);
+    const Soneca s2 = calcular_soneca(AGORA, agenda({AGORA + 3 * H}), false, true, 0, Janelas{}, 0, AGORA - 10);
+    CONFERE(s2.segundos == 2 * H);  // já terminou: não interfere
+  }
+
+  // Botão preso: acorda "na hora" três vezes seguidas → KEY1/KEY2 param por 6 horas
+  {
+    BotaoPreso b = conferir_botao_preso(AGORA, AGORA - 1, 0);
+    CONFERE(b.seguidas == 1 && b.pausa_ate == 0);
+    b = conferir_botao_preso(AGORA, AGORA - 2, b.seguidas);
+    CONFERE(b.seguidas == 2 && b.pausa_ate == 0);
+    b = conferir_botao_preso(AGORA, AGORA, b.seguidas);
+    CONFERE(b.seguidas == 0 && b.pausa_ate == AGORA + 6 * H);
+    // Um toque de verdade (dormiu faz tempo) zera a contagem.
+    CONFERE(conferir_botao_preso(AGORA, AGORA - 600, 2).seguidas == 0);
+    CONFERE(conferir_botao_preso(AGORA, 0, 2).seguidas == 0);
+    CONFERE(conferir_botao_preso(100, 90, 2).seguidas == 0);
+    CONFERE(!botoes_ativos(AGORA, AGORA + 60));
+    CONFERE(botoes_ativos(AGORA, AGORA - 60));
+    CONFERE(botoes_ativos(AGORA, 0));
+    CONFERE(botoes_ativos(100, AGORA));  // sem relógio: não pausa
+  }
+
+  // Situação do aparelho para o PanelAI
+  CONFERE(relatar_agora(AGORA, AGORA - 60, true));        // redesenhou: sempre manda
+  CONFERE(!relatar_agora(AGORA, AGORA - 60, false));      // mandou há 1 minuto
+  CONFERE(relatar_agora(AGORA, AGORA - 3 * H, false));    // 3 horas depois
+  CONFERE(relatar_agora(AGORA, 0, false));                // nunca mandou
+  CONFERE(relatar_agora(AGORA, AGORA + H, false));        // relógio voltou: manda
+  CONFERE(!relatar_agora(100, 0, false));                 // sem relógio só ao redesenhar
+  {
+    const std::string url = "https://firestore.googleapis.com/v1/projects/p/databases/(default)/documents:commit";
+    const std::string doc = "projects/p/databases/(default)/documents/households/c/telaStatus/AbC123";
+    CONFERE(relatorio_valido(url, doc));
+    CONFERE(!relatorio_valido("", doc));
+    CONFERE(!relatorio_valido(url, ""));
+    CONFERE(!relatorio_valido(url, "projects/p\"x"));
+    CONFERE(!relatorio_valido("ftp://x", doc));
+    const std::string corpo = corpo_relatorio(doc, 87, 3.912f, "1.8.0", 2);
+    CONFERE(corpo ==
+            "{\"writes\":[{\"update\":{\"name\":\"" + doc +
+                "\",\"fields\":{\"bateria\":{\"integerValue\":\"87\"},\"volts\":{\"doubleValue\":3.91},"
+                "\"versao\":{\"stringValue\":\"1.8.0\"},\"falhas\":{\"integerValue\":\"2\"}}},"
+                "\"updateTransforms\":[{\"fieldPath\":\"em\",\"setToServerValue\":\"REQUEST_TIME\"}]}]}");
+    // Leituras estranhas viram valores seguros (as regras do Firestore recusariam o resto).
+    const std::string ruim = corpo_relatorio(doc, 250, NAN, "1.8\"0", 500);
+    CONFERE(ruim.find("\"integerValue\":\"100\"") != std::string::npos);
+    CONFERE(ruim.find("\"doubleValue\":0.00") != std::string::npos);
+    CONFERE(ruim.find("\"stringValue\":\"1.80\"") != std::string::npos);
+    CONFERE(ruim.find("\"integerValue\":\"99\"") != std::string::npos);
+    CONFERE(corpo_relatorio(doc, -7, 3.0f, "x", -1).find("\"integerValue\":\"-1\"") != std::string::npos);
+  }
+
+  // Programa novo pela internet
+  CONFERE(buscar_firmware_agora(AGORA, AGORA - 60, true));   // ligado agora: sempre procura
+  CONFERE(!buscar_firmware_agora(AGORA, AGORA - H, false));  // procurou há 1 hora
+  CONFERE(buscar_firmware_agora(AGORA, AGORA - 24 * H, false));
+  CONFERE(buscar_firmware_agora(AGORA, 0, false));
+  CONFERE(!buscar_firmware_agora(100, 0, false));            // sem relógio, espera
 
   // Endereço colado na página do aparelho
   const std::string ok = "https://exemplo.github.io/PanelAI/tela/AbCdEfGhIjKlMnOpQrStUvWxYz012345";

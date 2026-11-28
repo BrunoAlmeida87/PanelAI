@@ -10,6 +10,7 @@ import { entryLabel } from '../services/share.js';
 import { missingRecurring, overdueTasks, tasksOn, weekSummary } from '../models/tasks.js';
 import { addDays, todayISO, weekDates, weekStartOf } from '../utils/dates.js';
 import { montessoriToday } from '../data/montessoriLibrary.js';
+import { calendarItems } from '../models/calendar.js';
 
 /**
  * Tarefas da semana atual e da próxima, incluindo as tarefas fixas que ainda
@@ -166,5 +167,12 @@ export function buildDisplayData(s, now = new Date(), updatedAt = now) {
     prep,
     summary,
     montessori: getMontessori,
+    /**
+     * Calendário entre `from` e `to` ('AAAA-MM-DD'): { dia: itens } com compromissos, aniversários,
+     * tarefas da casa (com as fixas ainda não criadas) e eventos das agendas do Google
+     * (s.externalEvents: só na tela gerada pelo GitHub). `include` liga/desliga cada tipo.
+     */
+    calendar: (from, to, include) =>
+      calendarItems({ events: s.events, tasks: s.tasks, templates: s.taskTemplates, external: s.externalEvents ?? [], from, to, today, now, include }),
   };
 }

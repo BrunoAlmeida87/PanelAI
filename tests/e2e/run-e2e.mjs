@@ -503,6 +503,85 @@ async function flows(browser, label, opts) {
     return 'Montessori no lugar das tarefas, pendências tiradas, compras trocadas por recado';
   });
 
+  await step(`[${label}] 14e. calendário: compromisso, aniversário e o mês na tela do KEY2`, async () => {
+    // Tarefas → Calendário: um compromisso com horário e um aniversário.
+    await page.goto(`${BASE}#/tarefas`);
+    await page.getByRole('tab', { name: 'Calendário' }).click();
+    await page.getByRole('heading', { name: 'Calendário', exact: true }).waitFor();
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const fill = async (button, title, date, time = '') => {
+      await page.getByRole('button', { name: button, exact: true }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.locator('input').first().fill(title);
+      await dlg.locator('input[type=date]').first().fill(date);
+      if (time) await dlg.locator('input[type=time]').fill(time);
+      await dlg.getByRole('button', { name: 'Salvar' }).click();
+      await dlg.waitFor({ state: 'detached' });
+    };
+    await fill('Novo compromisso', 'Pediatra teste', `${ym}-12`, '15:00');
+    await fill('Aniversário', 'Vó teste', `1950-${ym.slice(5)}-14`);
+    const cell = (d) => page.getByRole('gridcell', { name: new RegExp(`, ${d}/${ym.slice(5)}:`) });
+    await cell('12').click();
+    await page.locator('.calendar-day-panel').getByText('15:00 Pediatra teste').waitFor();
+    await cell('14').click();
+    await page.locator('.calendar-day-panel').getByText(`Aniversário: Vó teste (${now.getFullYear() - 1950})`).waitFor();
+    await shot('calendario');
+    // Mês seguinte: o aniversário não aparece; volta com "Hoje".
+    await page.getByRole('button', { name: 'Próximo mês' }).click();
+    await page.getByRole('button', { name: 'Hoje' }).click();
+
+    // Display: layout novo com o "Calendário" sugerido → KEY2.
+    await page.goto(`${BASE}#/display`);
+    const more = page.getByRole('button', { name: 'Mais opções do layout' });
+    const menuItem = (name) => page.getByRole('menuitem', { name });
+    // O layout principal não pode ir para um botão.
+    await more.click();
+    assert(await menuItem('Mostrar no KEY2').isDisabled(), 'o layout principal não deveria ir para um botão');
+    await menuItem('Novo layout').click();
+    const select = page.getByRole('combobox', { name: 'Layout' });
+    await select.locator('option:checked').filter({ hasText: /^Layout \d+$/ }).waitFor({ state: 'attached' });
+    const name = (await select.locator('option:checked').innerText()).trim();
+    await page.getByRole('button', { name: 'Layouts sugeridos' }).click();
+    await page.getByRole('dialog').getByRole('button').filter({ has: page.locator('strong', { hasText: /^Calendário$/ }) }).click();
+    await page.getByRole('button', { name: 'Usar layout' }).click();
+    const stage = page.locator('.display-stage');
+    await stage.locator('.eink-cal').waitFor();
+    await stage.locator('.eink-cal-item', { hasText: 'Pediatra teste' }).waitFor();
+    await stage.locator('.eink-cal-item.birthday', { hasText: 'Vó teste' }).waitFor();
+    // Na tela pronta, o gerador entrega as agendas do Google (window.__panelaiAgendas): o evento aparece no dia.
+    const layoutId = await select.inputValue();
+    await page.goto(`${BASE}#/display/tela?exato=1&publicar=1&id=${layoutId}`);
+    await page.waitForFunction(() => typeof window.__panelaiAgendas === 'function');
+    const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Sao_Paulo:${ym.replace('-', '')}12T090000\r\nSUMMARY:Futebol do Google\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+    assert((await page.evaluate((text) => window.__panelaiAgendas([{ name: 'Teste', text }]), ics)) === 1, 'evento do Google não lido');
+    await page.locator('.eink-cal-item', { hasText: '9h Futebol do Google' }).waitFor({ timeout: 10000 });
+    await page.goto(`${BASE}#/display`);
+    await select.selectOption({ label: name });
+    await more.click();
+    await menuItem('Mostrar no KEY2').click();
+    await page.getByText('Este é o layout do').waitFor();
+    assert((await select.locator('option:checked').innerText()).includes('(KEY2)'), 'rótulo do layout');
+    await shot('calendario-display');
+    // Ajustes → Tela e-ink: KEY2 com o layout; KEY1 só atualiza.
+    await page.goto(`${BASE}#/ajustes`);
+    const section = page.locator('section[aria-labelledby="tela-eink"]');
+    await section.getByText(`mostra o layout ${name}`, { exact: false }).waitFor();
+    await section.getByText('só atualiza a tela').first().waitFor();
+    await section.getByRole('combobox', { name: 'Volta para a principal depois de' }).selectOption('5');
+    // Apagar o layout tira ele do botão.
+    await page.goto(`${BASE}#/display`);
+    await select.selectOption({ label: `${name} (KEY2)` });
+    await page.getByText('5 minutos').first().waitFor();
+    await more.click();
+    await menuItem('Excluir layout').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+    await page.goto(`${BASE}#/ajustes`);
+    assert((await section.getByText(`mostra o layout ${name}`).count()) === 0, 'o layout apagado continuou no KEY2');
+    // O compromisso fica no backup (usado pelos testes de importação depois).
+    return `compromisso, aniversário e "${name}" no KEY2 por 5 min`;
+  });
+
   await step(`[${label}] 14c. letras da tela: fonte, peso, aviso e prévia fiel`, async () => {
     await page.goto(`${BASE}#/display`);
     const insp = page.locator('.display-inspector');

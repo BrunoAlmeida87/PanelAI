@@ -371,6 +371,30 @@ export const CARD_TYPES = [
     ],
   },
   {
+    id: 'calendar',
+    label: 'Calendário do mês',
+    description: 'O mês inteiro: compromissos, aniversários, tarefas da casa e agendas do Google (Tarefas → Calendário).',
+    size: { w: 12, h: 7 },
+    options: [
+      {
+        key: 'range',
+        label: 'Mostrar',
+        type: 'select',
+        default: 'month',
+        choices: [
+          { id: 'month', label: 'O mês atual' },
+          { id: 'weeks', label: 'Esta semana e as próximas 4' },
+        ],
+      },
+      { key: 'weekStart', label: 'A semana começa', type: 'select', default: '0', choices: [{ id: '0', label: 'No domingo' }, { id: '1', label: 'Na segunda' }] },
+      { key: 'showTasks', label: 'Mostrar tarefas da casa', type: 'toggle', default: true },
+      { key: 'showDone', label: 'Mostrar tarefas feitas (riscadas)', type: 'toggle', default: false },
+      { key: 'showBirthdays', label: 'Mostrar aniversários', type: 'toggle', default: true },
+      { key: 'showGoogle', label: 'Mostrar agendas do Google', type: 'toggle', default: true },
+      { key: 'maxPerDay', label: 'Máximo por dia', type: 'number', default: 3, min: 1, max: 8 },
+    ],
+  },
+  {
     id: 'note',
     label: 'Recado',
     description: 'Texto livre fixo (aviso, lembrete, frase do dia).',
@@ -555,6 +579,13 @@ export const LAYOUT_PRESETS = [
     description: 'Letras grandes: data, refeições de hoje e um recado.',
     base: { cols: 12, rows: 8 },
     cards: [c('clock', 0, 0, 12, 2, { fontScale: 1.7 }), c('menuDay', 0, 2, 12, 4, { fontScale: 1.3, showTitle: false }), c('note', 0, 6, 12, 2)],
+  },
+  {
+    id: 'calendario',
+    name: 'Calendário',
+    description: 'O mês inteiro em letras legíveis: bom para o botão KEY2 da tela.',
+    base: { cols: 12, rows: 8 },
+    cards: [c('calendar', 0, 0, 12, 8, { showTitle: false })],
   },
   {
     id: 'geladeira',

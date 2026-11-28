@@ -685,7 +685,7 @@ export function exportData() {
 
 /** Dados da aba Montessori atuais (mantidos ao restaurar a demonstração ou começar do zero). */
 // Dados reais que ficam ao restaurar a demonstração ou começar do zero.
-const montessoriData = (s = getState()) => ({ children: s.children, montessoriLogs: s.montessoriLogs, mealTexts: s.mealTexts });
+const montessoriData = (s = getState()) => ({ children: s.children, montessoriLogs: s.montessoriLogs, mealTexts: s.mealTexts, events: s.events });
 
 export async function importData(data) {
   const s = getState();
@@ -694,20 +694,22 @@ export async function importData(data) {
     // Backup de versão anterior (sem a aba Montessori): mantém o que já existe.
     children: data.children ?? s.children,
     montessoriLogs: data.montessoriLogs ?? s.montessoriLogs,
+    // Calendário (compromissos e aniversários): backup antigo sem ele mantém o que já existe.
+    events: data.events ?? s.events,
     // Comidas escritas: junta as do backup com as que já existem.
     mealTexts: data.mealTexts ? mergeMealTexts(s.mealTexts, data.mealTexts) : s.mealTexts,
     settings: { ...DEFAULT_SETTINGS, ...data.settings },
   };
   // A chave do GitHub não vem de backups: continua a que já estava.
-  await persist(seedOps({ ...full, githubToken: s.githubToken }));
+  await persist(seedOps({ ...full, githubToken: s.githubToken, calendars: s.calendars }));
   applyFullData(full);
 }
 
-/** Volta aos dados de exemplo. A criança e o histórico Montessori são dados reais: ficam como estão. */
+/** Volta aos dados de exemplo. A criança, o histórico Montessori e o calendário são dados reais: ficam como estão. */
 export async function resetDemo() {
   const { buildSeed } = await import('../data/seed.js');
   const seed = { ...buildSeed(), ...montessoriData() };
-  await persist(seedOps({ ...seed, githubToken: getState().githubToken }));
+  await persist(seedOps({ ...seed, githubToken: getState().githubToken, calendars: getState().calendars }));
   applyFullData(seed);
 }
 
@@ -728,7 +730,7 @@ export async function startFresh() {
     ...montessoriData(s),
     settings: s.settings,
   };
-  await persist(seedOps({ ...data, githubToken: s.githubToken }));
+  await persist(seedOps({ ...data, githubToken: s.githubToken, calendars: s.calendars }));
   applyFullData(data);
 }
 

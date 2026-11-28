@@ -10,10 +10,19 @@
 #     houver pedido novo, baixa a imagem e redesenha;
 #   - no meio do caminho, a cada no máximo 6 horas, só para acertar o relógio e
 #     reler os horários (a tela não pisca);
-#   - quando alguém aperta o botão (o mesmo que acordava o TRMNL): atualiza na hora.
-#     Segurando o botão por 5 segundos, entra no modo de configuração.
-# As imagens (tela.png e tela-<horário>.png) e os horários (config.json) são
-# publicados pelo GitHub no endereço secreto da casa. Passo a passo: docs/DISPLAY.md.
+#   - quando alguém aperta o botão KEY3 (o mesmo que acordava o TRMNL): atualiza na hora.
+#     Segurando esse botão por 5 segundos, entra no modo de configuração;
+#   - quando alguém aperta KEY1 ou KEY2: mostra a tela daquele botão (cada um tem
+#     o seu layout, escolhido no editor do Display; ex.: KEY2 = calendário do mês)
+#     por 10 minutos e depois volta sozinho para a principal. Apertar o mesmo botão
+#     de novo antes disso volta na hora; apertar o outro troca de tela.
+# Ao redesenhar (e a cada 3 horas, no máximo), manda a bateria para o PanelAI
+# (Configurações → Tela e-ink). Uma vez por dia procura versão nova deste
+# programa e, se houver, se atualiza sozinho pela internet (sem perder o Wi-Fi
+# nem o endereço). Se a versão nova não iniciar, volta para a anterior.
+# As imagens (tela.png, tela-<horário>.png, tela-botao1.png e tela-botao2.png) e os horários
+# (config.json) são publicados pelo GitHub no endereço secreto da casa.
+# Passo a passo: docs/DISPLAY.md.
 #
 # Este arquivo NÃO tem segredos e pode ser compilado por qualquer um:
 #   - o Wi-Fi é informado na instalação pelo navegador (Improv) ou na rede
@@ -23,7 +32,8 @@
 # O firmware pronto é publicado pelo CI (.github/workflows/esphome.yml) e
 # instalado pela página <site>/instalar-tela.html.
 #
-# As regras de quando dormir ficam em panelai_tela.h (testadas com g++).
+# As regras de quando dormir e o que mostrar ficam em panelai_tela.h (testadas com g++);
+# o que depende do ESP32 (botões KEY1/KEY2 acordando o aparelho), em panelai_hw.h.
 
 substitutions:
   # Posição da tela: 0 = deitada. Para um layout "Em pé", use 90 ou 270.
@@ -38,9 +48,10 @@ esphome:
   min_version: 2026.7.0
   project:
     name: panelai.tela
-    version: "1.7.0"
+    version: "1.8.0"
   includes:
     - panelai_tela.h
+    - panelai_hw.h
   on_boot:
     - priority: 600
       then:
@@ -95,7 +106,22 @@ http_request:
   verify_ssl: true
   timeout: 20s
   follow_redirects: true
-  useragent: PanelAI-Tela/1.7
+  useragent: PanelAI-Tela/1.8
+
+# Versão nova deste programa pela internet (publicada pelo CI no branch "firmware").
+# O ESP32 guarda a versão anterior: se a nova não iniciar, ele volta para ela (safe_mode).
+safe_mode:
+
+ota:
+  - platform: http_request
+
+update:
+  - platform: http_request
+    id: firmware_novo
+    name: "Programa da tela"
+    source: https://raw.githubusercontent.com/BrunoAlmeida87/PanelAI/firmware/manifest.json
+    # Quem decide quando procurar é o script "procurar_firmware" (uma vez por dia).
+    update_interval: never
 
 globals:
   # Próximas atualizações (segundos UTC), lidas do config.json. Guardadas para
@@ -166,6 +192,71 @@ globals:
   - id: soneca_ms
     type: uint32_t
     initial_value: "1800000"
+  # Acordou porque o aparelho foi ligado agora (ou reiniciou)?
+  - id: ligado_agora
+    type: bool
+    initial_value: "false"
+  # Telas dos botões KEY1 e KEY2. Existem as imagens (tela-botao1.png, tela-botao2.png)?
+  # Quanto tempo ficam (s)? Lidos do config.json e guardados.
+  - id: tem_botao1
+    type: bool
+    restore_value: true
+    initial_value: "false"
+  - id: tem_botao2
+    type: bool
+    restore_value: true
+    initial_value: "false"
+  - id: mostrar_por
+    type: uint32_t
+    restore_value: true
+    initial_value: "600"
+  # Qual tela de botão está na tela (0 = a principal, 1 = KEY1, 2 = KEY2) e até quando (s UTC).
+  - id: botao_atual
+    type: uint8_t
+    restore_value: true
+    initial_value: "0"
+  - id: botao_ate
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  # Nesta vez: acordou pelo KEY1 (1) ou KEY2 (2)? Mostrar a principal de qualquer jeito
+  # (KEY3, ligado)? Baixar a imagem de qual botão (0 = nenhum)?
+  - id: apertou_tela
+    type: uint8_t
+    initial_value: "0"
+  - id: forcar_principal
+    type: bool
+    initial_value: "false"
+  - id: baixar_botao
+    type: uint8_t
+    initial_value: "0"
+  # Proteção contra botão preso (panelai::conferir_botao_preso).
+  - id: dormiu_em
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  - id: botao_seguidas
+    type: uint8_t
+    restore_value: true
+    initial_value: "0"
+  - id: botoes_pausa
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  # Para onde mandar a bateria (do config.json: "relatorio" e "relatorio_doc").
+  - id: relatorio_url
+    type: std::string
+  - id: relatorio_doc
+    type: std::string
+  # Última vez que mandou a bateria e que procurou versão nova (segundos UTC).
+  - id: ultimo_relatorio
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
+  - id: ultima_busca_firmware
+    type: uint32_t
+    restore_value: true
+    initial_value: "0"
 
 text:
   # O endereço de Configurações → Tela e-ink, colado na página do aparelho.
@@ -215,6 +306,11 @@ sensor:
     accuracy_decimals: 2
     filters:
       - multiply: 2.0 # divisor de tensão da placa
+      # Mediana das últimas leituras: tira os picos (o Wi-Fi puxa corrente em rajadas).
+      - median:
+          window_size: 3
+          send_every: 1
+          send_first_at: 1
 
 binary_sensor:
   # Botão KEY3 da lateral da placa (D4 / GPIO5, o que acordava o TRMNL). Segurar 5 s: modo de configuração.
@@ -240,7 +336,8 @@ binary_sensor:
 
 deep_sleep:
   id: sono
-  # O mesmo botão acorda o aparelho (apertado = nível baixo).
+  # KEY3 acorda o aparelho (apertado = nível baixo). KEY1 e KEY2 são ligados
+  # antes de dormir, no script "dormir" (panelai_hw.h).
   wakeup_pin:
     number: GPIO5
     inverted: true
@@ -282,25 +379,40 @@ image:
       then:
         - if:
             condition:
-              lambda: "return id(imagem_horario) != 0;"
+              lambda: "return id(baixar_botao) != 0;"
             then:
-              # Faltou a imagem do horário: usa a principal (tela.png).
+              # Faltou a imagem da tela do botão: mostra a principal.
               - logger.log:
                   level: WARN
-                  format: "Sem a imagem do horário; baixando a principal"
-              - lambda: "id(imagem_horario) = 0;"
+                  format: "Sem a imagem da tela do botão; baixando a principal"
+              - lambda: |-
+                  id(baixar_botao) = 0;
+                  id(botao_ate) = 0;
+                  id(botao_atual) = 0;
               - delay: 100ms
               - script.execute: baixar_imagem
             else:
-              - logger.log:
-                  level: WARN
-                  format: "Não foi possível baixar a imagem"
-              - text_sensor.template.publish:
-                  id: situacao
-                  state: "Não foi possível baixar a imagem (confira o endereço)"
-              - script.execute:
-                  id: dormir
-                  falhou: true
+              - if:
+                  condition:
+                    lambda: "return id(imagem_horario) != 0;"
+                  then:
+                    # Faltou a imagem do horário: usa a principal (tela.png).
+                    - logger.log:
+                        level: WARN
+                        format: "Sem a imagem do horário; baixando a principal"
+                    - lambda: "id(imagem_horario) = 0;"
+                    - delay: 100ms
+                    - script.execute: baixar_imagem
+                  else:
+                    - logger.log:
+                        level: WARN
+                        format: "Não foi possível baixar a imagem"
+                    - text_sensor.template.publish:
+                        id: situacao
+                        state: "Não foi possível baixar a imagem (confira o endereço)"
+                    - script.execute:
+                        id: dormir
+                        falhou: true
 
 font:
   # Letras com acento do português (GF_Latin_Core). A Inter não tem um sinal
@@ -315,6 +427,11 @@ font:
     size: 23
     glyphsets: [GF_Latin_Core]
     ignore_missing_glyphs: true
+  # Percentual da bateria no canto da tela: só números e "%".
+  - file: "gfonts://Inter@600"
+    id: fonte_bateria
+    size: 14
+    glyphs: ["0123456789%"]
 
 display:
   # Tela de 7,5" (UC8179, igual à Waveshare 7,5" V2), ligada na placa XIAO ePaper.
@@ -361,15 +478,20 @@ display:
         return;
       }
       it.image(0, 0, id(tela_img));
-      // Bateria fraca (abaixo de ~20%): ícone pequeno no canto de baixo, à direita.
-      const float v = id(bateria).state;
-      if (!std::isnan(v) && v > 2.5f && v < 3.5f) {
-        const int x = it.get_width() - 46, y = it.get_height() - 24;
-        it.filled_rectangle(x - 4, y - 4, 48, 24, Color::WHITE);
-        it.rectangle(x, y, 34, 16, Color::BLACK);
-        it.filled_rectangle(x + 34, y + 5, 3, 6, Color::BLACK);
-        const int nivel = std::max(1, (int) ((v - 3.27f) / (3.5f - 3.27f) * 6));
-        it.filled_rectangle(x + 2, y + 2, nivel, 12, Color::BLACK);
+      // Bateria: ícone pequeno e percentual (ex.: 87%) no canto de baixo, à direita,
+      // sobre um fundo branco. Sem leitura válida, não desenha nada.
+      const int carga = panelai::percentual_bateria(id(bateria).state);
+      if (carga >= 0) {
+        const int largura = 62, altura = 18;
+        const int x0 = it.get_width() - largura, y0 = it.get_height() - altura;
+        it.filled_rectangle(x0, y0, largura, altura, Color::WHITE);
+        // Pilha de 16 × 9 com o "nível" preenchido.
+        const int bx = x0 + 3, by = y0 + 5;
+        it.rectangle(bx, by, 16, 9, Color::BLACK);
+        it.filled_rectangle(bx + 16, by + 3, 2, 3, Color::BLACK);
+        const int nivel = (carga * 12 + 50) / 100;
+        if (nivel > 0) it.filled_rectangle(bx + 2, by + 2, nivel, 5, Color::BLACK);
+        it.printf(it.get_width() - 3, it.get_height() - 2, id(fonte_bateria), Color::BLACK, TextAlign::BOTTOM_RIGHT, "%d%%", carga);
       }
 
 script:
@@ -406,9 +528,24 @@ script:
       - lambda: |-
           const auto causa = esp_sleep_get_wakeup_cause();
           id(pelo_relogio) = causa == ESP_SLEEP_WAKEUP_TIMER;
-          // Botão ou ligado agora (não foi o relógio): atualiza a tela de qualquer jeito.
+          id(ligado_agora) = causa == ESP_SLEEP_WAKEUP_UNDEFINED;
+          id(apertou_tela) = panelai_hw::botao_que_acordou();
+          // KEY3 ou ligado agora: mostra a principal na hora. KEY1/KEY2: escolher_tela decide.
+          id(forcar_principal) = !id(pelo_relogio) && id(apertou_tela) == 0;
+          // Não foi o relógio: atualiza a tela de qualquer jeito.
           id(atualizar_tela) = !id(pelo_relogio);
-          ESP_LOGI("panelai", "Acordou: %s", id(pelo_relogio) ? "horário" : (causa == ESP_SLEEP_WAKEUP_UNDEFINED ? "ligado" : "botão"));
+          if (id(apertou_tela) != 0) {
+            // Acordou "na hora" de novo pelo KEY1/KEY2? Botão preso: para de usar esses botões por um tempo.
+            const auto preso = panelai::conferir_botao_preso((uint32_t) ::time(nullptr), id(dormiu_em), id(botao_seguidas));
+            id(botao_seguidas) = preso.seguidas;
+            if (preso.pausa_ate != 0) {
+              id(botoes_pausa) = preso.pausa_ate;
+              ESP_LOGW("panelai", "KEY1/KEY2 acordando sem parar: botões pausados por 6 horas");
+            }
+          } else {
+            id(botao_seguidas) = 0;
+          }
+          ESP_LOGI("panelai", "Acordou: %s", id(pelo_relogio) ? "horário" : id(ligado_agora) ? "ligado" : id(apertou_tela) == 1 ? "botão KEY1" : id(apertou_tela) == 2 ? "botão KEY2" : "botão KEY3");
       - if:
           condition:
             lambda: "return !panelai::endereco_valido(id(endereco).state);"
@@ -494,6 +631,12 @@ script:
                     id(referencia) = raiz["referencia"] | 0u;
                     id(pedido_lido) = raiz["pedido"] | 0u;
                     id(conferir_cada) = panelai::intervalo_conferencia(raiz["conferir_cada"] | 0u);
+                    // Versão 3: tela do botão (KEY1/KEY2) e para onde mandar a bateria.
+                    id(tem_botao1) = (raiz["botao1"] | 0u) != 0;
+                    id(tem_botao2) = (raiz["botao2"] | 0u) != 0;
+                    id(mostrar_por) = panelai::intervalo_botao(raiz["botao_por"] | 0u);
+                    id(relatorio_url) = raiz["relatorio"] | "";
+                    id(relatorio_doc) = raiz["relatorio_doc"] | "";
                     auto &jan = id(janelas);
                     jan.fill(0);
                     JsonArray conferir = raiz["conferir"].as<JsonArray>();
@@ -512,17 +655,59 @@ script:
               - logger.log:
                   level: WARN
                   format: "Não foi possível baixar o config.json; seguindo a agenda guardada"
+      # Uma vez por dia (e ao ligar): versão nova do programa? Se houver, instala e reinicia.
+      - if:
+          condition:
+            lambda: "return panelai::buscar_firmware_agora((uint32_t) ::time(nullptr), id(ultima_busca_firmware), id(ligado_agora));"
+          then:
+            - script.execute: procurar_firmware
+            - script.wait: procurar_firmware
       - lambda: |-
           const uint32_t agora = (uint32_t) ::time(nullptr);
           // Com o relógio certo (internet): chegou a hora da atualização agendada?
-          if (panelai::chegou_a_hora(agora, id(alvo))) id(atualizar_tela) = true;
+          bool atualizar = panelai::chegou_a_hora(agora, id(alvo));
           // Alguém tocou em "Atualizar a tela agora" no site?
           if (panelai::pedido_novo(id(pedido_lido), id(ultimo_pedido))) {
             ESP_LOGI("panelai", "Pedido de atualização pelo site");
-            id(atualizar_tela) = true;
+            atualizar = true;
           }
+          // Principal, tela do botão ou nada (regras em panelai::escolher_tela).
+          const auto e = panelai::escolher_tela(agora, id(apertou_tela), id(tem_botao1), id(tem_botao2), id(botao_atual), id(botao_ate),
+                                                id(mostrar_por), id(forcar_principal), atualizar);
+          id(botao_ate) = e.botao_ate;
+          id(botao_atual) = e.botao;
+          id(baixar_botao) = e.tela == panelai::BOTAO1 ? 1 : e.tela == panelai::BOTAO2 ? 2 : 0;
+          id(atualizar_tela) = e.tela != panelai::NADA;
+          if (id(baixar_botao) != 0) ESP_LOGI("panelai", "Tela do KEY%d por %" PRIu32 " min", (int) id(baixar_botao), id(mostrar_por) / 60);
           // A imagem do horário que já chegou, se for mais nova que a principal.
           id(imagem_horario) = panelai::horario_da_imagem(agora, id(referencia), id(proximas));
+      # Bateria e versão para o PanelAI (Configurações → Tela e-ink).
+      - if:
+          condition:
+            lambda: |-
+              return panelai::relatorio_valido(id(relatorio_url), id(relatorio_doc)) &&
+                     panelai::relatar_agora((uint32_t) ::time(nullptr), id(ultimo_relatorio), id(atualizar_tela));
+          then:
+            - http_request.post:
+                url: !lambda "return id(relatorio_url);"
+                request_headers:
+                  Content-Type: application/json
+                body: !lambda |-
+                  const float v = id(bateria).state;
+                  return panelai::corpo_relatorio(id(relatorio_doc), panelai::percentual_bateria(v), v, ESPHOME_PROJECT_VERSION, id(falhas));
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code == 200) {
+                          id(ultimo_relatorio) = (uint32_t) ::time(nullptr);
+                        } else {
+                          ESP_LOGW("panelai", "Bateria para o PanelAI: HTTP %d", response->status_code);
+                        }
+                on_error:
+                  then:
+                    - logger.log:
+                        level: WARN
+                        format: "Não foi possível mandar a bateria para o PanelAI"
       - if:
           condition:
             lambda: "return id(atualizar_tela);"
@@ -534,16 +719,51 @@ script:
                 id: dormir
                 falhou: false
 
-  # Baixa a imagem escolhida (tela-<horário>.png ou tela.png).
+  # Baixa a imagem escolhida (tela-botao1.png, tela-botao2.png, tela-<horário>.png ou tela.png).
   - id: baixar_imagem
     then:
       - online_image.set_url:
           id: tela_img
           url: !lambda |-
             const std::string base = panelai::limpar_endereco(id(endereco).state);
+            if (id(baixar_botao) != 0) return base + "/tela-botao" + std::to_string(id(baixar_botao)) + ".png";
             if (id(imagem_horario) == 0) return base + "/tela.png";
             return base + "/tela-" + std::to_string(id(imagem_horario)) + ".png";
           update: true
+
+  # Procura versão nova do programa (manifest do branch "firmware"); se houver, instala.
+  # Ao terminar, o aparelho reinicia sozinho já com ela (Wi-Fi e endereço continuam).
+  - id: procurar_firmware
+    then:
+      - logger.log: "Procurando versão nova do programa"
+      - component.update: firmware_novo
+      - wait_until:
+          condition:
+            lambda: "return id(firmware_novo).state != update::UPDATE_STATE_UNKNOWN || id(firmware_novo).status_has_error();"
+          timeout: 25s
+      - lambda: |-
+          const uint32_t agora = (uint32_t) ::time(nullptr);
+          const bool respondeu = id(firmware_novo).state != update::UPDATE_STATE_UNKNOWN;
+          if (respondeu && panelai::hora_valida(agora)) id(ultima_busca_firmware) = agora;
+          if (!respondeu) ESP_LOGW("panelai", "Não foi possível conferir se há versão nova do programa");
+      - if:
+          condition:
+            lambda: "return id(firmware_novo).state == update::UPDATE_STATE_AVAILABLE;"
+          then:
+            - logger.log:
+                format: "Versão nova do programa: %s (esta: %s); instalando"
+                args: ["id(firmware_novo).update_info.latest_version.c_str()", "id(firmware_novo).update_info.current_version.c_str()"]
+            - text_sensor.template.publish:
+                id: situacao
+                state: "Instalando a versão nova do programa"
+            # Mais tempo antes do vigia mandar dormir (o download leva perto de 1 minuto).
+            - script.execute: vigia
+            - update.perform: firmware_novo
+            # Deu certo: reinicia sozinho. Deu errado: segue com esta versão (tenta de novo amanhã).
+            - wait_until:
+                condition:
+                  lambda: "return id(firmware_novo).state != update::UPDATE_STATE_INSTALLING;"
+                timeout: 140s
 
   # Fica acordado mostrando as instruções na tela (e cria a rede "PanelAI-Tela" se não houver Wi-Fi).
   - id: configurar
@@ -606,6 +826,8 @@ script:
           id(modo_config) = false;
           id(atualizar_tela) = true;
           id(pelo_relogio) = false;
+          id(apertou_tela) = 0;
+          id(forcar_principal) = true;
       - deep_sleep.allow: sono
       - script.stop: vigia_config
       - script.execute: vigia
@@ -632,9 +854,13 @@ script:
             id(falhas) = 0;
           }
           const uint32_t agora = (uint32_t) ::time(nullptr);
-          const auto s = panelai::calcular_soneca(agora, id(proximas), falhou, id(atualizar_tela), id(falhas), id(janelas), id(conferir_cada));
+          const auto s = panelai::calcular_soneca(agora, id(proximas), falhou, id(atualizar_tela), id(falhas), id(janelas), id(conferir_cada),
+                                                  id(botao_ate));
           id(alvo) = s.alvo;
           id(soneca_ms) = s.segundos * 1000;
+          if (panelai::hora_valida(agora)) id(dormiu_em) = agora;
+          // KEY1/KEY2 acordam o aparelho (a não ser que estejam pausados por botão preso).
+          panelai_hw::preparar_botoes_tela(panelai::botoes_ativos(agora, id(botoes_pausa)));
           ESP_LOGI("panelai", "Dormindo %" PRIu32 " min (próximo horário: %" PRIu32 ", conferência a cada %" PRIu32 " min, falhas seguidas: %d)",
                    s.segundos / 60, s.alvo, id(conferir_cada) / 60, (int) id(falhas));
       - deep_sleep.enter:

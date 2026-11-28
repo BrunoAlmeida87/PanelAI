@@ -23,7 +23,7 @@ const RecipeDetailPage = lazyPage(() => import('./pages/RecipeDetailPage.jsx'), 
 const RecipeFormPage = lazyPage(() => import('./pages/RecipeFormPage.jsx'), 'RecipeFormPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage.jsx'), 'SettingsPage');
 const HistoryPage = lazyPage(() => import('./pages/HistoryPage.jsx'), 'HistoryPage');
-const TasksPage = lazyPage(() => import('./pages/TasksPage.jsx'), 'TasksPage');
+const TasksPage = lazyPage(() => import('./pages/TasksPage.jsx'), 'TasksSection');
 const DisplayPage = lazyPage(() => import('./pages/DisplayPage.jsx'), 'DisplayPage');
 const MontessoriPage = lazyPage(() => import('./pages/MontessoriPage.jsx'), 'MontessoriPage');
 const DisplayScreen = lazyPage(() => import('./pages/DisplayPage.jsx'), 'DisplayScreen');
@@ -69,9 +69,9 @@ export function App() {
       if (n >= 1 && n <= NAV.length) {
         navigate(NAV[n - 1].path);
         e.preventDefault();
-      } else if (e.key === 'ArrowLeft' && ['cardapio', 'compras', 'tarefas'].includes(section)) {
+      } else if (e.key === 'ArrowLeft' && ['cardapio', 'compras', 'tarefas'].includes(section) && route.arg !== 'calendario') {
         shiftWeek(-1);
-      } else if (e.key === 'ArrowRight' && ['cardapio', 'compras', 'tarefas'].includes(section)) {
+      } else if (e.key === 'ArrowRight' && ['cardapio', 'compras', 'tarefas'].includes(section) && route.arg !== 'calendario') {
         shiftWeek(1);
       } else if (e.key === 't' || e.key === 'h') {
         goToCurrentWeek();
@@ -89,14 +89,15 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [section]);
+  }, [section, route.arg]);
 
   // Leva o foco ao topo ao trocar de tela (acessibilidade)
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [route.name, route.arg]);
 
-  const showWeek = ['cardapio', 'compras', 'tarefas'].includes(route.name);
+  // O calendário (Tarefas → Calendário) anda por mês: sem a barra da semana.
+  const showWeek = ['cardapio', 'compras', 'tarefas'].includes(route.name) && route.arg !== 'calendario';
 
   if (!state.ready) return <BootScreen waiting={state.cloud.waiting} online={online} />;
 
@@ -320,7 +321,7 @@ function Route({ route, weekId }) {
     case 'historico':
       return <HistoryPage />;
     case 'tarefas':
-      return <TasksPage />;
+      return <TasksPage tab={route.arg} />;
     case 'montessori':
       return <MontessoriPage params={route.params} />;
     case 'display':

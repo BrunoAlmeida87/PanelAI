@@ -4,7 +4,7 @@ import { flush, getState, setState, subscribe, persist } from './store.js';
 import { currentActor } from './actor.js';
 import { updateSettings } from './actions.js';
 import { newLayout } from '../display/model.js';
-import { normalizeDisplayDevice } from '../display/schedule.js';
+import { SCREEN_KEYS, keyLayoutField, normalizeDisplayDevice } from '../display/schedule.js';
 import { isValidGithubToken, repoFromSite, requestImageGeneration } from '../display/github.js';
 import { uid } from '../utils/id.js';
 
@@ -41,11 +41,33 @@ export function deleteLayout(id) {
     const other = Object.keys(getState().displayLayouts)[0] ?? null;
     setActiveLayout(other);
   }
+  clearKeyLayout(id);
 }
 
 /** Layout que o aparelho deve mostrar. */
 export function setActiveLayout(id) {
   updateSettings({ displayLayoutId: id });
+  // O principal não pode ser também o de um botão.
+  if (id) clearKeyLayout(id);
+}
+
+/**
+ * Layout que aparece ao apertar um botão do aparelho (1 = KEY1, 2 = KEY2); null = o botão só
+ * atualiza a principal. Um layout fica em um botão só: se estava no outro, sai de lá.
+ */
+export function setKeyLayout(key, id) {
+  const dev = normalizeDisplayDevice(getState().settings.displayDevice);
+  const patch = { [keyLayoutField(key)]: id ?? null };
+  for (const k of SCREEN_KEYS) if (k !== key && id && dev[keyLayoutField(k)] === id) patch[keyLayoutField(k)] = null;
+  return updateDisplayDevice(patch);
+}
+
+/** Tira o layout dos botões em que ele estiver (apagado ou virou o principal). */
+function clearKeyLayout(id) {
+  const dev = normalizeDisplayDevice(getState().settings.displayDevice);
+  const patch = {};
+  for (const k of SCREEN_KEYS) if (dev[keyLayoutField(k)] === id) patch[keyLayoutField(k)] = null;
+  if (Object.keys(patch).length) updateDisplayDevice(patch);
 }
 
 /**

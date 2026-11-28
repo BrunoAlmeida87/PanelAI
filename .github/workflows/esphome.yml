@@ -5,8 +5,11 @@ name: Firmware da tela
 #    valida a configuração e compila. Não grava nada em aparelho nenhum.
 #  - Na main (ou manualmente): publica o firmware pronto e o manifest do
 #    instalador no branch "firmware". A página <site>/instalar-tela.html lê
-#    esses arquivos de raw.githubusercontent.com. O firmware não tem segredos
-#    (Wi-Fi e endereço da imagem são informados no próprio aparelho).
+#    esses arquivos de raw.githubusercontent.com, e os aparelhos (1.8.0 em
+#    diante) também: uma vez por dia comparam a versão do manifest com a sua e,
+#    se for outra, baixam o panelai-tela.ota.bin e se atualizam sozinhos.
+#    O firmware não tem segredos (Wi-Fi e endereço da imagem são informados no
+#    próprio aparelho).
 # A versão do ESPHome é a mesma indicada em docs/DISPLAY.md.
 
 on:
@@ -47,7 +50,7 @@ jobs:
             ~/.platformio
             ~/.cache/esphome
             esphome/.esphome
-          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('esphome/panelai-tela.yaml', 'esphome/panelai_tela.h') }}
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('esphome/panelai-tela.yaml', 'esphome/panelai_tela.h', 'esphome/panelai_hw.h') }}
           restore-keys: esphome-${{ env.ESPHOME_VERSION }}-
 
       - name: Validar a configuração
@@ -59,14 +62,21 @@ jobs:
       - name: Separar o firmware para o instalador
         id: firmware
         run: |
-          bin=$(find esphome/.esphome/build/panelai-tela -name '*.factory.bin' -print -quit)
-          if [ -z "$bin" ]; then
-            echo "::error::Não achei o arquivo .factory.bin da compilação."
+          build=esphome/.esphome/build/panelai-tela
+          bin=$(find "$build" -name '*.factory.bin' -print -quit)
+          ota=$(find "$build" -name '*.ota.bin' -print -quit)
+          if [ -z "$bin" ] || [ -z "$ota" ]; then
+            echo "::error::Não achei os arquivos .factory.bin e .ota.bin da compilação."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/firmware"
           cp "$bin" "$RUNNER_TEMP/firmware/panelai-tela.factory.bin"
-          versao="$(grep -m1 -oP 'version: "\K[^"]+' esphome/panelai-tela.yaml)+${GITHUB_SHA::7}"
+          cp "$ota" "$RUNNER_TEMP/firmware/panelai-tela.ota.bin"
+          # A versão do manifest é exatamente a do YAML (esphome.project.version): o
+          # aparelho compara as duas e só se atualiza quando são diferentes. Por isso,
+          # mudou o firmware? Suba a versão, senão os aparelhos não pegam a mudança.
+          versao="$(grep -m1 -oP 'version: "\K[^"]+' esphome/panelai-tela.yaml)"
+          md5="$(md5sum "$RUNNER_TEMP/firmware/panelai-tela.ota.bin" | cut -d' ' -f1)"
           cat > "$RUNNER_TEMP/firmware/manifest.json" <<EOF
           {
             "name": "PanelAI Tela",
@@ -74,12 +84,18 @@ jobs:
             "new_install_prompt_erase": true,
             "new_install_improv_wait_time": 20,
             "builds": [
-              { "chipFamily": "ESP32-S3", "parts": [{ "path": "panelai-tela.factory.bin", "offset": 0 }] }
+              {
+                "chipFamily": "ESP32-S3",
+                "parts": [{ "path": "panelai-tela.factory.bin", "offset": 0 }],
+                "ota": { "path": "panelai-tela.ota.bin", "md5": "$md5", "summary": "PanelAI Tela $versao (${GITHUB_SHA::7})" }
+              }
             ]
           }
           EOF
+          python3 -m json.tool "$RUNNER_TEMP/firmware/manifest.json" > /dev/null
           echo "dir=$RUNNER_TEMP/firmware" >> "$GITHUB_OUTPUT"
           ls -la "$RUNNER_TEMP/firmware"
+          cat "$RUNNER_TEMP/firmware/manifest.json"
 
       - name: Guardar o firmware desta execução
         uses: actions/upload-artifact@v4
