@@ -11,6 +11,8 @@ export function entryToText(entry, recipesById, marmitasById = {}) {
   const text = { id: entry.id, kind: 'text', text: entry.kind === 'marmita' ? `${name} (marmita)` : name };
   if (recipe?.composition?.length) text.composition = [...recipe.composition];
   if (recipe?.protein) text.protein = recipe.protein;
+  // Observação da refeição (ex.: "sem pimenta") continua.
+  if (entry.note) text.note = entry.note;
   return text;
 }
 

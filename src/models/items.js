@@ -114,7 +114,8 @@ export function emptyStock(items, actor, now = new Date()) {
   const remove = [];
   for (const i of Object.values(items ?? {})) {
     if (!i.inStock) continue;
-    if (i.toBuy || i.boughtAt) update.push(stamp({ ...i, inStock: false, boughtAt: null }, actor, now));
+    // Na lista (a comprar ou riscado como comprado): sai só do estoque; a lista não muda.
+    if (i.toBuy || i.boughtAt) update.push(stamp({ ...i, inStock: false }, actor, now));
     else remove.push(i.id);
   }
   return { update, remove };

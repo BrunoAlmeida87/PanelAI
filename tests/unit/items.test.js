@@ -65,10 +65,15 @@ describe('itens da casa (estoque e compras)', () => {
     const a = addToStock({}, { name: 'Ovos', group: 'proteina' }, actor, NOW).item;
     const b = { ...addToStock({}, { name: 'Leite', group: 'outros' }, actor, NOW).item, toBuy: true };
     const c = addToBuy({}, { name: 'Sabonete', group: 'higiene' }, actor, NOW).item;
-    const r = emptyStock(map(a, b, c), actor, NOW);
+    // Comprado e ainda riscado na lista: sai do estoque, mas continua riscado na lista.
+    const d = markBought(addToBuy({}, { name: 'Pão', group: 'outros' }, actor, NOW).item, actor, NOW);
+    const r = emptyStock(map(a, b, c, d), actor, NOW);
     expect(r.remove).toEqual([a.id]);
-    expect(r.update).toHaveLength(1);
+    expect(r.update).toHaveLength(2);
     expect(r.update[0]).toMatchObject({ id: b.id, inStock: false, toBuy: true });
+    expect(r.update[1]).toMatchObject({ id: d.id, inStock: false, boughtAt: NOW.toISOString() });
+    const after = map(b, c, ...r.update);
+    expect(shoppingBoard(after).flatMap((g) => g.items.map((i) => i.name)).sort()).toEqual(['Leite', 'Pão', 'Sabonete']);
   });
 
   it('ordem, contagem e texto para o WhatsApp', () => {
