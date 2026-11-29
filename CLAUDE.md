@@ -233,7 +233,8 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   estoque e fica riscado até **Limpar comprados**, WhatsApp/copiar. Menu com **5 módulos**: Cardápio, Compras,
   Estoque, Tarefas, Montessori. Card `shopping` do display lê a lista nova (`data.shopping()` sem dia; opções
   `day`/`showQty` saíram); cards `pantryLow`, `marmitas` e `prep` ficaram `retired` (não aparecem para adicionar,
-  layouts antigos ainda abrem). Layout sugerido "Mercado" = compras + tarefas de hoje.
+  layouts antigos ainda abrem). Card **`stock`** ("Estoque", 29/11/2026): o que tem em casa por grupo (`data.stock(groups)`;
+  opções `groups` = grupos marcados, vazio = todos; `style` `inline` = "Grupo: a, b" ou `list` = um por linha; `columns`, `max`). Layout sugerido "Mercado" = compras + tarefas de hoje.
 - **Dados antigos não somem sozinhos:** Configurações → **Apagar receitas e estoque antigo** (só aparece se
   houver; só o responsável) chama `clearOldData`: refeições de receita/marmita viram escritas com o mesmo nome e
   as categorias da receita (`weeksWithoutRecipes`, `src/services/cleanup.js`), depois limpa `recipes`, `marmitas`,
@@ -284,6 +285,11 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   tons em `src/styles/tokens.css`, um pouco mais escuros — texto secundário `--text-2` #585c57 (6,8:1 no
   branco; antes 4,5:1), `--green-dark` #3f6449 (botão primário 6,7:1), bordas #dddbd4/#bfbdb5, fundo
   #f4f3ee (cartões brancos se destacam mais), sombras um pouco mais fortes. Não clarear de volta sem pedir.
+- **Ícone (29/11/2026, a partir de uma imagem de referência do dono):** panela verde com tampa, calendário com ✓
+  no corpo, vapor e dois brilhos, sobre fundo creme com mancha verde clara. `public/logo.svg` (desenho em
+  `<g id="arte">`, fundo `<rect id="fundo">` — o `scripts/generate-icons.mjs` depende desses ids),
+  `favicon.svg` (versão simplificada para 16–32 px, sem vapor) e `logo-horizontal.svg` (o mesmo desenho
+  embutido + "PanelAI"). Mudou o logo? Rode `npm run icons` para refazer os PNGs.
 
 ## Armadilhas conhecidas
 
@@ -339,7 +345,8 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 - **Editor do display: pôr/tirar cards** — painel "Tela" começa com **Cards nesta tela** (`CardList`:
   editar, lixeira, "Trocar por" = `changeCardType`, mantém lugar/tamanho/aparência). "Adicionar card" com
   a tela cheia (`hasRoomFor` falso) abre "A tela está cheia" para escolher qual card substituir (ou pôr por
-  cima). No celular, tocar num card rola até o painel (`selectCard`).
+  cima). Tocar num card **não rola a página** (pedido do dono, 29/11/2026; antes rolava até o painel no celular —
+  não voltar; o teste 14d confere).
 - **Atalho "Atualizar a tela agora" no editor do Display** (`SendToScreen` em `DisplayPage.jsx`, barra de cima):
   mesmo pedido do botão de Ajustes → Tela e-ink (`requestScreenUpdate`). Só com a nuvem e sem `readOnly`. Sem
   a chave do GitHub, avisa e oferece abrir Ajustes. Se o layout aberto não é o do display, pergunta e o

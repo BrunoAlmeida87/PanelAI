@@ -257,6 +257,13 @@
 .eink-list strong {
   font-weight: min(900, calc(var(--text-weight) + 300));
 }
+.eink-stock li.grp {
+  break-after: avoid;
+  margin-top: 0.25em;
+}
+.eink-stock li.grp:first-child {
+  margin-top: 0;
+}
 .eink-list .note {
   font-style: italic;
 }

@@ -5,6 +5,7 @@
 // ocupa um retângulo da grade: { x, y, w, h } em células.
 
 import { uid } from '../utils/id.js';
+import { ITEM_GROUPS } from '../models/items.js';
 
 export const DISPLAY_MODELS = [
   { id: '7in5', label: '7,5" — 800 × 480 (kit TRMNL DIY, Waveshare, reTerminal E1001)', w: 800, h: 480 },
@@ -324,6 +325,28 @@ export const CARD_TYPES = [
       },
       { key: 'columns', label: 'Colunas de texto', type: 'number', default: 2, min: 1, max: 4 },
       { key: 'max', label: 'Máximo de itens', type: 'number', default: 30, min: 1, max: 80 },
+    ],
+  },
+  {
+    id: 'stock',
+    label: 'Estoque',
+    description: 'O que tem em casa (aba Estoque), por grupo.',
+    size: { w: 6, h: 4 },
+    options: [
+      // Nenhum grupo marcado = todos.
+      { key: 'groups', label: 'Grupos', type: 'multi', default: ITEM_GROUPS.map((g) => g.id), choices: ITEM_GROUPS.map((g) => ({ id: g.id, label: g.label })) },
+      {
+        key: 'style',
+        label: 'Disposição',
+        type: 'select',
+        default: 'inline',
+        choices: [
+          { id: 'inline', label: 'Grupo e itens na mesma linha' },
+          { id: 'list', label: 'Um item por linha' },
+        ],
+      },
+      { key: 'columns', label: 'Colunas de texto', type: 'number', default: 2, min: 1, max: 4 },
+      { key: 'max', label: 'Máximo de itens', type: 'number', default: 60, min: 1, max: 150 },
     ],
   },
   {

@@ -98,6 +98,8 @@ function CardBody({ card, data }) {
       return <Pending o={o} data={data} />;
     case 'shopping':
       return <Shopping o={o} data={data} />;
+    case 'stock':
+      return <Stock o={o} data={data} />;
     case 'pantryLow':
       return <PantryLow o={o} data={data} />;
     case 'marmitas':
@@ -289,6 +291,52 @@ function Shopping({ o, data }) {
         </li>
       ))}
       {extra > 0 && <li class="more">+{extra} itens</li>}
+    </ul>
+  );
+}
+
+function Stock({ o, data }) {
+  const max = o.max ?? 60;
+  let left = max;
+  // Corta no máximo de itens, mantendo a ordem dos grupos.
+  const groups = data
+    .stock(o.groups)
+    .map((g) => {
+      const items = g.items.slice(0, Math.max(0, left));
+      left -= items.length;
+      return { ...g, items };
+    })
+    .filter((g) => g.items.length);
+  const total = data.stock(o.groups).reduce((n, g) => n + g.items.length, 0);
+  const extra = Math.max(0, total - max);
+  if (!groups.length) return <Empty>Estoque vazio.</Empty>;
+  const more = extra > 0 && <li class="more">+{extra} itens</li>;
+  if (o.style === 'list')
+    return (
+      <ul class="eink-list eink-stock" style={{ columnCount: o.columns ?? 2 }}>
+        {groups.flatMap((g) => [
+          <li key={g.id} class="grp">
+            <strong>{g.label}</strong>
+          </li>,
+          ...g.items.map((name, idx) => (
+            <li key={`${g.id}-${idx}`}>
+              <span class="txt">{name}</span>
+            </li>
+          )),
+        ])}
+        {more}
+      </ul>
+    );
+  return (
+    <ul class="eink-list eink-stock" style={{ columnCount: o.columns ?? 2 }}>
+      {groups.map((g) => (
+        <li key={g.id}>
+          <span class="txt">
+            <strong>{g.label}:</strong> {g.items.join(', ')}
+          </span>
+        </li>
+      ))}
+      {more}
     </ul>
   );
 }

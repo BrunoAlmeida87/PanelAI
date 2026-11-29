@@ -132,12 +132,8 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
   const [adding, setAdding] = useState(false);
   // Tela cheia ao adicionar: tipo escolhido, esperando a pessoa dizer qual card substituir.
   const [replaceFor, setReplaceFor] = useState(null);
-  const inspectorRef = useRef(null);
-  /** Seleciona um card e, no celular (painel embaixo da tela), leva o painel até as opções dele. */
-  const selectCard = (id) => {
-    setSelectedId(id);
-    if (id && window.innerWidth < 1100) requestAnimationFrame(() => inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
+  /** Seleciona um card. A página não rola sozinha (pedido do dono, 29/11/2026). */
+  const selectCard = (id) => setSelectedId(id);
   const [presets, setPresets] = useState(false);
   const undo = useRef([]);
   const [undoCount, setUndoCount] = useState(0);
@@ -450,7 +446,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
           </p>
         </div>
 
-        <aside class="display-inspector card card-pad form-section" aria-label="Propriedades" ref={inspectorRef}>
+        <aside class="display-inspector card card-pad form-section" aria-label="Propriedades">
           {selected ? (
             <CardInspector
               key={selected.id}
