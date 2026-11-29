@@ -79,7 +79,7 @@ function useDisplayData(fixedNow = null) {
   const real = ticking.getTime();
   return useMemo(
     () => buildDisplayData(s, now, ticking),
-    [s.weeks, s.tasks, s.taskTemplates, s.recipes, s.marmitas, s.pantry, s.ingredients, s.settings, s.children, s.montessoriLogs, s.events, s.externalEvents, at, real],
+    [s.weeks, s.tasks, s.taskTemplates, s.recipes, s.marmitas, s.pantry, s.ingredients, s.settings, s.children, s.montessoriLogs, s.events, s.externalEvents, s.items, at, real],
   );
 }
 
@@ -483,7 +483,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Adicionar card" subtitle="Escolha o que mostrar. Depois ajuste posição, tamanho e opções.">
         <div class="card-type-list">
-          {CARD_TYPES.map((t) => {
+          {CARD_TYPES.filter((t) => !t.retired).map((t) => {
             const n = layout.cards.filter((c) => c.type === t.id).length;
             return (
               <button key={t.id} type="button" onClick={() => addCard(t.id)}>
@@ -649,7 +649,7 @@ function CardList({ cards, overlapping, onSelect, onRemove, onSwap, onAdd }) {
                 }}
               >
                 <option value="">Escolher…</option>
-                {CARD_TYPES.filter((t) => t.id !== c.type).map((t) => (
+                {CARD_TYPES.filter((t) => t.id !== c.type && !t.retired).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
                   </option>

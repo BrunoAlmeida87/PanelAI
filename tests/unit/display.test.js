@@ -72,9 +72,7 @@ describe('display: dados dos cards', () => {
     const d = buildDisplayData(seed, new Date('2026-11-16T09:00:00'));
     expect(d.today).toBe('2026-11-16');
     expect(d.meals('2026-11-16').find((m) => m.slot === 'almoco').entries.length).toBeGreaterThan(0);
-    expect(d.shopping().length).toBeGreaterThan(0);
-    expect(Array.isArray(d.pantryLow())).toBe(true);
-    expect(d.marmitas().length).toBe(1);
+    expect(d.shopping().map((i) => i.name)).toEqual(['Alface', 'Esponja', 'Leite']);
     expect(d.summary()).toMatchObject({ plannedTotal: 14 });
     expect(d.tasksOn('2026-11-17').map((t) => t.title)).toContain('Levar roupas na lavanderia');
     expect(CARD_TYPES.length).toBeGreaterThanOrEqual(10);
@@ -95,26 +93,6 @@ describe('display: dados dos cards', () => {
     expect(d2.tasksOn('2026-11-16').map((t) => t.status)).toEqual(['done']);
     // Nada foi gravado no estado.
     expect(s.tasks).toEqual({});
-  });
-
-  it('compras do dia: lista manual mostra só o que foi escrito para hoje', () => {
-    const now = new Date('2026-11-16T09:00:00');
-    const base = buildSeed(now);
-    const week = base.weeks['2026-11-16'];
-    const extras = [
-      { id: 'a1', name: 'Pão', qty: null, unit: 'un', checked: false, marketDate: '2026-11-16' },
-      { id: 'a2', name: 'Detergente', qty: 1, unit: 'un', checked: false, marketDate: '2026-11-17' },
-    ];
-    const s = {
-      ...base,
-      settings: { ...base.settings, shoppingFromMenu: false },
-      weeks: { ...base.weeks, '2026-11-16': { ...week, shopping: { ...week.shopping, extras } } },
-    };
-    const d = buildDisplayData(s, now);
-    expect(d.shoppingFromMenu).toBe(false);
-    expect(d.shopping().map((i) => i.name)).toEqual(['Pão', 'Detergente']);
-    expect(d.shopping(d.dayOf('today'), true).map((i) => i.name)).toEqual(['Pão']);
-    expect(d.shopping(d.dayOf('tomorrow'), true).map((i) => i.name)).toEqual(['Detergente']);
   });
 
   it('card de clima: começa sem cidade e tem opções de horas e dias', () => {
@@ -270,13 +248,12 @@ describe('display: compras marcadas como comprado', () => {
 
   it('a lista de compras leva a hora da compra até a tela', () => {
     const s = buildSeed(now);
-    const wid = Object.keys(s.weeks)[0];
-    const week = s.weeks[wid];
-    week.shopping = { ...(week.shopping ?? {}), checked: {}, checkedAt: {}, extras: [{ id: 'x', name: 'Pão E2E', checked: true, checkedAt: '2026-11-27T10:00:00', marketDate: wid }] };
+    const leite = Object.values(s.items).find((i) => i.name === 'Leite');
+    s.items[leite.id] = { ...leite, toBuy: false, inStock: true, boughtAt: '2026-11-27T10:00:00' };
     const d = buildDisplayData(s, now);
-    const pao = d.shopping(wid).find((i) => i.name === 'Pão E2E');
-    expect(pao).toMatchObject({ checked: true, checkedAt: '2026-11-27T10:00:00' });
-    expect(d.boughtVisible(pao, '24')).toBe(true);
-    expect(d.boughtVisible(pao, '6')).toBe(false);
+    const item = d.shopping().find((i) => i.name === 'Leite');
+    expect(item).toMatchObject({ checked: true, checkedAt: '2026-11-27T10:00:00' });
+    expect(d.boughtVisible(item, '24')).toBe(true);
+    expect(d.boughtVisible(item, '6')).toBe(false);
   });
 });

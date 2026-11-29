@@ -1,20 +1,20 @@
 // Configurações, dados (exportar/importar) e informações do aplicativo.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Download, Upload, History, Keyboard, RotateCcw, Eraser, Smartphone, HardDrive, Info, MonitorSmartphone } from 'lucide-preact';
+import { Download, Upload, Keyboard, Eraser, Smartphone, HardDrive, Info, MonitorSmartphone } from 'lucide-preact';
 import { currentActor, setDeviceName, useDeviceName } from '../storage/actor.js';
 import { useStore } from '../storage/store.js';
-import { updateSettings, exportData, importData, resetDemo, startFresh } from '../storage/actions.js';
+import { clearOldData, exportData, importData, startFresh } from '../storage/actions.js';
+import { hasOldData } from '../services/cleanup.js';
 import { validateBackup } from '../services/backup.js';
-import { WEEKDAY_SHORT, todayISO } from '../utils/dates.js';
+import { todayISO } from '../utils/dates.js';
 import { usePref } from '../utils/hooks.js';
-import { Chip, Segmented, Stepper, toast, confirmDialog } from '../components/ui.jsx';
+import { Segmented, toast, confirmDialog } from '../components/ui.jsx';
 import { ShortcutsModal } from '../components/ShortcutsModal.jsx';
 import { getInstallPrompt, onInstallPromptChange } from '../utils/install.js';
 import { CloudSection } from './settings/CloudSection.jsx';
 import { DisplayDeviceSection } from './settings/DisplayDeviceSection.jsx';
 
-const MARKET_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export function SettingsPage() {
   const s = useStore();
@@ -34,13 +34,6 @@ export function SettingsPage() {
     navigator.storage?.estimate?.().then((e) => setUsage(e)).catch(() => {});
     return onInstallPromptChange(() => setInstallable(!!getInstallPrompt()));
   }, []);
-
-  const toggleMarket = (d) => {
-    const set = new Set(s.settings.marketDays);
-    if (set.has(d)) set.delete(d);
-    else set.add(d);
-    updateSettings({ marketDays: [...set].sort() });
-  };
 
   const doExport = () => {
     const data = exportData();
@@ -87,11 +80,8 @@ export function SettingsPage() {
       <div class="page-head">
         <div class="grow">
           <h1>Configurações</h1>
-          <p class="sub">Preferências, backup e histórico</p>
+          <p class="sub">Preferências e backup</p>
         </div>
-        <a class="btn btn-secondary" href="#/historico">
-          <History size={16} /> Histórico
-        </a>
       </div>
 
       <section class="card card-pad form-section" aria-labelledby="pref">
@@ -109,29 +99,6 @@ export function SettingsPage() {
             }}
           />
           <span class="hint">Aparece no histórico das tarefas ("feita por…"). Sem preencher, usamos o nome da conta da nuvem.</span>
-        </label>
-        <div class="field">
-          <span class="label">Pessoas na casa</span>
-          <Stepper value={s.settings.people} min={1} max={20} unit="pessoas" label="Pessoas na casa" onChange={(v) => updateSettings({ people: v })} />
-          <span class="hint">Número padrão de porções ao adicionar uma receita. Cada refeição pode ser ajustada.</span>
-        </div>
-        <div class="field">
-          <span class="label">Dias de mercado</span>
-          <div class="chip-row" role="group" aria-label="Dias de mercado">
-            {MARKET_ORDER.map((d) => (
-              <Chip key={d} pressed={s.settings.marketDays.includes(d)} onClick={() => toggleMarket(d)}>
-                {WEEKDAY_SHORT[d]}
-              </Chip>
-            ))}
-          </div>
-          <span class="hint">A lista da semana é dividida pelo último dia de mercado antes de cada refeição.</span>
-        </div>
-        <label class="switch">
-          <input type="checkbox" checked={s.settings.trackSnacks} onChange={(e) => updateSettings({ trackSnacks: e.currentTarget.checked })} />
-          <span>
-            Contar lanches vazios como pendência
-            <span class="xsmall muted" style="display:block">Por padrão, apenas almoço e jantar contam no indicador de planejamento.</span>
-          </span>
         </label>
         <div class="field">
           <span class="label">Cardápio no celular abre em</span>
@@ -189,31 +156,33 @@ export function SettingsPage() {
           <>
             <div class="divider" />
             <div class="toolbar">
-              <button
-                type="button"
-                class="btn btn-ghost"
-                onClick={async () => {
-                  const ok = await confirmDialog({
-                    title: 'Restaurar demonstração',
-                    message: `Substitui todos os dados ${whose} pelas receitas, despensa e cardápio de exemplo. A criança e o histórico da aba Montessori são mantidos.`,
-                    confirmLabel: 'Restaurar',
-                    danger: true,
-                  });
-                  if (ok) {
-                    await resetDemo();
-                    toast('Dados de demonstração restaurados');
-                  }
-                }}
-              >
-                <RotateCcw size={16} /> Restaurar demonstração
-              </button>
+              {hasOldData(s) && (
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  onClick={async () => {
+                    const ok = await confirmDialog({
+                      title: 'Apagar receitas e estoque antigo',
+                      message: `Apaga ${whose} as receitas, as marmitas, o catálogo de produtos, o estoque antigo (com quantidades) e o histórico de compras. As refeições do cardápio que usavam receita continuam, escritas com o mesmo nome. O Estoque e as Compras novos, as tarefas, o calendário e a aba Montessori não mudam. Faça um backup antes, se quiser guardar.`,
+                      confirmLabel: 'Apagar',
+                      danger: true,
+                    });
+                    if (ok) {
+                      await clearOldData();
+                      toast('Receitas e estoque antigo apagados');
+                    }
+                  }}
+                >
+                  <Eraser size={16} /> Apagar receitas e estoque antigo
+                </button>
+              )}
               <button
                 type="button"
                 class="btn btn-danger-ghost"
                 onClick={async () => {
                   const ok = await confirmDialog({
                     title: 'Começar do zero',
-                    message: `Apaga cardápios, despensa, marmitas, tarefas e histórico ${whose}. Receitas, catálogo de ingredientes, tarefas salvas, layouts do display e a aba Montessori são mantidos.`,
+                    message: `Apaga cardápios, estoque, compras e tarefas ${whose}. Tarefas salvas, calendário, layouts do display e a aba Montessori são mantidos.`,
                     confirmLabel: 'Apagar',
                     danger: true,
                   });
@@ -229,7 +198,7 @@ export function SettingsPage() {
           </>
         ) : (
           <p class="small muted" style="margin:0">
-            Importar, restaurar a demonstração e começar do zero ficam só com o responsável pela casa.
+            Importar, apagar dados antigos e começar do zero ficam só com o responsável pela casa.
           </p>
         )}
       </section>

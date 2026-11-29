@@ -2,8 +2,7 @@
 
 import { MEAL_SLOTS } from '../models/constants.js';
 import { formatQty } from '../models/units.js';
-import { computeDemand, emptyWeek } from '../services/demand.js';
-import { buildShoppingList } from '../services/shopping.js';
+import { emptyWeek } from '../services/demand.js';
 import { prepTasks } from '../services/indicators.js';
 import { isBelowMin } from '../services/pantry.js';
 import { entryLabel } from '../services/share.js';
@@ -11,6 +10,7 @@ import { missingRecurring, overdueTasks, tasksOn, weekSummary } from '../models/
 import { addDays, todayISO, weekDates, weekStartOf } from '../utils/dates.js';
 import { montessoriToday } from '../data/montessoriLibrary.js';
 import { calendarItems } from '../models/calendar.js';
+import { shoppingBoard } from '../models/items.js';
 
 /**
  * Tarefas da semana atual e da próxima, incluindo as tarefas fixas que ainda
@@ -86,23 +86,14 @@ export function buildDisplayData(s, now = new Date(), updatedAt = now) {
       })),
     }));
 
-  const shoppingCache = new Map();
-  /** Lista de compras da semana de `date` (padrão: hoje). Com `onlyDay`, só o que é para aquele dia. */
-  const getShopping = (date = today, onlyDay = false) => {
-    const wid = weekStartOf(date);
-    if (!shoppingCache.has(wid)) {
-      const week = weekOf(date);
-      const demand = computeDemand({ weekId: wid, week, recipesById: s.recipes, ingredientsById: s.ingredients, marmitas: Object.values(s.marmitas) });
-      const list = buildShoppingList({ weekId: wid, week, demand, pantry: s.pantry, ingredientsById: s.ingredients, settings: s.settings });
-      shoppingCache.set(wid, [
-        ...list.buyItems.map((i) => ({ name: i.name, qty: formatQty(i.toBuy, i.unit), checked: i.checked, checkedAt: i.checkedAt, category: i.category, date: i.marketDate })),
-        ...list.extras.map((e) => ({ name: e.name, qty: e.qty ? formatQty(e.qty, e.unit) : '', checked: e.checked, checkedAt: e.checkedAt ?? null, category: e.category ?? 'outros', date: e.marketDate })),
-        ...list.toCheck.filter((t) => t.missing).map((t) => ({ name: t.name, qty: '', checked: t.checked, checkedAt: t.checkedAt, category: t.category, date: t.marketDate })),
-      ]);
-    }
-    const all = shoppingCache.get(wid);
-    return onlyDay ? all.filter((i) => i.date === date) : all;
-  };
+  /**
+   * Lista de compras (aba Compras): o que falta e os comprados ainda riscados (com a hora da
+   * compra, para o ✓ sumir da tela depois do tempo escolhido no card).
+   */
+  const getShopping = () =>
+    shoppingBoard(s.items).flatMap((g) =>
+      g.items.map((i) => ({ name: i.name, qty: '', checked: !i.toBuy, checkedAt: i.toBuy ? null : i.boughtAt, category: g.id })),
+    );
 
   const pantryLow = () =>
     Object.values(s.pantry)

@@ -1,11 +1,10 @@
 import { Modal } from './ui.jsx';
 
 const SHORTCUTS = [
-  ['1 – 6', 'Ir para Cardápio, Lista, Mercado, Receitas, Tarefas e Montessori'],
+  ['1 – 5', 'Ir para Cardápio, Compras, Estoque, Tarefas e Montessori'],
   ['← / →', 'Semana anterior / próxima'],
   ['T', 'Voltar para a semana atual'],
   ['/', 'Buscar na tela atual'],
-  ['N', 'Nova receita (em Receitas)'],
   ['Esc', 'Fechar janelas'],
   ['?', 'Mostrar esta ajuda'],
 ];

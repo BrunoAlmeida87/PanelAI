@@ -1,7 +1,7 @@
 # CLAUDE.md — contexto do PanelAI para sessões futuras
 
-PanelAI é o app de organização da casa do dono do repositório: cardápio da semana, receitas, lista de compras,
-despensa/mercado do mês, tarefas da casa, guia **Montessori** (atividades para a criança de 0 a 3 anos) e um
+PanelAI é o app de organização da casa do dono do repositório: cardápio da semana (escrito à mão), lista de
+compras e estoque (só nomes, por grupo), tarefas da casa e calendário, guia **Montessori** (atividades para a criança de 0 a 3 anos) e um
 **display e-ink** (tela física na cozinha).
 Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados na nuvem
 (Firebase Auth + Firestore, projeto `house-management-2c5a9`). Repositório **público**.
@@ -18,7 +18,7 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
 - **Não quebre dados salvos:** IDs e formatos persistidos são estáveis; dados antigos passam por
   normalização (ex.: `normalizeDisplayDevice`). `settings` é um registro só (`meta/settings`), mesclado
   com `DEFAULT_SETTINGS` (`src/models/constants.js`).
-- **Depois de mudar código, rode:** `npm run lint` (deve ficar em 0 erros; há 9 avisos antigos de
+- **Depois de mudar código, rode:** `npm run lint` (deve ficar em 0 erros; há 6 avisos antigos de
   hooks), `npm test`, e conforme o caso `npm run build:e2e && npm run test:e2e` e `npm run test:cloud`
   (emuladores do Firebase; precisa de Java; baixa o emulador de storage.googleapis.com).
 - **Commits/PR:** só quando o dono pedir. Mensagens em português.
@@ -141,7 +141,7 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   KEY1/KEY2 acordam pelo **ext1** (`panelai_hw.h`: `botao_que_acordou`, pull-ups RTC; KEY3 continua no
   ext0); botão preso (3 acordadas ≤ 3 s depois de dormir) pausa KEY1/KEY2 por 6 h.
 - **Calendário (1.8.0, pedido do dono 28/11/2026):** aba **Tarefas → Calendário** (`#/tarefas/calendario`,
-  sem a barra da semana; o menu continua com 6 módulos). Coleção nova **`events`** (IndexedDB v4):
+  sem a barra da semana). Coleção nova **`events`** (IndexedDB v4):
   `{ id, kind: 'event'|'birthday', title, date, time, endDate, noYear, notes }` — compromisso com horário
   opcional ou de vários dias (até 62), aniversário repete todo ano (29/02 → 28/02; idade se tiver o ano).
   Regras puras em `src/models/calendar.js` (`calendarItems` junta compromissos, aniversários, tarefas da
@@ -210,46 +210,51 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
 - **Modo local antigo** (`npm run display:png -- --servir 8080`, Raspberry Pi na rede de casa) continua
   existindo para outras telas, mas **não** é o caminho da tela da casa.
 
-## Compras e cardápio escritos à mão
+## Simplificação 1.9 (28/11/2026, pedido do dono — não refazer sem ele pedir)
 
-- `settings.shoppingFromMenu` (padrão `true`): `false` = lista manual — o cardápio não gera itens; só os
-  avulsos (`week.shopping.extras`), cada um com `marketDate` em qualquer dia da semana
-  (`shoppingDates`). A tela de compras mostra "Escrever compras" (um item por linha,
-  `parseShoppingText` entende "2 kg de batata"). O card do display tem `options.day` = `week|today|tomorrow`.
-- Refeição escrita à mão = entrada `kind: 'text'` (já existia). No seletor, aba **Escrever** (lembra a
-  última aba usada) e, na busca de receitas, "Usar “…” escrito à mão".
+O dono achou o app "muito poluído visualmente e com muita coisa para se fazer". Decisões dele:
+
+- **Sem receitas:** a aba Receitas e as páginas saíram (`RecipesPage`, `RecipeFormPage`, `RecipeDetailPage`);
+  `#/receitas…` cai no cardápio. O cardápio não sugere nada do banco de receitas: o seletor
+  (`src/pages/menu/MealPicker.jsx`) só tem **Escrever** e **Fora de casa** (marmita também saiu). As sugestões
+  das comidas **já escritas pela casa** (`meta/mealTexts`) continuam. Detalhe da refeição sem porções,
+  "marcar preparada" nem "ver receita".
+- **Cardápio:** no topo só o painel **Equilíbrio alimentar** ("é interessante"); Planejamento, Preparo antecipado
+  e a seção Marmitas saíram. Café da manhã e lanches continuam.
+- **Estoque e Compras textuais** (sem quantidade nem unidade), coleção nova **`items`** (IndexedDB v5):
+  `{ id, name, group, inStock, toBuy, boughtAt }` — um item só que anda entre os dois. Regras puras em
+  `src/models/items.js` (testes `tests/unit/items.test.js`), ações em `src/storage/itemActions.js`. Grupos fixos
+  `ITEM_GROUPS`: Proteínas, Carboidratos, Leguminosas, Legumes e verduras (`vegetal`), Frutas, Massas, **Limpeza**,
+  **Higiene** (o dono quer o estoque como "estoque mesmo", não só comida) e Outros. Sem categorias criadas pela
+  casa. **Estoque** (`#/estoque`, `StockPage.jsx`; `#/despensa…` cai aqui): escrever em cada grupo (nome repetido
+  reaproveita), **Acabou** → lista de compras, toque no nome = editar nome/grupo ou tirar, **Zerar estoque** com
+  Desfazer. **Compras** (`#/compras`, `ShoppingListPage.jsx`): uma lista só (não é mais por semana; a barra da
+  semana só aparece em Cardápio e Tarefas), escrever (item conhecido usa o grupo dele), **Comprei** → volta ao
+  estoque e fica riscado até **Limpar comprados**, WhatsApp/copiar. Menu com **5 módulos**: Cardápio, Compras,
+  Estoque, Tarefas, Montessori. Card `shopping` do display lê a lista nova (`data.shopping()` sem dia; opções
+  `day`/`showQty` saíram); cards `pantryLow`, `marmitas` e `prep` ficaram `retired` (não aparecem para adicionar,
+  layouts antigos ainda abrem). Layout sugerido "Mercado" = compras + tarefas de hoje.
+- **Dados antigos não somem sozinhos:** Configurações → **Apagar receitas e estoque antigo** (só aparece se
+  houver; só o responsável) chama `clearOldData`: refeições de receita/marmita viram escritas com o mesmo nome e
+  as categorias da receita (`weeksWithoutRecipes`, `src/services/cleanup.js`), depois limpa `recipes`, `marmitas`,
+  `ingredients`, `pantry`, `movements`, `purchases`. "Restaurar demonstração", "Pessoas na casa", "Dias de mercado"
+  e o Histórico de compras saíram. As coleções antigas continuam no formato do backup (vazias).
+- Tarefas ficaram como estavam (o dono escolheu "deixar como está").
+
+## Cardápio escrito à mão
+
+- Refeição escrita à mão = entrada `kind: 'text'`; fora de casa = `kind: 'out'`.
 - **Histórico de comidas escritas** (`meta/mealTexts`, regras puras em `src/services/mealTexts.js`,
   testes `tests/unit/mealTexts.test.js`): `{ [chave normalizada]: { text, n, last, hidden? } }`, mesclado
   item a item na nuvem (`markFields` → `mt`). Guardado à parte porque semanas vão para o arquivo depois de
   120 dias. `addMeals`/`replaceMeal`/`updateMeal` registram o uso (`rememberMealTexts`). Sugestões =
   histórico + textos das semanas abertas; enquanto digita, filtra sem acento (começa-com primeiro). A
-  **lixeira** marca `hidden` (some mesmo se a comida ainda está numa semana; volta só se escrita e salva de
-  novo), com "Desfazer". Entra no backup (`data.mealTexts`, opcional; importar junta com o atual) e fica ao
-  restaurar demonstração/começar do zero. Na busca de receitas também aparecem as escritas parecidas.
-- **Categorias das comidas escritas** (opcionais): entrada `kind: 'text'` pode ter `composition[]` e
-  `protein` (mesmas listas das receitas, `cleanMealTags` marca `proteina` junto com o tipo). `balanceStats`
-  conta a escrita que tem categoria. O histórico guarda as categorias (`rememberedItem` com `tags`; sem
-  `tags` mantém as anteriores; `count: false` ao só mudar categoria) e o seletor pré-marca pela comida igual
-  (`knownMealTags`). Componente `src/pages/menu/MealTags.jsx` (aba Escrever e detalhe da refeição).
+  **lixeira** marca `hidden`, com "Desfazer". Entra no backup (`data.mealTexts`, opcional; importar junta com o atual).
+- **Categorias das comidas escritas** (opcionais): `composition[]` e `protein` (`cleanMealTags`). `balanceStats`
+  conta a escrita que tem categoria. O histórico guarda as categorias e o seletor pré-marca pela comida igual
+  (`knownMealTags`). Componente `src/pages/menu/MealTags.jsx`.
 - **Composição** (`COMPOSITION`): `proteina`, `vegetal` (mostrado como **"Legumes e verduras"**; o id fica
-  por causa dos dados salvos), `fruta` ("Frutas", desde 27/11/2026), `carboidrato`, `leguminosa` (grãos:
-  feijão, lentilha, grão-de-bico), `massa`. Batata/mandioca contam como Carboidrato; tomate como Legumes e
-  verduras (uso na cozinha). Barras do equilíbrio usam `subgrid` para o nome maior caber numa linha.
-
-- **Estoque simples** (aba Estoque do Mercado do mês, 27/11/2026, pedido do dono): quadro com uma coluna por
-  categoria (`pantryBoard`, CSS `columns`), produto + quantidade **sem unidade** (stepper `bare`), campo
-  "Adicionar…" em cada categoria (`parseQuickProduct`: "Leite 6", "6 leite", "2x pão"; sem número = 1) →
-  `quickAddPantryProduct` (reaproveita produto do catálogo pelo nome; novo vai com unidade `un`; grava em
-  `ingredients` + `pantry`, ou seja, no banco). Categorias vazias ficam recolhidas. Mínimo, unidade e
-  remover continuam no modal (toque no nome). A busca/filtros e a tabela antiga saíram.
-- **Categorias de produto criadas pela casa** (`settings.customCategories = [{ id: 'c-…', label, color }]`;
-  vai junto com as configurações para a nuvem e o backup). `constants.js` guarda a lista em memória
-  (`setCustomCategories`, chamado pelo `setState` do store quando `settings` muda) e expõe `allCategories()`
-  (fixas + criadas, "Outros" no fim), `isCategory`, `categoryOrder`, `categoryLabel`, `categoryColor` — use
-  essas, não `CATEGORIES`/`CATEGORY_IDS`, em telas e listas. Backup aceita produto de categoria criada se
-  ela está nas configurações do próprio backup. Estoque: "Nova categoria" (`createCategory`), lápis
-  (`renameCategory`) e lixeira (`deleteCategory`: produtos vão para "Outros", com Desfazer); modal do
-  produto ganhou "Categoria" (`setIngredientCategory`). Categoria criada aparece sempre, mesmo vazia.
+  por causa dos dados salvos), `fruta`, `carboidrato`, `leguminosa`, `massa`.
 
 ## Montessori (decisões já tomadas)
 
@@ -304,7 +309,7 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
 - Em JSX/Preact, hooks antes de qualquer `return` condicional (há um caso em `DisplayScreen`).
 - O service worker do PWA não pode tratar `/tela/…` e `/instalar-tela.html` como telas do app
   (`navigateFallbackDenylist` no `vite.config.js`), senão o link da imagem abre o app.
-- Menu superior com 6 módulos: só ícones de 900 a 1023 px, nomes curtos até 1279 px (`layout.css`). Ao criar
+- Menu superior com 5 módulos desde a 1.9 (só ícones de 900 a 1023 px, nomes curtos até 1279 px, `layout.css`). Ao criar
   outro módulo, confira o teste de responsividade (960, 1024 e 1200 px).
 - `__APP_VERSION__` vem do `package.json` (definido no `vite.config.js`); ao lançar versão, suba o
   `version` do `package.json` (e do `package-lock.json`).
@@ -313,8 +318,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   `.eink-box.on::after`) até `doneAt + doneFor`, comparando com o **momento** da imagem; atrasada de outro
   dia ticada aparece em "Tarefas de hoje" como "(de dd/mm)". Regra pura `doneStillVisible` em
   `src/display/data.js`. Cards antigos sem a opção usam 24 h. Some de verdade só na próxima atualização da tela.
-- **Compras marcadas na tela** (27/11/2026, pedido do dono): `setChecked`/`updateExtra` guardam a hora da compra
-  (`week.shopping.checkedAt[key]` / `extra.checkedAt`); a lista leva `checkedAt` até o display. Card `shopping`
+- **Compras marcadas na tela** (27/11/2026, pedido do dono): desde a 1.9 a hora da compra é `item.boughtAt`
+  (itens da casa); `data.shopping()` leva `checkedAt` até o display. Card `shopping`
   tem `checkedFor` (`'24'` padrão, 6/12/48/72, `'always'` = enquanto estiver na lista, `'never'`); comprados vão
   para o fim com ✓ (`checkedStillVisible` em data.js). Card antigo sem `checkedFor`: `showChecked` ligado =
   `always`, desligado = 24 h (`shoppingCheckedFor`). O ✓ (`.eink-box.on::after`) não pode sair acima da linha do

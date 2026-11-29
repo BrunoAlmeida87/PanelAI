@@ -11,10 +11,10 @@ export const BACKUP_APP = 'PanelAI';
 export const BACKUP_VERSION = 1;
 export const COLLECTIONS = ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'movements', 'purchases'];
 // Coleções novas: opcionais, para aceitar backups de versões anteriores.
-export const OPTIONAL_COLLECTIONS = ['tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events'];
+export const OPTIONAL_COLLECTIONS = ['tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items'];
 // Coleções que ficam como estão quando o arquivo não as tem (backup de versão
 // anterior): importar um backup antigo não apaga o histórico da criança nem o calendário.
-export const KEEP_WHEN_MISSING = ['children', 'montessoriLogs', 'events'];
+export const KEEP_WHEN_MISSING = ['children', 'montessoriLogs', 'events', 'items'];
 
 export function buildBackup(data, now = new Date()) {
   return {
@@ -36,6 +36,8 @@ export function buildBackup(data, now = new Date()) {
       montessoriLogs: Object.values(data.montessoriLogs ?? {}),
       // Calendário: compromissos e aniversários (as agendas do Google não vão: os endereços são secretos).
       events: Object.values(data.events ?? {}),
+      // Itens da casa (estoque e lista de compras).
+      items: Object.values(data.items ?? {}),
       settings: data.settings ?? {},
       // Comidas escritas à mão (sugestões da aba "Escrever"). Opcional: backups antigos não têm.
       mealTexts: data.mealTexts ?? {},
@@ -231,10 +233,23 @@ export function validateBackup(raw) {
     });
   }
 
+  // Itens da casa: ausente no arquivo → undefined (os atuais são mantidos).
+  let items;
+  if (d.items) {
+    items = {};
+    d.items.forEach((it, idx) => {
+      if (!isObj(it) || !isStr(it.id) || !isStr(it.name)) {
+        errors.push(`Item da casa #${idx + 1}: id e nome são obrigatórios.`);
+        return;
+      }
+      items[it.id] = it;
+    });
+  }
+
   if (errors.length) return { ok: false, errors: errors.slice(0, 20) };
   return {
     ok: true,
     errors: [],
-    data: { ingredients, recipes, pantry, weeks, marmitas, movements, purchases, settings, tasks, taskTemplates, displayLayouts, children, montessoriLogs, events, mealTexts },
+    data: { ingredients, recipes, pantry, weeks, marmitas, movements, purchases, settings, tasks, taskTemplates, displayLayouts, children, montessoriLogs, events, items, mealTexts },
   };
 }

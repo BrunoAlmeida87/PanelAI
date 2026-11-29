@@ -110,6 +110,7 @@ export const DISPLAY_STORES = new Set([
   'children', // card Montessori (atividades do dia)
   'montessoriLogs',
   'events', // calendário do mês
+  'items', // lista de compras
   'meta',
 ]);
 

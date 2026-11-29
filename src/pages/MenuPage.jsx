@@ -19,9 +19,6 @@ import {
   Star,
   Trash2,
   CheckCircle2,
-  Snowflake,
-  Refrigerator,
-  ListChecks,
   Scale,
 } from 'lucide-preact';
 import { useStore } from '../storage/store.js';
@@ -31,16 +28,9 @@ import {
   copyFromWeek,
   restoreWeek,
   setWeekFavorite,
-  toggleTask,
-  addManualTask,
-  removeManualTask,
-  setMarmitaStatus,
-  deleteMarmita,
-  marmitaUsage,
-  updateMarmita,
 } from '../storage/actions.js';
-import { MEAL_SLOTS, PROTEINS, COMPOSITION, MARMITA_STATUS } from '../models/constants.js';
-import { planningStats, balanceStats, prepTasks } from '../services/indicators.js';
+import { MEAL_SLOTS, PROTEINS, COMPOSITION } from '../models/constants.js';
+import { balanceStats } from '../services/indicators.js';
 import { menuToText, whatsappUrl, copyText, entryLabel } from '../services/share.js';
 import { countEntries } from '../services/planning.js';
 import {
@@ -54,7 +44,7 @@ import {
   parseISODate,
 } from '../utils/dates.js';
 import { useIsPhone, usePref } from '../utils/hooks.js';
-import { Modal, Menu, Progress, Segmented, toast, confirmDialog, EmptyState } from '../components/ui.jsx';
+import { Modal, Menu, Segmented, toast, confirmDialog, EmptyState } from '../components/ui.jsx';
 import { MealPicker } from './menu/MealPicker.jsx';
 import { EntryDetail } from './menu/EntryDetail.jsx';
 import { lazyPage } from '../utils/lazy.js';
@@ -78,12 +68,8 @@ export function MenuPage({ weekId }) {
   const [detail, setDetail] = useState(null); // { date, slot, entryId }
   const [historyOpen, setHistoryOpen] = useState(false);
   const [favoriteOpen, setFavoriteOpen] = useState(false);
-  const [summaryOpen, setSummaryOpen] = useState(null);
 
-  const marmitas = useMemo(() => Object.values(s.marmitas), [s.marmitas]);
-  const stats = useMemo(() => planningStats({ weekId, week, settings: s.settings, marmitas }), [weekId, week, s.settings, marmitas]);
   const balance = useMemo(() => balanceStats({ week, recipesById: s.recipes, marmitasById: s.marmitas }), [week, s.recipes, s.marmitas]);
-  const tasks = useMemo(() => prepTasks({ weekId, week, recipesById: s.recipes, marmitas }), [weekId, week, s.recipes, marmitas]);
 
   const openAdd = (date, slot) => setPicker({ date, slot });
   const openEntry = (date, slot, entryId) => setDetail({ date, slot, entryId });
@@ -189,15 +175,10 @@ export function MenuPage({ weekId }) {
         )}
       </div>
 
-      {isPhone ? (
-        <SummaryStrip stats={stats} tasks={tasks} balance={balance} onOpen={setSummaryOpen} />
-      ) : (
-        <div class="indicators">
-          <PlanningCard stats={stats} />
-          <BalanceCard balance={balance} />
-          <PrepCard weekId={weekId} tasks={tasks} />
-        </div>
-      )}
+      {/* Só o equilíbrio alimentar (pedido do dono: o cardápio mais limpo). */}
+      <div class="indicators single">
+        <BalanceCard balance={balance} />
+      </div>
 
       <MontessoriSlot />
 
@@ -232,8 +213,6 @@ export function MenuPage({ weekId }) {
         </div>
       )}
 
-      <MarmitasSection weekId={weekId} />
-
       <PrintableWeek weekId={weekId} week={week} />
 
       {picker && (
@@ -258,17 +237,6 @@ export function MenuPage({ weekId }) {
       )}
       {historyOpen && <ReuseWeekModal weekId={weekId} onClose={() => setHistoryOpen(false)} />}
       {favoriteOpen && <FavoriteModal weekId={weekId} onClose={() => setFavoriteOpen(false)} />}
-      {summaryOpen && (
-        <Modal
-          open
-          onClose={() => setSummaryOpen(null)}
-          title={{ plan: 'Planejamento', balance: 'Equilíbrio alimentar', prep: 'Preparo antecipado' }[summaryOpen]}
-        >
-          {summaryOpen === 'plan' && <PlanningCard stats={stats} bare />}
-          {summaryOpen === 'balance' && <BalanceCard balance={balance} bare />}
-          {summaryOpen === 'prep' && <PrepCard weekId={weekId} tasks={tasks} bare />}
-        </Modal>
-      )}
     </div>
   );
 }
@@ -286,46 +254,6 @@ function MontessoriSlot() {
 }
 
 // ---------- Indicadores ----------
-
-function PlanningCard({ stats, bare }) {
-  const body = (
-    <>
-      {!bare && (
-        <h2 class="card-title">
-          <CalendarDays size={14} /> Planejamento
-        </h2>
-      )}
-      <div class="big">
-        <strong>{stats.filledTracked}</strong>
-        <span class="muted">de {stats.tracked} refeições planejadas</span>
-      </div>
-      <Progress value={stats.progress} label="Refeições planejadas" />
-      <div class="stat-row">
-        <span>
-          <i class="dot" style="background:var(--coral)" /> {stats.pending.length} pendentes
-        </span>
-        <span>
-          <Box size={14} /> {stats.kinds.marmita} marmitas
-        </span>
-        <span>
-          <MapPin size={14} /> {stats.kinds.out} fora de casa
-        </span>
-        {stats.kinds.text > 0 && (
-          <span>
-            <ClipboardList size={14} /> {stats.kinds.text} em texto
-          </span>
-        )}
-      </div>
-      {stats.pending.length > 0 && (
-        <p class="small muted" style="margin-top:12px">
-          Pendentes: {stats.pending.slice(0, 8).map((p) => `${weekdayShort(p.date)} ${MEAL_SLOTS.find((m) => m.id === p.slot).short.toLowerCase()}`).join(', ')}
-          {stats.pending.length > 8 ? '…' : ''}
-        </p>
-      )}
-    </>
-  );
-  return bare ? body : <section class="card card-pad indicator" aria-label="Planejamento">{body}</section>;
-}
 
 const PROTEIN_COLORS = {
   frango: '#D9B76E',
@@ -378,93 +306,6 @@ function BalanceCard({ balance, bare }) {
   );
   return bare ? body : <section class="card card-pad indicator" aria-label="Equilíbrio alimentar">{body}</section>;
 }
-
-function PrepCard({ weekId, tasks, bare }) {
-  const today = todayISO();
-  const [adding, setAdding] = useState(false);
-  const [text, setText] = useState('');
-  const [date, setDate] = useState(weekDates(weekId).includes(today) ? today : weekId);
-  const pending = tasks.filter((t) => !t.done).length;
-  const body = (
-    <>
-      {!bare && (
-        <h2 class="card-title" style="justify-content:space-between">
-          <span style="display:flex;gap:6px;align-items:center">
-            <ListChecks size={14} /> Preparo antecipado
-          </span>
-          <span class="muted" style="text-transform:none;letter-spacing:0">{pending} pendentes</span>
-        </h2>
-      )}
-      {tasks.length === 0 && <p class="small muted" style="margin-top:10px">Nenhuma tarefa: as receitas da semana não pedem preparo antecipado.</p>}
-      <div class="tasks" style={bare ? 'max-height:none' : ''}>
-        {tasks.map((t) => (
-          <label key={t.key} class={`task ${t.done ? 'done' : ''}`}>
-            <input type="checkbox" class="check" checked={t.done} onChange={(e) => toggleTask(weekId, t.key, e.currentTarget.checked)} />
-            <span class="t-text">
-              <span>{t.text}</span>
-              <span class="t-sub">{t.detail}</span>
-            </span>
-            <span class={`when ${!t.done && t.date < today ? 'late' : ''}`}>{t.date === today ? 'Hoje' : `${weekdayShort(t.date)} ${formatDayMonth(t.date)}`}</span>
-            {t.source === 'manual' && (
-              <button type="button" class="icon-btn sm" aria-label="Remover tarefa" onClick={(e) => { e.preventDefault(); removeManualTask(weekId, t.id); }}>
-                <Trash2 size={14} />
-              </button>
-            )}
-          </label>
-        ))}
-      </div>
-      {adding ? (
-        <form
-          class="input-group"
-          style="margin-top:8px;flex-wrap:wrap"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!text.trim()) return;
-            addManualTask(weekId, date, text.trim());
-            setText('');
-            setAdding(false);
-          }}
-        >
-          <input class="input" style="flex:2;min-width:160px" placeholder="Ex.: higienizar frutas" value={text} maxLength={120} onInput={(e) => setText(e.currentTarget.value)} autoFocus aria-label="Nova tarefa" />
-          <select class="select" style="flex:1;min-width:110px" value={date} onChange={(e) => setDate(e.currentTarget.value)} aria-label="Dia da tarefa">
-            {[addDays(weekId, -1), ...weekDates(weekId)].map((d) => (
-              <option key={d} value={d}>{weekdayShort(d)} {formatDayMonth(d)}</option>
-            ))}
-          </select>
-          <button class="btn btn-primary" type="submit">Adicionar</button>
-        </form>
-      ) : (
-        <button type="button" class="add-slot" style="margin-top:6px" onClick={() => setAdding(true)}>
-          <Plus size={14} /> Nova tarefa
-        </button>
-      )}
-    </>
-  );
-  return bare ? body : <section class="card card-pad indicator" aria-label="Preparo antecipado">{body}</section>;
-}
-
-function SummaryStrip({ stats, tasks, balance, onOpen }) {
-  const pendingTasks = tasks.filter((t) => !t.done).length;
-  const proteins = PROTEINS.filter((p) => balance.proteins[p.id] > 0).length;
-  return (
-    <div class="summary-strip">
-      <button type="button" onClick={() => onOpen('plan')} aria-label="Ver planejamento">
-        <strong>{stats.filledTracked}/{stats.tracked}</strong>
-        <span>planejadas</span>
-      </button>
-      <button type="button" onClick={() => onOpen('balance')} aria-label="Ver equilíbrio alimentar">
-        <strong>{balance.composition.vegetal}</strong>
-        <span>com legumes e verduras · {proteins} proteínas</span>
-      </button>
-      <button type="button" onClick={() => onOpen('prep')} aria-label="Ver preparo antecipado">
-        <strong>{pendingTasks}</strong>
-        <span>tarefas de preparo</span>
-      </button>
-    </div>
-  );
-}
-
-// ---------- Calendário ----------
 
 function EntryButton({ entry, date, slot, onEntry, large }) {
   const s = useStore();
@@ -640,105 +481,6 @@ function WeekList({ week, dates, today, onPick }) {
 }
 
 // ---------- Marmitas ----------
-
-function MarmitasSection({ weekId }) {
-  const s = useStore();
-  const dates = new Set(weekDates(weekId));
-  const list = Object.values(s.marmitas)
-    .filter((m) => dates.has(m.prepDate) || ['preparada', 'armazenada'].includes(m.status))
-    .sort((a, b) => a.prepDate.localeCompare(b.prepDate));
-  if (!list.length) return null;
-  return (
-    <section class="section" aria-labelledby="marmitas-title">
-      <h2 class="section-title" id="marmitas-title">
-        <Box size={20} color="#A8645A" /> Marmitas
-      </h2>
-      <div class="marmita-grid">
-        {list.map((m) => (
-          <MarmitaCard key={m.id} m={m} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function MarmitaCard({ m }) {
-  const s = useStore();
-  const recipe = s.recipes[m.recipeId];
-  const { used, uses } = marmitaUsage(m.id);
-  const idx = MARMITA_STATUS.findIndex((x) => x.id === m.status);
-  const next = MARMITA_STATUS[idx + 1];
-
-  const advance = async () => {
-    if (!next) return;
-    let consume = false;
-    if (next.id === 'preparada') {
-      const choice = await confirmDialog({
-        title: 'Marmitas preparadas',
-        message: `Descontar do estoque os ingredientes de ${m.portions} porções de ${recipe?.name}?`,
-        actions: [
-          { id: 'only', label: 'Só marcar', variant: 'btn-secondary' },
-          { id: 'consume', label: 'Descontar do estoque', variant: 'btn-primary' },
-        ],
-      });
-      if (!choice) return;
-      consume = choice === 'consume';
-    }
-    const r = setMarmitaStatus(m.id, next.id, consume);
-    toast(consume ? `Marmita preparada · ${r.count} itens descontados` : `Marmita: ${next.label.toLowerCase()}`);
-  };
-
-  const remove = async () => {
-    const ok = await confirmDialog({
-      title: 'Excluir marmita',
-      message: `Excluir o lote de ${recipe?.name} e as ${uses.length} refeições que o utilizam?`,
-      confirmLabel: 'Excluir',
-      danger: true,
-    });
-    if (!ok) return;
-    deleteMarmita(m.id);
-    toast('Marmita excluída');
-  };
-
-  return (
-    <article class="card card-pad marmita-card">
-      <div class="m-head">
-        <h4>{recipe?.name ?? 'Receita removida'}</h4>
-        <span class="badge badge-coral">{MARMITA_STATUS[idx]?.label}</span>
-      </div>
-      <div class="status-steps" aria-hidden="true">
-        {MARMITA_STATUS.map((st, i) => (
-          <span key={st.id} class={i <= idx ? 'on' : ''} />
-        ))}
-      </div>
-      <p class="small muted">
-        Preparo {weekdayShort(m.prepDate)} {formatDayMonth(m.prepDate)} · {used} de {m.portions} porções no cardápio ·{' '}
-        {m.storage === 'freezer' ? <Snowflake size={12} style="display:inline" /> : <Refrigerator size={12} style="display:inline" />}{' '}
-        {m.storage === 'freezer' ? 'freezer' : 'geladeira'}
-      </p>
-      {used > m.portions && <p class="xsmall" style="color:var(--coral-dark)">Há mais porções no cardápio do que no lote.</p>}
-      <div class="toolbar">
-        {next && (
-          <button type="button" class="btn btn-soft btn-sm" onClick={advance}>
-            Marcar como {next.label.toLowerCase()}
-          </button>
-        )}
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm"
-          onClick={() => updateMarmita(m.id, { storage: m.storage === 'freezer' ? 'geladeira' : 'freezer' })}
-        >
-          {m.storage === 'freezer' ? 'Mover p/ geladeira' : 'Mover p/ freezer'}
-        </button>
-        <button type="button" class="icon-btn sm" aria-label="Excluir marmita" onClick={remove}>
-          <Trash2 size={16} />
-        </button>
-      </div>
-    </article>
-  );
-}
-
-// ---------- Reaproveitar semanas ----------
 
 function ReuseWeekModal({ weekId, onClose }) {
   const s = useStore();
