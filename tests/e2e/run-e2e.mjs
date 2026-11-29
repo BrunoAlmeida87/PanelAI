@@ -505,7 +505,10 @@ async function flows(browser, label, opts) {
     await insp.getByLabel('Fonte dos títulos').selectOption('lexend');
     await insp.getByLabel('Peso dos textos').selectOption('700');
     await insp.getByRole('tablist', { name: 'Tamanho dos textos' }).getByRole('tab', { name: 'P', exact: true }).click();
-    // A tela usa a fonte escolhida.
+    // A tela usa a fonte escolhida (espera o redesenho; se a mudança se perdesse, nunca chegaria).
+    await page
+      .waitForFunction(() => getComputedStyle(document.querySelector('.display-stage .eink-title')).fontFamily.includes('Lexend'), null, { timeout: 5000 })
+      .catch(() => {});
     const fam = await page.locator('.display-stage .eink-title').first().evaluate((el) => getComputedStyle(el).fontFamily);
     assert(fam.includes('Lexend'), `fonte do título: ${fam}`);
     await insp.locator('.type-warn').first().waitFor();

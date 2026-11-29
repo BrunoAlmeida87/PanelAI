@@ -806,7 +806,14 @@ function OneBitFilter({ id, threshold }) {
 function TypographyFields({ layout, onChange }) {
   const t = normalizeTypography(layout.typography);
   const check = typographyCheck(layout);
-  const set = (group, patch) => onChange({ ...layout, typography: { ...t, [group]: { ...t[group], ...patch } } });
+  // Cada mudança parte do layout salvo mais recente (não do que está desenhado): duas mudanças
+  // seguidas antes de a tela redesenhar não desfazem uma à outra.
+  const latest = () => getState().displayLayouts[layout.id] ?? layout;
+  const set = (group, patch) => {
+    const cur = latest();
+    const ct = normalizeTypography(cur.typography);
+    onChange({ ...cur, typography: { ...ct, [group]: { ...ct[group], ...patch } } });
+  };
   const changed = JSON.stringify(t) !== JSON.stringify(normalizeTypography(DEFAULT_TYPOGRAPHY));
   const group = (key, title) => {
     const g = t[key];
@@ -867,7 +874,10 @@ function TypographyFields({ layout, onChange }) {
       {group('text', 'Textos')}
       <div class="field">
         <span class="label">Espessura no aparelho</span>
-        <Segmented options={INK_LEVELS} value={t.ink} label="Espessura das letras no aparelho" onChange={(v) => onChange({ ...layout, typography: { ...t, ink: v } })} />
+        <Segmented options={INK_LEVELS} value={t.ink} label="Espessura das letras no aparelho" onChange={(v) => {
+            const cur = latest();
+            onChange({ ...cur, typography: { ...normalizeTypography(cur.typography), ink: v } });
+          }} />
         <span class="hint">
           A tela só tem preto e branco: a imagem é convertida ponto a ponto. {ink?.hint || 'Equilíbrio entre letras finas e negrito.'}
         </span>
@@ -884,7 +894,7 @@ function TypographyFields({ layout, onChange }) {
         <span class="hint">Use a “Prévia fiel” acima da tela para conferir antes de mandar para o aparelho.</span>
       </div>
       {changed && (
-        <button type="button" class="btn btn-ghost btn-sm" style="justify-self:start" onClick={() => onChange({ ...layout, typography: structuredClone(DEFAULT_TYPOGRAPHY) })}>
+        <button type="button" class="btn btn-ghost btn-sm" style="justify-self:start" onClick={() => onChange({ ...latest(), typography: structuredClone(DEFAULT_TYPOGRAPHY) })}>
           Voltar às letras padrão
         </button>
       )}
