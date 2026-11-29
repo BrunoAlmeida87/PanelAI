@@ -12,14 +12,13 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   linguagem simples (o dono não é programador). Explique decisões em termos práticos.
 - **Stack:** Preact 11 + Vite 8 (JS puro, sem TypeScript), PWA (vite-plugin-pwa), roteamento por hash
   (`#/rota`), estado global próprio (`src/storage/store.js`), IndexedDB local ou Firestore na nuvem.
-  Ícones lucide-preact. Node 22 no CI (20+ local).
+  Ícones lucide-preact. Node 22 (`.nvmrc`; o Vitest pede 22.12+, `engines` no package.json).
 - **Regras de negócio são funções puras** em `src/services`, `src/models`, `src/display` (testadas em
   `tests/unit`). Componentes só chamam ações (`src/storage/*Actions.js`).
 - **Não quebre dados salvos:** IDs e formatos persistidos são estáveis; dados antigos passam por
   normalização (ex.: `normalizeDisplayDevice`). `settings` é um registro só (`meta/settings`), mesclado
   com `DEFAULT_SETTINGS` (`src/models/constants.js`).
-- **Depois de mudar código, rode:** `npm run lint` (deve ficar em 0 erros; há 6 avisos antigos de
-  hooks), `npm test`, e conforme o caso `npm run build:e2e && npm run test:e2e` e `npm run test:cloud`
+- **Depois de mudar código, rode:** `npm run lint` (deve ficar em **0 erros e 0 avisos**), `npm test`, e conforme o caso `npm run build:e2e && npm run test:e2e` e `npm run test:cloud`
   (emuladores do Firebase; precisa de Java; baixa o emulador de storage.googleapis.com).
 - **Commits/PR:** só quando o dono pedir. Mensagens em português.
 
@@ -147,8 +146,9 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   Regras puras em `src/models/calendar.js` (`calendarItems` junta compromissos, aniversários, tarefas da
   casa com as fixas ainda não criadas e eventos externos). Entra no backup (opcional; backup antigo sem
   ela mantém os atuais) e fica ao restaurar demonstração/começar do zero. Card do display **`calendar`**
-  ("Calendário do mês", layout sugerido "Calendário"). `useDisplayData` precisa listar `s.events` e
-  `s.externalEvents` nas dependências (já pegou o card sem atualizar).
+  ("Calendário do mês", layout sugerido "Calendário"). A tela só recalcula quando muda uma parte do
+  estado listada em **`DISPLAY_STATE_KEYS`** (`src/display/data.js`); card que lê outra parte entra na lista
+  (o teste "lê só as partes do estado listadas" avisa; antes a lista era à mão e o card não atualizava).
 - **Agendas do Google (1.8.0):** pelo **endereço secreto no formato iCal** (sem login do Google), em
   **`meta/calendars` (`{ list: [{ id, name, url, addedBy }] }`)**, fora de `settings` e dos backups (como a
   chave do GitHub; `seedOps` preserva). O navegador não lê (sem CORS): o **gerador** baixa cada .ics
@@ -240,6 +240,13 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `ingredients`, `pantry`, `movements`, `purchases`. "Restaurar demonstração", "Pessoas na casa", "Dias de mercado"
   e o Histórico de compras saíram. As coleções antigas continuam no formato do backup (vazias).
 - Tarefas ficaram como estavam (o dono escolheu "deixar como está").
+- **Limpeza do código antigo (29/11/2026):** saíram as ações de receitas, marmitas, estoque com quantidades,
+  lista de compras por semana e mercado do mês (`actions.js`), `services/shopping.js`, `services/suggestions.js` e
+  o cálculo de ingredientes (`computeDemand`). **Ficam de propósito** (compatibilidade): as coleções antigas no
+  `db.js` (o banco não pode perder stores), a validação do backup (`services/backup.js`, `models/recipe.js`,
+  `models/units.js`, categorias em `constants.js`), `clearOldData`/`weeksWithoutRecipes` e os cards `retired` do
+  display (`isBelowMin`, `prepTasks`). O catálogo de receitas/ingredientes de exemplo virou dado de teste
+  (`tests/unit/dados/`).
 
 ## Cardápio escrito à mão
 

@@ -158,7 +158,7 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 100000, unit
   const focused = useRef(false);
   useEffect(() => {
     if (!focused.current) setText(formatNumber(value ?? 0, decimals));
-  }, [value]);
+  }, [value, decimals]);
   const commit = (n) => {
     const v = Math.min(max, Math.max(min, Math.round(n * 1000) / 1000));
     setText(formatNumber(v, decimals));

@@ -62,6 +62,27 @@ export function checkedStillVisible(item, now, checkedFor = '24') {
 export const shoppingCheckedFor = (o) => o.checkedFor ?? (o.showChecked ? 'always' : '24');
 
 /**
+ * Partes do estado que os cards leem. A tela só recalcula os dados quando uma delas muda
+ * (useDisplayData, em DisplayPage.jsx). Card novo que lê outra parte do estado: inclua aqui
+ * (o teste "lê só as partes do estado listadas" avisa se faltar).
+ */
+export const DISPLAY_STATE_KEYS = [
+  'weeks',
+  'tasks',
+  'taskTemplates',
+  'recipes',
+  'marmitas',
+  'pantry',
+  'ingredients',
+  'settings',
+  'children',
+  'montessoriLogs',
+  'events',
+  'externalEvents',
+  'items',
+];
+
+/**
  * @param now       instante "da tela" (dia de hoje, horas do clima…). Perto de um horário
  *                  agendado, a imagem é feita para ele (ex.: 00:00, para já mostrar o dia novo).
  * @param updatedAt quando a imagem foi realmente gerada ("Atualizado às" do card de data).

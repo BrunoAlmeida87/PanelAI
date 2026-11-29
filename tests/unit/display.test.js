@@ -18,7 +18,7 @@ import {
   rescaleCards,
   screenSize,
 } from '../../src/display/model.js';
-import { buildDisplayData, checkedStillVisible, doneStillVisible, shoppingCheckedFor } from '../../src/display/data.js';
+import { DISPLAY_STATE_KEYS, buildDisplayData, checkedStillVisible, doneStillVisible, shoppingCheckedFor } from '../../src/display/data.js';
 import { buildSeed } from '../../src/data/seed.js';
 
 const grid = { cols: 12, rows: 8, gap: 8, padding: 12 };
@@ -76,6 +76,42 @@ describe('display: dados dos cards', () => {
     expect(d.summary()).toMatchObject({ plannedTotal: 14 });
     expect(d.tasksOn('2026-11-17').map((t) => t.title)).toContain('Levar roupas na lavanderia');
     expect(CARD_TYPES.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('lê só as partes do estado listadas em DISPLAY_STATE_KEYS (senão a tela não atualiza)', () => {
+    const now = new Date('2026-11-16T09:00:00');
+    const base = buildSeed(now);
+    // Um pouco de tudo, para cada card passar pelos dados que lê.
+    const s = {
+      ...base,
+      children: { c1: { id: 'c1', name: 'Ana', birthDate: '2025-06-01' } },
+      pantry: { arroz: { ingredientId: 'arroz', qty: 0, unit: 'kg', min: 1 } },
+      ingredients: { arroz: { id: 'arroz', name: 'Arroz' } },
+      marmitas: { m1: { id: 'm1', recipeId: 'r1', portions: 2, status: 'planejada', prepDate: '2026-11-16' } },
+      externalEvents: [],
+    };
+    const read = new Set();
+    const spy = new Proxy(s, {
+      get(target, key) {
+        if (typeof key === 'string') read.add(key);
+        return target[key];
+      },
+    });
+    const d = buildDisplayData(spy, now);
+    d.meals(d.today);
+    d.tasksOn(d.today);
+    d.overdue();
+    d.recentlyDone('24');
+    d.pending();
+    d.shopping();
+    d.pantryLow();
+    d.marmitas();
+    d.prep(d.today);
+    d.summary();
+    d.montessori();
+    d.calendar('2026-11-01', '2026-12-31');
+    const missing = [...read].filter((k) => !DISPLAY_STATE_KEYS.includes(k));
+    expect(missing).toEqual([]);
   });
 
   it('mostra as tarefas fixas do dia mesmo sem ninguém ter aberto o app (sem duplicar)', () => {
