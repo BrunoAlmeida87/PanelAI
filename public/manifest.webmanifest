@@ -1,7 +1,7 @@
 {
-  "name": "PanelAI — Cardápio, compras e despensa",
+  "name": "PanelAI — Cardápio, compras e estoque",
   "short_name": "PanelAI",
-  "description": "Planeje refeições, gere a lista de compras e controle a despensa.",
+  "description": "Cardápio da semana, lista de compras, estoque e tarefas da casa.",
   "lang": "pt-BR",
   "start_url": "./#/cardapio",
   "scope": "./",

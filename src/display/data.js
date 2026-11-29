@@ -10,7 +10,7 @@ import { missingRecurring, overdueTasks, tasksOn, weekSummary } from '../models/
 import { addDays, todayISO, weekDates, weekStartOf } from '../utils/dates.js';
 import { montessoriToday } from '../data/montessoriLibrary.js';
 import { calendarItems } from '../models/calendar.js';
-import { shoppingBoard } from '../models/items.js';
+import { shoppingBoard, stockBoard } from '../models/items.js';
 
 /**
  * Tarefas da semana atual e da próxima, incluindo as tarefas fixas que ainda
@@ -95,6 +95,12 @@ export function buildDisplayData(s, now = new Date(), updatedAt = now) {
       g.items.map((i) => ({ name: i.name, qty: '', checked: !i.toBuy, checkedAt: i.toBuy ? null : i.boughtAt, category: g.id })),
     );
 
+  /** Estoque (aba Estoque): grupos com itens, na ordem dos grupos; `groups` vazio = todos. */
+  const stock = (groups = []) =>
+    stockBoard(s.items)
+      .filter((g) => g.items.length && (!groups?.length || groups.includes(g.id)))
+      .map((g) => ({ id: g.id, label: g.label, items: g.items.map((i) => i.name) }));
+
   const pantryLow = () =>
     Object.values(s.pantry)
       .filter((p) => isBelowMin(p) || ((Number(p.min) || 0) > 0 && (Number(p.qty) || 0) <= 0))
@@ -153,6 +159,7 @@ export function buildDisplayData(s, now = new Date(), updatedAt = now) {
     /** Item comprado ainda aparece (✓) na tela? Ver checkedStillVisible. */
     boughtVisible: (item, checkedFor) => checkedStillVisible(item, now, checkedFor),
     shoppingFromMenu: s.settings?.shoppingFromMenu !== false,
+    stock,
     pantryLow,
     marmitas,
     prep,

@@ -409,14 +409,27 @@ async function flows(browser, label, opts) {
     await list.getByRole('button', { name: 'Tirar Pendências e atrasadas da tela' }).click();
     await page.getByText('Card removido').waitFor();
     assert((await list.getByRole('listitem').count()) === before - 1, 'card não saiu');
-    // "Trocar por": lista de compras vira Recado no mesmo lugar.
-    await list.getByLabel('Trocar Lista de compras por').selectOption('note');
-    await page.locator('.display-stage .eink-card[data-type="note"]').waitFor();
+    // "Trocar por": lista de compras vira o card Estoque no mesmo lugar.
+    await list.getByLabel('Trocar Lista de compras por').selectOption('stock');
+    const stockCard = page.locator('.display-stage .eink-card[data-type="stock"]');
+    await stockCard.getByText('Sabão de coco E2E').waitFor();
+    await stockCard.getByText('Limpeza:').waitFor();
     await shot('cards-lista');
+    // Tocar num card não rola a página (pedido do dono).
+    const stockBox = page.locator('.display-stage .edit-box[aria-label^="Estoque:"]');
+    await stockBox.scrollIntoViewIfNeeded();
+    const y0 = await page.evaluate(() => window.scrollY);
+    await stockBox.click();
+    await insp.getByText('Grupos').waitFor();
+    await page.waitForTimeout(400);
+    const y1 = await page.evaluate(() => window.scrollY);
+    assert(Math.abs(y1 - y0) < 2, `a página rolou ao tocar no card (${y0} → ${y1})`);
+    await shot('card-estoque');
+    await insp.getByRole('button', { name: 'Tela', exact: true }).click();
     // Desfaz tudo (o layout volta como estava para os próximos testes).
     for (let i = 0; i < 3; i++) await page.locator('.display-toolbar').getByRole('button', { name: 'Desfazer' }).click();
     await page.locator('.display-stage .eink-card[data-type="tasksDay"]').waitFor();
-    return 'Montessori no lugar das tarefas, pendências tiradas, compras trocadas por recado';
+    return 'Montessori no lugar das tarefas, pendências tiradas, compras trocadas pelo card Estoque, sem rolar a página';
   });
 
   await step(`[${label}] 14e. calendário: compromisso, aniversário e o mês na tela do KEY2`, async () => {

@@ -1,12 +1,75 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
   <title id="t">PanelAI</title>
-  <rect width="512" height="512" rx="120" fill="#E7EFE8"/>
-  <g fill="none" stroke="#789582" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M214 120c-14-16 14-28 0-46M256 120c-14-16 14-28 0-46M298 120c-14-16 14-28 0-46" stroke-width="16" opacity=".55"/>
-    <path d="M150 232c0-44 47-72 106-72s106 28 106 72" stroke-width="26"/>
-    <path d="M128 232h256" stroke-width="26"/>
-    <path d="M256 160v-14" stroke-width="26"/>
-    <path d="M150 270h212v66c0 44-36 80-80 80h-52c-44 0-80-36-80-80z" stroke-width="26"/>
-    <path d="M150 296h-34M362 296h34" stroke-width="26"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBFAF6"/>
+      <stop offset="1" stop-color="#EFEEE7"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#86A68E"/>
+      <stop offset=".55" stop-color="#638A6D"/>
+      <stop offset="1" stop-color="#4C7056"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8FAE96"/>
+      <stop offset="1" stop-color="#557B5F"/>
+    </linearGradient>
+    <linearGradient id="steam" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#7FA088" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#7FA088" stop-opacity=".15"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".42" cy=".55" r=".55">
+      <stop offset="0" stop-color="#DCE8DD"/>
+      <stop offset="1" stop-color="#DCE8DD" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- fundo -->
+  <rect id="fundo" width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g id="arte">
+    <!-- mancha verde suave atrás da panela -->
+    <path d="M78 318c-10-96 70-168 180-170 70-2 124 24 152 70 30 50 22 118-24 158-44 38-112 52-176 48-76-4-126-38-132-106z" fill="#E4EDE4"/>
+    <path d="M300 420c56-6 100-34 116-78 10-28 6-58-8-84 26 34 32 82 10 118-24 38-70 52-118 44z" fill="#D7E4D8" opacity=".7"/>
+    <!-- vapor -->
+    <g fill="none" stroke="url(#steam)" stroke-linecap="round" stroke-width="15">
+      <path d="M318 200c-26-30 28-50 10-84-8-16-6-28 6-38"/>
+      <path d="M358 196c-26-30 28-50 10-84-8-16-6-28 6-38"/>
+    </g>
+    <!-- brilhos -->
+    <g fill="#6A8F73">
+      <path d="M404 66c3 16 9 22 25 25-16 3-22 9-25 25-3-16-9-22-25-25 16-3 22-9 25-25z"/>
+      <path d="M432 140c2 10 6 14 16 16-10 2-14 6-16 16-2-10-6-14-16-16 10-2 14-6 16-16z" opacity=".8"/>
+    </g>
+    <!-- sombra no chão -->
+    <ellipse cx="256" cy="420" rx="128" ry="13" fill="#4C7056" opacity=".14"/>
+    <!-- alças -->
+    <g fill="none" stroke="#5E8468" stroke-width="20">
+      <ellipse cx="128" cy="292" rx="34" ry="24"/>
+      <ellipse cx="384" cy="292" rx="34" ry="24"/>
+    </g>
+    <!-- corpo -->
+    <path d="M136 250h240v104c0 40-32 66-72 66h-96c-40 0-72-26-72-66z" fill="url(#body)"/>
+    <!-- brilho do corpo -->
+    <path d="M156 276c0 34 2 64 14 88" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="10" stroke-linecap="round"/>
+    <!-- borda clara entre tampa e corpo -->
+    <rect x="124" y="238" width="264" height="20" rx="10" fill="#F6F4EE"/>
+    <!-- tampa -->
+    <path d="M134 238c4-46 58-74 122-74s118 28 122 74z" fill="url(#lid)"/>
+    <path d="M168 214c14-20 38-30 64-33" fill="none" stroke="#FFFFFF" stroke-opacity=".45" stroke-width="10" stroke-linecap="round"/>
+    <!-- pegador -->
+    <rect x="228" y="140" width="56" height="34" rx="17" fill="#557B5F"/>
+    <ellipse cx="250" cy="150" rx="12" ry="5" fill="#FFFFFF" opacity=".35"/>
+    <!-- calendário -->
+    <g fill="none" stroke="#F6F4EE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="196" y="282" width="120" height="100" rx="20"/>
+      <path d="M226 268v24M286 268v24"/>
+    </g>
+    <g fill="#F6F4EE">
+      <rect x="214" y="306" width="20" height="18" rx="5"/>
+      <rect x="246" y="306" width="20" height="18" rx="5"/>
+      <rect x="278" y="306" width="20" height="18" rx="5"/>
+      <rect x="214" y="338" width="20" height="18" rx="5"/>
+      <rect x="246" y="338" width="20" height="18" rx="5"/>
+    </g>
+    <path d="M279 347l8 8 15-17" fill="none" stroke="#F6F4EE" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

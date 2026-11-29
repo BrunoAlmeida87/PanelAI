@@ -208,6 +208,9 @@ bateria aparecer no app.
   previsão guardada (com o horário dela) ou "Previsão indisponível agora".
 - **Lista de compras na tela**: o card **Lista de compras** mostra a lista da aba Compras (o que falta
   primeiro; os comprados ficam com ✓ até o tempo escolhido no card).
+- **Estoque na tela**: **Adicionar card → Estoque** mostra o que tem em casa (aba Estoque), por grupo. Nas
+  opções do card dá para escolher quais grupos aparecem (ex.: só os de comida, para montar o cardápio) e se
+  fica "Grupo: item, item" na mesma linha ou um item por linha.
 - **Atividades Montessori do dia**: na aba Display, **Adicionar card → Montessori de hoje** (ou o layout
   sugerido **Família**). Mostra o nome e a idade da criança e as atividades do dia, com as já
   registradas marcadas. A lista é a mesma da aba Montessori: muda quando alguém toca em
