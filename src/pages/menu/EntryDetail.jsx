@@ -1,8 +1,8 @@
 // Detalhes e ações de uma refeição planejada.
 
 import { useState } from 'preact/hooks';
-import { ArrowRightLeft, BookOpen, Check, Copy, RefreshCw, Trash2, Undo2 } from 'lucide-preact';
-import { Modal, Stepper, Chip, Segmented, toast, confirmDialog } from '../../components/ui.jsx';
+import { ArrowRightLeft, Check, Copy, RefreshCw, Trash2 } from 'lucide-preact';
+import { Modal, Chip, Segmented, toast } from '../../components/ui.jsx';
 import { useStore } from '../../storage/store.js';
 import {
   updateMeal,
@@ -10,16 +10,12 @@ import {
   restoreWeek,
   moveMeal,
   duplicateMeal,
-  setMealDone,
-  marmitaUsage,
   setMealTags,
 } from '../../storage/actions.js';
 import { MealTags } from './MealTags.jsx';
-import { MEAL_SLOTS, slotLabel, marmitaStatusLabel } from '../../models/constants.js';
+import { MEAL_SLOTS, slotLabel } from '../../models/constants.js';
 import { formatDayMonth, weekDates, weekdayName, weekdayShort } from '../../utils/dates.js';
-import { navigate } from '../../utils/router.js';
 import { entryLabel } from '../../services/share.js';
-import { IngredientPreview } from './MealPicker.jsx';
 
 export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace }) {
   const s = useStore();
@@ -32,8 +28,6 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
   const [text, setText] = useState(entry?.text ?? '');
 
   if (!entry) return null;
-  const recipe = entry.kind === 'recipe' ? s.recipes[entry.recipeId] : null;
-  const marmita = entry.kind === 'marmita' ? s.marmitas[entry.marmitaId] : null;
   const label = entryLabel(entry, { recipesById: s.recipes, marmitasById: s.marmitas });
   const where = `${slotLabel(slot)} · ${weekdayName(date)} ${formatDayMonth(date)}`;
 
@@ -41,29 +35,6 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
     const before = removeMeal(weekId, date, slot, entryId);
     onClose();
     toast('Refeição removida', { action: { label: 'Desfazer', onClick: () => restoreWeek(before) } });
-  };
-
-  const toggleDone = async () => {
-    if (entry.done) {
-      setMealDone(weekId, date, slot, entryId, false);
-      toast('Refeição marcada como pendente');
-      return;
-    }
-    let consume = false;
-    if (entry.kind === 'recipe' && recipe) {
-      const choice = await confirmDialog({
-        title: 'Marcar como preparada',
-        message: 'A refeição sai da lista de compras. Deseja também descontar os ingredientes usados do estoque da despensa?',
-        actions: [
-          { id: 'only', label: 'Só marcar', variant: 'btn-secondary' },
-          { id: 'consume', label: 'Descontar do estoque', variant: 'btn-primary' },
-        ],
-      });
-      if (!choice) return;
-      consume = choice === 'consume';
-    }
-    const r = setMealDone(weekId, date, slot, entryId, true, consume);
-    toast(consume ? `Preparada · ${r.count} itens descontados do estoque` : 'Refeição marcada como preparada');
   };
 
   const applyTargets = () => {
@@ -77,8 +48,6 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
     }
     onClose();
   };
-
-  const usage = marmita ? marmitaUsage(marmita.id) : null;
 
   return (
     <Modal
@@ -101,9 +70,9 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
             <button type="button" class="btn btn-danger-ghost keep" onClick={remove} aria-label="Excluir refeição">
               <Trash2 size={18} /> <span class="hide-mobile">Excluir</span>
             </button>
-            <span class="spacer hide-mobile" />
-            <button type="button" class={`btn ${entry.done ? 'btn-secondary' : 'btn-primary'}`} onClick={toggleDone}>
-              {entry.done ? <Undo2 size={18} /> : <Check size={18} />} {entry.done ? 'Desfazer preparo' : 'Marcar preparada'}
+            <span class="spacer" />
+            <button type="button" class="btn btn-primary" onClick={onClose}>
+              <Check size={18} /> Pronto
             </button>
           </>
         )
@@ -141,47 +110,8 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
       ) : (
         <div class="form-grid">
           <div class="entry-detail-meta">
-            {entry.done && <span class="badge badge-green">Preparada</span>}
-            {entry.stockConsumed && <span class="badge badge-outline">Estoque descontado</span>}
-            {entry.kind === 'marmita' && <span class="badge badge-coral">Marmita</span>}
             {entry.kind === 'out' && <span class="badge badge-blue">Fora de casa</span>}
           </div>
-
-          {recipe && (
-            <>
-              <div class="field">
-                <span class="label">Porções desta refeição</span>
-                <Stepper
-                  value={entry.servings ?? recipe.servings}
-                  min={1}
-                  max={50}
-                  unit="porções"
-                  label="Porções"
-                  onChange={(v) => updateMeal(weekId, date, slot, entryId, { servings: v })}
-                />
-                <span class="hint">Receita original: {recipe.servings} porções. A lista de compras é recalculada.</span>
-              </div>
-              <details class="disclosure">
-                <summary>Ingredientes para {entry.servings ?? recipe.servings} porções</summary>
-                <IngredientPreview recipe={recipe} servings={entry.servings ?? recipe.servings} />
-              </details>
-            </>
-          )}
-
-          {marmita && (
-            <div class="notice info">
-              <div>
-                <strong>{s.recipes[marmita.recipeId]?.name}</strong> — lote de {marmita.portions} porções, preparo em{' '}
-                {formatDayMonth(marmita.prepDate)} ({marmitaStatusLabel(marmita.status)}). {usage.used} porções distribuídas no cardápio.
-              </div>
-            </div>
-          )}
-          {marmita && (
-            <div class="field">
-              <span class="label">Porções desta refeição</span>
-              <Stepper value={entry.servings ?? 1} min={1} max={50} unit="porções" label="Porções" onChange={(v) => updateMeal(weekId, date, slot, entryId, { servings: v })} />
-            </div>
-          )}
 
           {(entry.kind === 'out' || entry.kind === 'text') && (
             <label class="field">
@@ -222,11 +152,6 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
             <button type="button" onClick={() => { setMode('move'); setTargetDays([]); }}>
               <ArrowRightLeft size={20} /> Transferir para outro dia
             </button>
-            {recipe && (
-              <button type="button" onClick={() => { onClose(); navigate(`/receitas/${recipe.id}`); }}>
-                <BookOpen size={20} /> Ver receita completa
-              </button>
-            )}
           </div>
         </div>
       )}

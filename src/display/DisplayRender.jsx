@@ -27,7 +27,7 @@ export function cardTitle(card) {
     case 'weather':
       return card.options?.place?.name ? `Clima · ${card.options.place.name}` : 'Clima';
     case 'shopping':
-      return card.options?.day === 'today' || card.options?.day === 'tomorrow' ? `Compras de ${day}` : 'Lista de compras';
+      return 'Lista de compras';
     default:
       return cardType(card.type)?.label ?? card.type;
   }
@@ -271,14 +271,13 @@ function Pending({ o, data }) {
 }
 
 function Shopping({ o, data }) {
-  const byDay = o.day === 'today' || o.day === 'tomorrow';
-  const all = byDay ? data.shopping(data.dayOf(o.day), true) : data.shopping();
+  const all = data.shopping();
   const checkedFor = shoppingCheckedFor(o);
   // Falta comprar primeiro; comprados (✓) no fim, até o tempo escolhido.
   let list = [...all.filter((i) => !i.checked), ...all.filter((i) => i.checked && data.boughtVisible(i, checkedFor))];
   const extra = Math.max(0, list.length - (o.max ?? 30));
   list = list.slice(0, o.max ?? 30);
-  if (!list.length) return <Empty>{byDay ? `Nada a comprar ${o.day === 'tomorrow' ? 'amanhã' : 'hoje'}.` : 'Nada a comprar.'}</Empty>;
+  if (!list.length) return <Empty>Nada a comprar.</Empty>;
   return (
     <ul class="eink-list" style={{ columnCount: o.columns ?? 2 }}>
       {list.map((i, idx) => (
@@ -286,7 +285,6 @@ function Shopping({ o, data }) {
           <Box on={i.checked} />
           <span class="txt">
             {i.name}
-            {o.showQty && i.qty ? <span class="who"> {i.qty}</span> : null}
           </span>
         </li>
       ))}

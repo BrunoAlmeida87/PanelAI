@@ -1,6 +1,7 @@
 // Ações do usuário: alteram o estado e gravam no IndexedDB.
 
 import { getState, setState, persist, seedOps, applyFullData } from './store.js';
+import { weeksWithoutRecipes } from '../services/cleanup.js';
 import { emptyWeek, computeDemand, consumptionLines } from '../services/demand.js';
 import {
   addEntry,
@@ -696,6 +697,8 @@ export async function importData(data) {
     montessoriLogs: data.montessoriLogs ?? s.montessoriLogs,
     // Calendário (compromissos e aniversários): backup antigo sem ele mantém o que já existe.
     events: data.events ?? s.events,
+    // Estoque e compras: backup antigo sem eles mantém os atuais.
+    items: data.items ?? s.items,
     // Comidas escritas: junta as do backup com as que já existem.
     mealTexts: data.mealTexts ? mergeMealTexts(s.mealTexts, data.mealTexts) : s.mealTexts,
     settings: { ...DEFAULT_SETTINGS, ...data.settings },
@@ -732,6 +735,23 @@ export async function startFresh() {
   };
   await persist(seedOps({ ...data, githubToken: s.githubToken, calendars: s.calendars }));
   applyFullData(data);
+}
+
+/**
+ * Apaga as receitas, as marmitas, o catálogo de produtos e o estoque antigo (com quantidades) e o
+ * histórico de compras. Antes, as refeições do cardápio que usavam receita viram escritas à mão.
+ * Os itens da casa (Estoque e Compras novos), tarefas, calendário e Montessori ficam.
+ */
+export async function clearOldData() {
+  const s = getState();
+  const weeks = weeksWithoutRecipes(s.weeks, s.recipes, s.marmitas);
+  const ops = [
+    ...Object.values(weeks).map((w) => ({ store: 'weeks', type: 'put', value: w })),
+    ...['recipes', 'marmitas', 'ingredients', 'pantry', 'movements', 'purchases'].map((store) => ({ store, type: 'clear' })),
+  ];
+  setState((st) => ({ weeks: { ...st.weeks, ...weeks }, recipes: {}, marmitas: {}, ingredients: {}, pantry: {}, movements: [], purchases: [] }));
+  await persist(ops);
+  return Object.keys(weeks).length;
 }
 
 /** Demanda da semana já com o estado atual (atalho para as telas). */

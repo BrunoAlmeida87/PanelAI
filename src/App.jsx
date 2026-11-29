@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Suspense } from 'preact/compat';
-import { BookOpen, CalendarDays, Check, ListChecks, MonitorSmartphone, CloudCheck, CloudOff, CloudUpload, Loader2, Package, Settings, ShoppingCart, Sprout, TriangleAlert, WifiOff, FlaskConical, LogIn } from 'lucide-preact';
+import { CalendarDays, Check, ListChecks, MonitorSmartphone, CloudCheck, CloudOff, CloudUpload, Loader2, Package, Settings, ShoppingCart, Sprout, TriangleAlert, WifiOff, FlaskConical, LogIn } from 'lucide-preact';
 import { exitDemo, useStore } from './storage/store.js';
 import { canGenerateRecurring, ensureRecurringAround } from './storage/taskActions.js';
 import { useRoute, navigate } from './utils/router.js';
@@ -12,17 +12,13 @@ import { ShortcutsModal } from './components/ShortcutsModal.jsx';
 import { ScreenAutoUpdate } from './components/ScreenAutoUpdate.jsx';
 import { WeekSelector } from './components/WeekSelector.jsx';
 import { MenuPage } from './pages/MenuPage.jsx';
-import { ShoppingPage } from './pages/ShoppingPage.jsx';
-import { RecipesPage } from './pages/RecipesPage.jsx';
-import { useWeekShopping } from './pages/useWeekData.js';
+import { ShoppingListPage } from './pages/ShoppingListPage.jsx';
+import { toBuyCount } from './models/items.js';
 
 // Telas usadas com menos frequência: baixadas só quando abertas
 // (ficam no cache do aplicativo e continuam funcionando offline).
-const PantryPage = lazyPage(() => import('./pages/PantryPage.jsx'), 'PantryPage');
-const RecipeDetailPage = lazyPage(() => import('./pages/RecipeDetailPage.jsx'), 'RecipeDetailPage');
-const RecipeFormPage = lazyPage(() => import('./pages/RecipeFormPage.jsx'), 'RecipeFormPage');
+const StockPage = lazyPage(() => import('./pages/StockPage.jsx'), 'StockPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage.jsx'), 'SettingsPage');
-const HistoryPage = lazyPage(() => import('./pages/HistoryPage.jsx'), 'HistoryPage');
 const TasksPage = lazyPage(() => import('./pages/TasksPage.jsx'), 'TasksSection');
 const DisplayPage = lazyPage(() => import('./pages/DisplayPage.jsx'), 'DisplayPage');
 const MontessoriPage = lazyPage(() => import('./pages/MontessoriPage.jsx'), 'MontessoriPage');
@@ -32,15 +28,13 @@ const ViewerNotice = lazyPage(() => import('./pages/ViewerNotice.jsx'), 'ViewerN
 
 const NAV = [
   { id: 'cardapio', path: '/cardapio', long: 'Cardápio', short: 'Cardápio', icon: CalendarDays },
-  { id: 'compras', path: '/compras', long: 'Lista da semana', short: 'Compras', icon: ShoppingCart },
-  { id: 'despensa', path: '/despensa', long: 'Mercado do mês', short: 'Despensa', icon: Package },
-  { id: 'receitas', path: '/receitas', long: 'Receitas', short: 'Receitas', icon: BookOpen },
+  { id: 'compras', path: '/compras', long: 'Compras', short: 'Compras', icon: ShoppingCart },
+  { id: 'estoque', path: '/estoque', long: 'Estoque', short: 'Estoque', icon: Package },
   { id: 'tarefas', path: '/tarefas', long: 'Tarefas', short: 'Tarefas', icon: ListChecks },
   { id: 'montessori', path: '/montessori', long: 'Montessori', short: 'Montessori', icon: Sprout },
 ];
 
 function navSection(routeName) {
-  if (routeName.startsWith('receita')) return 'receitas';
   return routeName;
 }
 
@@ -69,9 +63,9 @@ export function App() {
       if (n >= 1 && n <= NAV.length) {
         navigate(NAV[n - 1].path);
         e.preventDefault();
-      } else if (e.key === 'ArrowLeft' && ['cardapio', 'compras', 'tarefas'].includes(section) && route.arg !== 'calendario') {
+      } else if (e.key === 'ArrowLeft' && ['cardapio', 'tarefas'].includes(section) && route.arg !== 'calendario') {
         shiftWeek(-1);
-      } else if (e.key === 'ArrowRight' && ['cardapio', 'compras', 'tarefas'].includes(section) && route.arg !== 'calendario') {
+      } else if (e.key === 'ArrowRight' && ['cardapio', 'tarefas'].includes(section) && route.arg !== 'calendario') {
         shiftWeek(1);
       } else if (e.key === 't' || e.key === 'h') {
         goToCurrentWeek();
@@ -81,8 +75,6 @@ export function App() {
           e.preventDefault();
           el.focus();
         }
-      } else if (e.key === 'n' && section === 'receitas') {
-        navigate('/receitas/nova');
       } else if (e.key === '?') {
         setShowShortcuts(true);
       }
@@ -97,7 +89,7 @@ export function App() {
   }, [route.name, route.arg]);
 
   // O calendário (Tarefas → Calendário) anda por mês: sem a barra da semana.
-  const showWeek = ['cardapio', 'compras', 'tarefas'].includes(route.name) && route.arg !== 'calendario';
+  const showWeek = ['cardapio', 'tarefas'].includes(route.name) && route.arg !== 'calendario';
 
   if (!state.ready) return <BootScreen waiting={state.cloud.waiting} online={online} />;
 
@@ -158,7 +150,7 @@ export function App() {
                 <n.icon size={18} />
                 <span class="nav-long">{n.long}</span>
                 <span class="nav-short">{n.short}</span>
-                {n.id === 'compras' && <ShoppingCount weekId={weekId} cls="count" />}
+                {n.id === 'compras' && <ShoppingCount cls="count" />}
               </a>
             ))}
           </nav>
@@ -185,7 +177,7 @@ export function App() {
               href="#/ajustes"
               aria-label="Configurações"
               title="Configurações"
-              aria-current={section === 'ajustes' || section === 'historico' ? 'page' : undefined}
+              aria-current={section === 'ajustes' ? 'page' : undefined}
             >
               <Settings size={20} />
             </a>
@@ -216,7 +208,7 @@ export function App() {
               <n.icon size={21} strokeWidth={section === n.id ? 2.2 : 1.8} />
             </span>
             {n.short}
-            {n.id === 'compras' && <ShoppingCount weekId={weekId} cls="nav-badge" label />}
+            {n.id === 'compras' && <ShoppingCount cls="nav-badge" label />}
           </a>
         ))}
       </nav>
@@ -272,9 +264,8 @@ function BootScreen({ waiting, online }) {
 }
 
 /** Quantos itens faltam comprar (barra de navegação). Componente próprio para não redesenhar a tela inteira. */
-function ShoppingCount({ weekId, cls, label = false }) {
-  const { list } = useWeekShopping(weekId);
-  const n = list?.summary.remaining;
+function ShoppingCount({ cls, label = false }) {
+  const n = toBuyCount(useStore().items);
   if (!n) return null;
   return (
     <span class={cls} aria-label={label ? `${n} itens` : undefined}>
@@ -305,21 +296,11 @@ function RecurringTasks() {
 function Route({ route, weekId }) {
   switch (route.name) {
     case 'compras':
-      return <ShoppingPage weekId={weekId} />;
-    case 'despensa':
-      return <PantryPage tab={route.arg ?? 'estoque'} weekId={weekId} />;
-    case 'receitas':
-      return <RecipesPage params={route.params} />;
-    case 'receita':
-      return <RecipeDetailPage id={route.arg} />;
-    case 'receita-nova':
-      return <RecipeFormPage id={null} />;
-    case 'receita-editar':
-      return <RecipeFormPage id={route.arg} />;
+      return <ShoppingListPage />;
+    case 'estoque':
+      return <StockPage />;
     case 'ajustes':
       return <SettingsPage />;
-    case 'historico':
-      return <HistoryPage />;
     case 'tarefas':
       return <TasksPage tab={route.arg} />;
     case 'montessori':

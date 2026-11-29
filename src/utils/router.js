@@ -5,13 +5,10 @@ import { useEffect, useState } from 'preact/hooks';
 const ROUTES = [
   ['cardapio', /^\/cardapio$/],
   ['compras', /^\/compras$/],
-  ['despensa', /^\/despensa(?:\/(estoque|contagem|mercado))?$/],
-  ['receitas', /^\/receitas$/],
-  ['receita-nova', /^\/receitas\/nova$/],
-  ['receita-editar', /^\/receitas\/([^/]+)\/editar$/],
-  ['receita', /^\/receitas\/([^/]+)$/],
+  ['estoque', /^\/estoque$/],
+  // Endereço antigo do Mercado do mês (favoritos e atalhos de quem já usava).
+  ['estoque', /^\/despensa(?:\/.*)?$/],
   ['ajustes', /^\/ajustes$/],
-  ['historico', /^\/historico$/],
   ['tarefas', /^\/tarefas(?:\/(calendario))?$/],
   ['montessori', /^\/montessori$/],
   ['display', /^\/display$/],

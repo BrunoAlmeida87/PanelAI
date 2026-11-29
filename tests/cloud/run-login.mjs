@@ -127,10 +127,10 @@ await step('modo de teste: dados de exemplo só no navegador, sem falar com a nu
   // Continua no teste depois de recarregar, com os dados de exemplo.
   await demo.reload();
   await demo.getByRole('heading', { name: 'Cardápio' }).waitFor({ timeout: 20000 });
-  await demo.goto(`${BASE}#/receitas`);
-  await demo.getByRole('heading', { name: 'Receitas' }).waitFor({ timeout: 20000 });
-  const n = await demo.locator('.recipe-card').count();
-  assert(n > 0, 'deveria haver receitas de exemplo');
+  await demo.goto(`${BASE}#/estoque`);
+  await demo.getByRole('heading', { name: 'Estoque' }).waitFor({ timeout: 20000 });
+  const n = await demo.getByRole('button', { name: / acabou$/ }).count();
+  assert(n > 0, 'deveria haver itens de exemplo no estoque');
   // Em Configurações não há como enviar os dados de teste para a nuvem.
   await demo.goto(`${BASE}#/ajustes`);
   await demo.getByText('Você está no').waitFor({ timeout: 20000 });
@@ -140,7 +140,7 @@ await step('modo de teste: dados de exemplo só no navegador, sem falar com a nu
   await demo.getByRole('button', { name: 'Entrar na conta', exact: true }).click();
   await demo.getByRole('heading', { name: 'Entrar no PanelAI' }).waitFor({ timeout: 20000 });
   await demo.close();
-  return `${n} receitas de exemplo`;
+  return `${n} itens de exemplo no estoque`;
 });
 
 await step('e-mail fora da casa vê o aviso e não cria casa (regras publicadas)', async () => {
@@ -168,11 +168,11 @@ await step('primeira configuração: cria a casa e abre o app com os dados', asy
 await step('com login, o app reabre direto na casa', async () => {
   await page.reload();
   await page.getByRole('heading', { name: 'Cardápio' }).waitFor({ timeout: 30000 });
-  await page.goto(`${BASE}#/receitas`);
-  await page.getByRole('heading', { name: 'Receitas' }).waitFor({ timeout: 20000 });
-  const n = await page.locator('.recipe-card').count();
-  assert(n > 0, 'deveria haver receitas');
-  return `${n} receitas`;
+  await page.goto(`${BASE}#/estoque`);
+  await page.getByRole('heading', { name: 'Estoque' }).waitFor({ timeout: 20000 });
+  const n = await page.getByRole('button', { name: / acabou$/ }).count();
+  assert(n > 0, 'deveria haver itens no estoque');
+  return `${n} itens no estoque`;
 });
 
 await step('responsável vê importar e restaurar; sair volta para a tela de entrar', async () => {

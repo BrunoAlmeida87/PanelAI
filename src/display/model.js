@@ -302,11 +302,9 @@ export const CARD_TYPES = [
   {
     id: 'shopping',
     label: 'Lista de compras',
-    description: 'O que falta comprar: da semana, de hoje ou de amanhã.',
+    description: 'O que falta comprar (aba Compras).',
     size: { w: 6, h: 3 },
     options: [
-      { key: 'day', label: 'Mostrar', type: 'select', default: 'week', choices: [{ id: 'week', label: 'A semana toda' }, ...DAY_CHOICES.map((d) => ({ ...d, label: `Só ${d.label.toLowerCase()}` }))] },
-      { key: 'showQty', label: 'Mostrar quantidade', type: 'toggle', default: true },
       // Comprados aparecem com ✓ no fim da lista até o tempo escolhido (data.js → checkedStillVisible).
       // Cards antigos sem `checkedFor`: "Mostrar já comprados" ligado = sempre; desligado = 24 h.
       {
@@ -330,6 +328,9 @@ export const CARD_TYPES = [
   },
   {
     id: 'pantryLow',
+    // Aposentados na 1.9 (estoque sem quantidades, sem receitas nem marmitas): não aparecem para
+    // adicionar, mas layouts antigos que ainda têm o card continuam abrindo.
+    retired: true,
     label: 'Despensa: repor',
     description: 'Produtos abaixo do mínimo ou zerados.',
     size: { w: 4, h: 3 },
@@ -340,6 +341,7 @@ export const CARD_TYPES = [
   },
   {
     id: 'marmitas',
+    retired: true,
     label: 'Marmitas',
     description: 'Lotes planejados, prontos e na geladeira/freezer.',
     size: { w: 4, h: 3 },
@@ -347,6 +349,7 @@ export const CARD_TYPES = [
   },
   {
     id: 'prep',
+    retired: true,
     label: 'Preparos do cardápio',
     description: 'O que adiantar hoje para as próximas refeições.',
     size: { w: 6, h: 2 },
@@ -562,9 +565,9 @@ export const LAYOUT_PRESETS = [
   {
     id: 'mercado',
     name: 'Mercado',
-    description: 'Lista de compras grande, despensa e marmitas.',
+    description: 'Lista de compras grande e tarefas de hoje.',
     base: { cols: 12, rows: 8 },
-    cards: [c('clock', 0, 0, 12, 1), c('shopping', 0, 1, 7, 7), c('pantryLow', 7, 1, 5, 4), c('marmitas', 7, 5, 5, 3)],
+    cards: [c('clock', 0, 0, 12, 1), c('shopping', 0, 1, 7, 7, { options: { columns: 2 } }), c('tasksDay', 7, 1, 5, 7)],
   },
   {
     id: 'familia',

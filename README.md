@@ -4,7 +4,7 @@
 
 # PanelAI
 
-Organização alimentar e doméstica em um só lugar: **cardápio da semana, receitas, lista de compras, despensa e mercado do mês** — integrados — além das **tarefas da casa**, de um **guia Montessori de atividades para a criança (0 a 3 anos)** e da **tela e-ink** da cozinha. Ao escolher uma receita, o PanelAI ajusta as porções, soma os ingredientes repetidos, compara com o estoque e atualiza a lista de compras automaticamente.
+Organização da casa em um só lugar, simples: **cardápio da semana** (escrito à mão), **estoque** do que tem em casa (comida, limpeza e higiene), **lista de compras**, **tarefas e calendário**, um **guia Montessori de atividades para a criança (0 a 3 anos)** e a **tela e-ink** da cozinha. No estoque, "Acabou" manda o item para a lista de compras; na lista, "Comprei" devolve ao estoque.
 
 **Site publicado:** https://brunoalmeida87.github.io/PanelAI/
 
@@ -16,30 +16,24 @@ Funciona no computador e no celular (layouts diferentes para cada um), pode ser 
 
 | Módulo | O que faz |
 |---|---|
-| **Cardápio** | Semana de segunda a domingo com café da manhã, almoço, lanche da tarde e jantar. Cada refeição pode ser receita (uma ou várias), marmita, refeição fora de casa ou texto livre, com porções e observações. Duplicar, transferir, substituir, marcar como preparada, repetir em outros dias. Indicadores de planejamento, equilíbrio alimentar e tarefas de preparo antecipado. Duplicar a semana anterior, salvar semanas favoritas, reaproveitar semanas, copiar para o WhatsApp e imprimir. |
-| **Lista da semana** | Dois jeitos (chave **Puxar ingredientes do cardápio**): **manual** — você escreve o que quer comprar, um item por linha, e escolhe o dia ("2 kg de batata" já entende a quantidade); ou **automática** — gerada do cardápio: ingredientes somados, convertidos e comparados com o estoque. Agrupada por dia de mercado e categoria. Marcação com um toque, itens avulsos, ajuste manual de quantidade, "já tenho em casa", rastreio de quais receitas geraram cada item, registro da compra no estoque, WhatsApp e impressão. |
-| **Mercado do mês** | **Estoque** (quantidade, mínimo, desejado, última atualização), **Contagem** (inventário da despensa com rascunho salvo) e **No mercado** (compras recorrentes com reposição calculada e finalização única). |
+| **Cardápio** | Semana de segunda a domingo com café da manhã, almoço, lanche da tarde e jantar. Cada refeição é **escrita à mão** (com as categorias opcionais: proteína, legumes e verduras, frutas, carboidrato, leguminosa, massa) ou **fora de casa**; as comidas já escritas viram sugestões. Duplicar, transferir, substituir, repetir em outros dias. Painel de **equilíbrio alimentar** da semana. Duplicar a semana anterior, salvar semanas favoritas, reaproveitar semanas, copiar para o WhatsApp e imprimir. |
+| **Compras** | Uma lista só, sem quantidades nem unidades: o nome do item, nos mesmos grupos do estoque. Escreve, marca **Comprei** (o item volta para o estoque e fica riscado até **Limpar comprados**), manda no WhatsApp. |
+| **Estoque** | O que tem em casa, só com o nome, por grupo: Proteínas, Carboidratos, Leguminosas, Legumes e verduras, Frutas, Massas, **Limpeza**, **Higiene** e Outros. **Acabou** manda o item para a lista de compras; **Zerar estoque** (com Desfazer). |
 | **Tarefas** | Tarefas da casa por dia da semana: marcar como feita, registrar pendência com recado, adiar para outra data (a nova data mostra de onde veio e a antiga mostra para onde foi), recados e histórico completo de quem fez cada alteração. Toda tarefa fica salva para usar de novo; tarefas fixas se repetem sozinhas (semanal, quinzenal ou mensal). Filtros por situação e pessoa, cópia da semana anterior e envio pelo WhatsApp. Aba **Calendário**: o mês inteiro com compromissos (com horário ou de vários dias), aniversários (todo ano, com a idade) e as tarefas da casa; agendas do Google podem ser ligadas pelo endereço secreto iCal (aparecem no calendário da tela e-ink). |
 | **Montessori** | Guia de atividades de 0 a 3 anos personalizado pela idade da criança (calculada pela data de nascimento, com idade corrigida para prematuros até os 2 anos). Mostra a fase atual (0–3, 3–6, 6–9, 9–12, 12–18, 18–24 e 24–36 meses), **três sugestões por dia** (variando as categorias, com pelo menos uma da rotina da casa, preferindo as ainda não apresentadas e as feitas há mais tempo, e levando em conta o interesse), botões "Novas sugestões", "Trocar" e "Incluir nas de hoje", biblioteca com busca e filtros por faixa, categoria e status, detalhe completo de cada atividade (materiais, passo a passo, duração, segurança e referências), registro simples (data, interesse, autonomia e observações) e histórico. Sem notas, metas nem comparações: as sugestões são convites. Um card "Montessori hoje" aparece no Cardápio e o card "Montessori de hoje" pode ir para a tela e-ink. A biblioteca fica em `src/data/montessori_activities.json`. |
-| **Display e-ink** | Editor visual do que aparece na tela e-ink: modelo e posição da tela, cores, grade, cards arrastáveis e redimensionáveis (data, **clima** — tempo agora, "vai chover?", chance de chuva hora a hora e previsão de 1 a 7 dias, pelo Open-Meteo, grátis e sem cadastro —, cardápio do dia/semana, tarefas, pendências, lista de compras da semana ou só de hoje/amanhã, despensa, marmitas, preparos, resumo, Montessori de hoje, **calendário do mês**, recado), tamanho do texto, borda e destaque por card, layouts sugeridos e vários layouts salvos. A tela pronta fica em `#/display/tela`. A tela física da casa (**kit TRMNL 7,5" DIY da Seeed, com o programa do PanelAI**, sem o serviço pago do TRMNL) se atualiza sozinha pela internet nos horários de Configurações → Tela e-ink, sem computador ligado: o GitHub gera a imagem (uma para cada horário, com os dados do seu dia) com uma conta de tela só de leitura e publica num endereço secreto; o botão **Atualizar a tela agora** pede a imagem na hora (com uma chave do GitHub da casa) e o site pede sozinho depois de mudanças; os botões **KEY1 e KEY2** do aparelho mostram outros layouts por alguns minutos (ex.: KEY2 = calendário do mês); a tela manda a bateria para Configurações → Tela e-ink e se atualiza sozinha quando sai versão nova do programa; o programa é instalado pelo navegador na primeira vez ([como funciona e como configurar](docs/DISPLAY.md)). |
-| **Receitas** | Pratos e lanches com ingredientes estruturados, porções, tempo, dificuldade, proteína, composição, modo de preparo, marmita, congelamento, preparo antecipado e imagem opcional. Busca, filtros, favoritas, duplicar, excluir e **"Com o que tenho"** (sugestões pelo estoque). |
-| **Configurações e histórico** | Pessoas na casa, dias de mercado, exportar/importar JSON, restaurar demonstração, compras concluídas, movimentações de estoque e semanas anteriores. |
+| **Display e-ink** | Editor visual do que aparece na tela e-ink: modelo e posição da tela, cores, grade, cards arrastáveis e redimensionáveis (data, **clima** — tempo agora, "vai chover?", chance de chuva hora a hora e previsão de 1 a 7 dias, pelo Open-Meteo, grátis e sem cadastro —, cardápio do dia/semana, tarefas, pendências, lista de compras, resumo, Montessori de hoje, **calendário do mês**, recado), tamanho do texto, borda e destaque por card, layouts sugeridos e vários layouts salvos. A tela pronta fica em `#/display/tela`. A tela física da casa (**kit TRMNL 7,5" DIY da Seeed, com o programa do PanelAI**, sem o serviço pago do TRMNL) se atualiza sozinha pela internet nos horários de Configurações → Tela e-ink, sem computador ligado: o GitHub gera a imagem (uma para cada horário, com os dados do seu dia) com uma conta de tela só de leitura e publica num endereço secreto; o botão **Atualizar a tela agora** pede a imagem na hora (com uma chave do GitHub da casa) e o site pede sozinho depois de mudanças; os botões **KEY1 e KEY2** do aparelho mostram outros layouts por alguns minutos (ex.: KEY2 = calendário do mês); a tela manda a bateria para Configurações → Tela e-ink e se atualiza sozinha quando sai versão nova do programa; o programa é instalado pelo navegador na primeira vez ([como funciona e como configurar](docs/DISPLAY.md)). |
+| **Configurações** | Seu nome, exportar/importar JSON, começar do zero e, para quem vinha das versões antigas, **Apagar receitas e estoque antigo** (as refeições com receita continuam no cardápio, escritas com o mesmo nome). |
 
-## Regras de cálculo
+## Regras
 
-- **Porções:** quantidades são escaladas proporcionalmente; a receita original não muda.
-- **Consolidação:** cada ingrediente tem um ID canônico e uma unidade-base. Ex.: 300 g + 500 g + 400 g de frango = **1,2 kg**. Unidades da mesma grandeza sempre convertem (kg↔g, L↔ml, colheres↔ml); entre grandezas só com dado confiável do ingrediente (densidade, peso por unidade, "1 dente de alho = 5 g"). Sem dado confiável, as quantidades ficam separadas.
-- **Estoque:** `comprar = máximo(0, necessário − estoque)`, arredondado para quantidade prática. Planejar uma receita **não** desconta estoque; só "marcar como preparada" com confirmação.
-- **Refeições preparadas** saem da demanda (não são compradas de novo).
-- **Marmitas:** os ingredientes contam uma única vez, no lote (semana do preparo), não em cada dia em que a marmita é servida. Status: planejada → preparada → armazenada → consumida.
-- **Mercado do mês:** `reposição = máximo(0, desejado + uso do cardápio da semana − estoque)`. Itens marcados como compra recorrente não entram na lista da semana, evitando compra em dobro.
-- **Registrar compra:** apenas itens marcados entram no estoque, com movimentação no histórico. Como a lista é recalculada contra o estoque atualizado, um item lançado passa a "coberto" e não pode ser lançado de novo. A compra mensal é finalizada uma vez por sessão.
-- **Dias de mercado:** cada item vai para o último dia de mercado antes da primeira refeição que o usa (inclui "domingo antes da semana").
+- **Estoque e compras** são o mesmo item, que anda entre os dois (`src/models/items.js`): escrever no estoque reaproveita o item com o mesmo nome (sem ligar para acento e maiúscula); "Acabou" tira do estoque e põe na lista; "Comprei" tira da lista e devolve ao estoque; item que não está em nenhum dos dois é apagado.
+- **Equilíbrio alimentar:** conta as refeições escritas que têm alguma categoria marcada.
+- **Desde a 1.9 não há receitas, marmitas nem quantidades:** pedido do dono, para o app ficar mais simples. Os dados antigos só saem quando o responsável toca em **Apagar receitas e estoque antigo** (Configurações).
 
 ## Celular e computador
 
-- **Computador (≥ 900 px):** navegação superior, calendário com 7 colunas (4 em telas médias), indicadores lado a lado, lista em colunas por categoria, despensa em tabela editável, filtros laterais nas receitas, modais centralizados e atalhos de teclado (`1`–`6` módulos, `←`/`→` semanas, `T` semana atual, `/` buscar, `N` nova receita, `?` ajuda).
-- **Celular (< 600 px):** barra inferior fixa (Cardápio, Compras, Despensa, Receitas, Tarefas, Montessori) respeitando áreas seguras, cardápio **um dia por vez** com seletor de dias e gesto de deslizar (ou resumo da semana), seletores em tela cheia com rodapé fixo, lista de compras com linhas grandes (tocar marca), categorias recolhíveis, contagem de restantes fixa no topo, estoque em cartões com botões − / +, filtros em painel.
+- **Computador (≥ 900 px):** navegação superior, cardápio com 7 colunas (4 em telas médias), estoque e compras em colunas por grupo, modais centralizados e atalhos de teclado (`1`–`5` módulos, `←`/`→` semanas, `T` semana atual, `?` ajuda).
+- **Celular (< 600 px):** barra inferior fixa (Cardápio, Compras, Estoque, Tarefas, Montessori) respeitando áreas seguras, cardápio **um dia por vez** com seletor de dias e gesto de deslizar (ou resumo da semana), seletores em tela cheia com rodapé fixo, estoque e compras em cartões por grupo, uma coluna.
 - **Tablet (600–899 px):** barra inferior e calendário em 2 colunas.
 - Alvos de toque ≥ 44 px, foco visível, rótulos acessíveis, respeito a "reduzir movimento", retrato e paisagem.
 
@@ -86,7 +80,7 @@ npm run build:e2e && npm run test:e2e
 
 O `build:e2e` gera o app sem a nuvem (arquivo `.env.e2e`), para os testes de tela não precisarem de login nem tocarem o projeto real do Firebase. O login é testado em `npm run test:cloud`.
 
-Cobrem os fluxos em desktop (1440 px) e celular (Pixel 7): criar receita, selecionar refeição, alterar porções, navegar entre semanas, gerar lista, rastrear ingrediente, marcar comprados, registrar compra, atualizar estoque, contagem, compra mensal, exportar, importar, persistência após recarregar, barra inferior sem sobrepor conteúdo, modal com teclado virtual, orientação paisagem, gesto de deslizar, atalhos e foco; ausência de rolagem horizontal em 360, 390, 430, 768, 1024 e 1440 px; e funcionamento offline. Capturas ficam em `tests/e2e/output/`.
+Cobrem os fluxos em desktop (1440 px) e celular (Pixel 7): escrever refeição (só Escrever e Fora de casa), sugestões das comidas escritas, navegar entre semanas, estoque (escrever, Acabou, Zerar e Desfazer), compras (escrever, Comprei, Limpar comprados), Montessori, calendário e tela do KEY2, tela e-ink, exportar, importar, persistência após recarregar, barra inferior sem sobrepor conteúdo, modal com teclado virtual, orientação paisagem, gesto de deslizar, atalhos e foco; ausência de rolagem horizontal em 360, 390, 430, 768, 960, 1024, 1200 e 1440 px; e funcionamento offline. Capturas ficam em `tests/e2e/output/`.
 
 Ícones PNG são gerados a partir dos SVGs com `npm run icons`.
 
@@ -129,13 +123,13 @@ PanelAI/
 ├── src/
 │   ├── main.jsx, App.jsx     # entrada, cabeçalho, navegação, atalhos
 │   ├── components/           # modal/bottom sheet, toasts, confirmação, stepper, seletor de semana
-│   ├── pages/                # Cardápio, Lista, Mercado do mês, Receitas, Tarefas, Montessori, Display, Configurações, Histórico
+│   ├── pages/                # Cardápio, Compras, Estoque, Tarefas (e Calendário), Montessori, Display, Configurações
 │   ├── services/             # regras: demanda, lista, estoque, indicadores, sugestões, backup
-│   ├── models/               # constantes, unidades e conversões, receitas, tarefas, calendário, Montessori (idade, sugestões)
+│   ├── models/               # constantes, itens da casa (estoque e compras), tarefas, calendário, Montessori (idade, sugestões)
 │   ├── storage/              # IndexedDB, estado global, ações
 │   ├── cloud/                # Firebase: configuração, login, casa, sincronização e formato na nuvem (layout.js)
 │   ├── display/              # display e-ink: modelos, cards, layouts, renderização e agenda da tela (schedule.js)
-│   ├── data/                 # catálogo de ingredientes, receitas, demonstração e biblioteca Montessori (montessori_activities.json)
+│   ├── data/                 # demonstração e biblioteca Montessori (montessori_activities.json)
 │   ├── utils/                # datas, roteador, hooks
 │   └── styles/               # tokens, componentes, layout e telas
 ├── tests/unit/               # Vitest
@@ -158,9 +152,8 @@ Panela minimalista verde-sálvia (`#789582`) sobre fundo verde muito claro (`#E7
 
 - Sem Firebase, não há login nem sincronização automática entre aparelhos (use exportar/importar).
 - Sem Firebase, os dados ficam no navegador: limpar os dados do site apaga o PanelAI. Faça backups.
-- Na nuvem, marcações da lista, contagem e mercado do mês se somam item a item; já o cardápio da semana, as receitas e os itens da despensa são gravados inteiros: se duas pessoas alterarem o mesmo registro no mesmo instante, vale a última gravação.
+- Na nuvem, o cardápio da semana é gravado inteiro: se duas pessoas alterarem a mesma semana no mesmo instante, vale a última gravação. Cada item do estoque e das compras é um registro próprio.
 - Sugestões usam regras locais (sem IA externa).
 - Montessori: o conteúdo do livro de referência (Maria Stampfer, *Montessori – O guia para bebês e crianças de 0 a 3 anos*) não estava disponível para consulta, então nenhuma atividade foi atribuída a ele: as 78 atividades são complementares, baseadas na metodologia Montessori e nas referências citadas em cada uma. As idades são aproximadas. Atividades do livro podem ser acrescentadas ao JSON com `"origem": "livro"` e a página.
 - Conversões entre massa, volume e unidades dependem dos dados do ingrediente; sem eles, as quantidades aparecem separadas na lista.
-- Imagens de receitas são reduzidas e guardadas localmente; muitas imagens aumentam o tamanho do backup.
 - A tela e-ink mostra a última imagem publicada para aquele horário (refeita logo depois de mudanças, se a chave do GitHub estiver salva; sem ela, depende do agendamento do GitHub, que atrasa); quem tiver o endereço secreto vê a imagem (não o sistema). Detalhes em [docs/DISPLAY.md](docs/DISPLAY.md).

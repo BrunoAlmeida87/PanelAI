@@ -75,25 +75,13 @@ async function flows(browser, label, opts) {
   currentPage = page;
   const shot = (n) => page.screenshot({ path: path.join(outDir, `${label}-${n}.png`) });
 
-  await step(`[${label}] 1. criar receita`, async () => {
-    await page.goto(`${BASE}#/receitas/nova`);
-    await page.getByLabel('Nome *').fill(RECIPE);
-    await page.getByLabel('Rende (porções) *').fill('4');
-    await page.getByLabel('Proteína principal').selectOption('frango');
-    await page.getByRole('button', { name: 'Adicionar ingrediente' }).click();
-    const ing = page.getByLabel('Ingrediente 1', { exact: true });
-    await ing.fill('Peito de frango');
-    await ing.blur();
-    await page.getByLabel('Quantidade do ingrediente 1').fill('300');
-    await page.getByLabel('Um passo por linha').fill('Tempere\nGrelhe');
-    await shot('recipe-form');
-    await page.getByRole('button', { name: 'Salvar receita' }).click();
-    await page.getByRole('heading', { name: RECIPE, level: 1 }).waitFor({ timeout: 4000 });
-    await shot('recipe-detail');
-  });
-
-  await step(`[${label}] 2. selecionar refeição (Domingo, jantar)`, async () => {
+  await step(`[${label}] 1. escrever refeição (Domingo, jantar), sem receitas`, async () => {
     await page.goto(`${BASE}#/cardapio`);
+    // Cardápio limpo: só o equilíbrio alimentar no topo; sem planejamento, preparo nem marmitas.
+    await page.getByText('Equilíbrio alimentar').first().waitFor();
+    for (const gone of ['Planejamento', 'Preparo antecipado', 'Marmitas']) {
+      assert((await page.getByText(gone, { exact: true }).count()) === 0, `${gone} ainda aparece`);
+    }
     if (mobile) {
       await page.getByRole('tab', { name: /^Domingo/ }).click();
       await page.getByRole('region', { name: 'Jantar' }).getByRole('button', { name: /Definir refeição/ }).click();
@@ -101,22 +89,16 @@ async function flows(browser, label, opts) {
       await page.getByRole('button', { name: 'Adicionar jantar em Domingo' }).click();
     }
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('searchbox', { name: 'Buscar receita' }).fill('teste E2E');
-    await dialog.getByRole('option', { name: new RegExp(RECIPE) }).click();
+    // Só escrever (ou fora de casa): nada de receitas.
+    const tabs = await dialog.getByRole('tab').allInnerTexts();
+    assert(JSON.stringify(tabs.map((t) => t.trim())) === '["Escrever","Fora de casa"]', `abas: ${tabs.join(', ')}`);
+    await dialog.getByLabel('O que vai ter?').fill(RECIPE);
+    await dialog.getByRole('group', { name: 'Categorias da comida' }).getByRole('button', { name: 'Proteína' }).click();
     await shot('picker');
     await dialog.getByRole('button', { name: /^Adicionar$/ }).click();
     await page.getByRole('button', { name: new RegExp(`^${RECIPE}`) }).first().waitFor();
-  });
-
-  await step(`[${label}] 3. alterar porções (2 → 3)`, async () => {
-    await page.getByRole('button', { name: new RegExp(`^${RECIPE}`) }).first().click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Aumentar Porções' }).click();
-    const v = await dialog.getByRole('textbox', { name: 'Porções' }).inputValue();
-    assert(v === '3', `porções = ${v}`);
-    await shot('entry-detail');
-    await dialog.getByRole('button', { name: 'Fechar' }).click();
-    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    // Receitas sumiram do menu.
+    assert((await page.getByRole('link', { name: /Receitas/ }).count()) === 0, 'Receitas ainda no menu');
   });
 
   await step(`[${label}] 3b. comida escrita vira sugestão e sai pela lixeira`, async () => {
@@ -154,8 +136,6 @@ async function flows(browser, label, opts) {
     await row.getByRole('button', { name: 'Apagar “Macarrão teste E2E” das sugestões' }).click();
     await row.waitFor({ state: 'detached', timeout: 3000 });
     await page.getByText('apagada das sugestões').waitFor();
-    // Volta para a aba Receita (o seletor lembra a última aba usada).
-    await dialog.getByRole('tab', { name: 'Receita' }).click();
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     return 'sugerida ao digitar "macarrao te" já com a categoria Massa, usada e apagada';
@@ -170,125 +150,57 @@ async function flows(browser, label, opts) {
     return after.replace(/\n/g, ' ');
   });
 
-  await step(`[${label}] 5. gerar lista (peito de frango consolidado)`, async () => {
-    await page.goto(`${BASE}#/compras`);
-    const row = page.getByRole('checkbox', { name: /^Peito de frango/ });
-    await row.waitFor();
-    const text = await row.innerText();
-    // Demo: 600×2/4 (frango grelhado) + 600×2/4 (strogonoff) + 150×2/2 (sanduíche) + 300×3/4 (teste) = 975 g; estoque 500 g → 475 → 480 g
-    assert(/480 g/.test(text), text.replace(/\n/g, ' '));
-    await shot('shopping');
-    return '480 g a comprar (975 g − 500 g em estoque)';
-  });
-
-  await step(`[${label}] 6. rastreabilidade do ingrediente`, async () => {
-    await page.getByRole('button', { name: 'Detalhes de Peito de frango' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByText(RECIPE).waitFor();
-    const total = await dialog.getByText('975 g').count();
-    assert(total >= 1, 'total 975 g não encontrado');
-    await shot('trace');
-    await dialog.getByRole('button', { name: 'Fechar' }).click();
-  });
-
-  await step(`[${label}] 7. marcar itens comprados`, async () => {
-    const row = page.getByRole('checkbox', { name: /^Peito de frango/ });
-    await row.click();
-    assert((await row.getAttribute('aria-checked')) === 'true', 'não marcou');
-    const cebola = page.getByRole('checkbox', { name: /^Cebola/ }).first();
-    await cebola.click();
-    await shot('shopping-checked');
-  });
-
-  await step(`[${label}] 8. registrar compra (atualiza estoque, sem duplicar)`, async () => {
-    await page.getByRole('button', { name: /Registrar/ }).first().click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Atualizar estoque' }).click();
-    await page.getByText(/Estoque atualizado com 2 itens/).waitFor();
-    const disabled = await page.getByRole('button', { name: /Registrar/ }).first().isDisabled();
-    assert(disabled, 'botão de registro deveria ficar desabilitado após o lançamento');
-  });
-
-  await step(`[${label}] 9. atualizar estoque (stepper + histórico)`, async () => {
-    await page.goto(`${BASE}#/despensa/estoque`);
-    const input = page.getByRole('textbox', { name: 'Quantidade de Ovos' });
-    const before = Number(await input.inputValue());
-    await page.getByRole('button', { name: 'Aumentar Quantidade de Ovos' }).click();
-    await page.waitForTimeout(1000);
-    const after = Number(await input.inputValue());
-    assert(after === before + 1, `${before} → ${after}`);
-    await shot('pantry');
-  });
-
-  await step(`[${label}] 9b. estoque por categoria: adicionar produto escrito`, async () => {
-    await page.goto(`${BASE}#/despensa/estoque`);
-    const col = page.getByRole('region', { name: 'Limpeza' });
-    if (!(await col.count())) await page.getByRole('button', { name: /Mostrar categorias vazias/ }).click();
-    await col.getByLabel('Adicionar produto em Limpeza').fill('Sabão de coco E2E 3');
-    await col.getByRole('button', { name: 'Adicionar em Limpeza' }).click();
-    await page.getByText('Sabão de coco E2E adicionado').waitFor();
-    const q = await col.getByRole('textbox', { name: 'Quantidade de Sabão de coco E2E' }).inputValue();
-    assert(q === '3', `quantidade = ${q}`);
-    // Sem unidade ao lado da quantidade.
-    assert(!(await col.locator('.stepper .unit').count()), 'mostra unidade');
-    // Fica salvo: espera o "Salvo" (gravação no aparelho termina) e recarrega a página.
-    await page.locator('.save-indicator.saved').waitFor({ state: 'attached' });
-    await page.reload();
-    await page.getByRole('region', { name: 'Limpeza' }).getByRole('button', { name: 'Opções de Sabão de coco E2E' }).waitFor();
-    await shot('estoque-quadro');
-    return 'Limpeza: "Sabão de coco E2E 3" adicionado com 3 e salvo';
-  });
-
-  await step(`[${label}] 9c. estoque: criar, usar e apagar categoria`, async () => {
-    await page.goto(`${BASE}#/despensa/estoque`);
-    await page.getByRole('button', { name: 'Nova categoria' }).click();
-    await page.getByRole('dialog').getByLabel('Nome da categoria').fill('Pet E2E');
-    await page.getByRole('dialog').getByRole('button', { name: 'Criar categoria' }).click();
-    const col = page.getByRole('region', { name: 'Pet E2E' });
-    await col.waitFor();
-    // Nome repetido é recusado.
-    await page.getByRole('button', { name: 'Nova categoria' }).click();
-    await page.getByRole('dialog').getByLabel('Nome da categoria').fill('pet e2e');
-    await page.getByRole('dialog').getByRole('button', { name: 'Criar categoria' }).click();
-    await page.getByRole('dialog').getByRole('alert').filter({ hasText: 'Já existe' }).waitFor();
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
-    // Produto na categoria nova, salvo depois de recarregar.
-    await col.getByLabel('Adicionar produto em Pet E2E').fill('Ração E2E 2');
-    await col.getByRole('button', { name: 'Adicionar em Pet E2E' }).click();
-    await page.getByText('Ração E2E adicionado').waitFor();
-    await page.locator('.save-indicator.saved').waitFor({ state: 'attached' });
-    await page.reload();
-    await page.getByRole('region', { name: 'Pet E2E' }).getByRole('button', { name: 'Opções de Ração E2E' }).waitFor();
-    await shot('estoque-categoria-nova');
-    // Apagar: o produto vai para Outros; Desfazer traz de volta.
-    await page.getByRole('button', { name: 'Apagar categoria Pet E2E' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Apagar categoria' }).click();
-    await page.getByRole('region', { name: 'Outros' }).getByRole('button', { name: 'Opções de Ração E2E' }).waitFor();
-    await page.getByRole('button', { name: 'Desfazer' }).last().click();
-    await page.getByRole('region', { name: 'Pet E2E' }).getByRole('button', { name: 'Opções de Ração E2E' }).waitFor();
-    // Limpa para os próximos testes.
-    await page.getByRole('button', { name: 'Apagar categoria Pet E2E' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Apagar categoria' }).click();
-    await page.getByRole('region', { name: 'Pet E2E' }).waitFor({ state: 'detached' });
-    return 'criada, nome repetido recusado, produto salvo nela, apagada (produto foi para Outros) e desfeita';
-  });
-
-  await step(`[${label}] 10. contagem da despensa`, async () => {
-    await page.goto(`${BASE}#/despensa/contagem`);
-    await page.getByRole('textbox', { name: /Quantidade contada de Sal/ }).fill('0,8');
-    await page.getByRole('button', { name: 'Confirmar' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Atualizar estoque' }).click();
-    await page.getByText(/Contagem registrada/).waitFor();
-  });
-
-  await step(`[${label}] 11. compra mensal (finalizar uma única vez)`, async () => {
+  await step(`[${label}] 5. estoque e compras: escrever, acabou, comprei, limpar e zerar`, async () => {
+    // Endereço antigo do Mercado do mês abre o Estoque.
     await page.goto(`${BASE}#/despensa/mercado`);
-    await page.getByRole('checkbox', { name: 'Comprado: Detergente' }).check();
-    await shot('monthly');
-    await page.getByRole('button', { name: 'Finalizar compra' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Atualizar estoque' }).click();
-    await page.getByText(/Compra registrada/).waitFor();
-    assert(await page.getByRole('button', { name: 'Finalizar compra' }).isDisabled(), 'deveria esvaziar o carrinho');
+    await page.getByRole('heading', { name: 'Estoque', level: 1 }).waitFor();
+    // Sem quantidades nem unidades.
+    assert(!(await page.locator('.stepper').count()), 'estoque com quantidade');
+    const limpeza = page.getByRole('region', { name: 'Limpeza' });
+    await limpeza.getByLabel('Novo item em Limpeza').fill('Sabão de coco E2E');
+    await limpeza.getByRole('button', { name: 'Adicionar em Limpeza' }).click();
+    await limpeza.getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor();
+    // Nome repetido (sem acento/maiúscula) não duplica.
+    await limpeza.getByLabel('Novo item em Limpeza').fill('sabao de coco e2e');
+    await limpeza.getByRole('button', { name: 'Adicionar em Limpeza' }).click();
+    await page.getByText('Sabão de coco E2E já está no estoque').waitFor();
+    // Fica salvo depois de recarregar.
+    await page.locator('.save-indicator.saved').waitFor({ state: 'attached' });
+    await page.reload();
+    await page.getByRole('region', { name: 'Limpeza' }).getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor();
+    await shot('estoque');
+    // Acabou → vai para a lista de compras.
+    await page.getByRole('button', { name: 'Sabão de coco E2E acabou' }).click();
+    await page.getByText('Sabão de coco E2E foi para a lista de compras').waitFor();
+    await page.getByRole('region', { name: 'Limpeza' }).getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor({ state: 'detached' });
+    await page.goto(`${BASE}#/compras`);
+    await page.getByRole('heading', { name: 'Compras', level: 1 }).waitFor();
+    const sabao = page.getByRole('checkbox', { name: 'Comprei Sabão de coco E2E' });
+    await sabao.waitFor();
+    // Escrever direto na lista: item novo no grupo escolhido.
+    await page.getByLabel('Item', { exact: true }).fill('Pilhas E2E');
+    await page.getByRole('button', { name: 'Pôr na lista' }).click();
+    await page.getByRole('region', { name: 'Outros' }).getByRole('checkbox', { name: 'Comprei Pilhas E2E' }).waitFor();
+    await shot('compras');
+    // Comprei → volta para o estoque (riscado na lista até limpar).
+    await sabao.check();
+    await page.getByText('Sabão de coco E2E voltou para o estoque').waitFor();
+    assert(await sabao.isChecked(), 'não marcou');
+    await page.getByRole('button', { name: 'Limpar comprados' }).click();
+    await sabao.waitFor({ state: 'detached' });
+    await page.goto(`${BASE}#/estoque`);
+    await page.getByRole('region', { name: 'Limpeza' }).getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor();
+    // Zerar estoque, com Desfazer.
+    await page.getByRole('button', { name: 'Zerar estoque' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Zerar estoque' }).click();
+    await page.getByText('Estoque zerado').waitFor();
+    assert(!(await page.getByRole('button', { name: /acabou$/ }).count()), 'estoque não zerou');
+    await page.getByRole('button', { name: 'Desfazer' }).last().click();
+    await page.getByRole('region', { name: 'Limpeza' }).getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor();
+    // Endereço antigo das receitas cai no cardápio.
+    await page.goto(`${BASE}#/receitas`);
+    await page.getByRole('heading', { name: 'Cardápio' }).waitFor();
+    return 'escrito em Limpeza, acabou → compras, comprei → estoque, limpar comprados, zerar e desfazer';
   });
 
   await step(`[${label}] 11b. Montessori: cadastrar criança e ver as sugestões do dia`, async () => {
@@ -405,25 +317,29 @@ async function flows(browser, label, opts) {
     exported = path.join(outDir, `${label}-backup.json`);
     await download.saveAs(exported);
     const json = JSON.parse(await readFile(exported, 'utf8'));
-    assert(json.app === 'PanelAI' && json.data.recipes.some((r) => r.name === RECIPE), 'conteúdo inesperado');
+    assert(json.app === 'PanelAI' && json.data.items.some((i) => i.name === 'Sabão de coco E2E'), 'conteúdo inesperado');
+    assert(JSON.stringify(json.data.weeks).includes(RECIPE), 'refeição escrita fora do backup');
     assert(json.data.children.length === 2 && json.data.montessoriLogs.length === 1, 'Montessori fora do backup');
-    return `${json.data.recipes.length} receitas, ${json.data.movements.length} movimentações, ${json.data.montessoriLogs.length} registro Montessori`;
+    return `${json.data.items.length} itens da casa, ${json.data.weeks.length} semana(s), ${json.data.montessoriLogs.length} registro Montessori`;
   });
 
   await step(`[${label}] 13. importar dados (inválido é recusado; válido restaura)`, async () => {
     await page.getByLabel('Arquivo de backup').setInputFiles({ name: 'ruim.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') });
     await page.getByText('O arquivo não foi importado:').waitFor();
-    // Restaura a demonstração e importa o backup: a receita criada deve voltar.
-    await page.getByRole('button', { name: 'Restaurar demonstração' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Restaurar' }).click();
-    await page.getByText('Dados de demonstração restaurados').waitFor();
+    // Começa do zero e importa o backup: o estoque e a refeição escrita voltam.
+    await page.getByRole('button', { name: 'Começar do zero' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Apagar' }).click();
+    await page.getByText('Pronto para começar').waitFor();
+    await page.goto(`${BASE}#/estoque`);
+    await page.getByRole('heading', { name: 'Estoque', level: 1 }).waitFor();
+    assert(!(await page.getByRole('button', { name: 'Editar Sabão de coco E2E' }).count()), 'começar do zero não limpou o estoque');
+    await page.goto(`${BASE}#/ajustes`);
     await page.getByLabel('Arquivo de backup').setInputFiles(exported);
     await page.getByRole('dialog').getByRole('button', { name: 'Substituir dados' }).click();
     await page.getByText('Dados importados').waitFor();
-    await page.goto(`${BASE}#/receitas`);
-    await page.getByRole('searchbox', { name: 'Buscar receitas' }).fill('teste E2E');
-    await page.getByRole('heading', { name: RECIPE }).waitFor();
-    // A criança e o histórico continuam lá (restaurar a demonstração não apaga).
+    await page.goto(`${BASE}#/estoque`);
+    await page.getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor();
+    // A criança e o histórico continuam lá (começar do zero não apaga).
     await page.goto(`${BASE}#/montessori`);
     await page.getByRole('group', { name: 'Criança' }).getByRole('button', { name: /Ana/ }).click();
     await page.getByRole('heading', { name: 'Ana' }).waitFor();
@@ -589,7 +505,10 @@ async function flows(browser, label, opts) {
     await insp.getByLabel('Fonte dos títulos').selectOption('lexend');
     await insp.getByLabel('Peso dos textos').selectOption('700');
     await insp.getByRole('tablist', { name: 'Tamanho dos textos' }).getByRole('tab', { name: 'P', exact: true }).click();
-    // A tela usa a fonte escolhida.
+    // A tela usa a fonte escolhida (espera o redesenho; se a mudança se perdesse, nunca chegaria).
+    await page
+      .waitForFunction(() => getComputedStyle(document.querySelector('.display-stage .eink-title')).fontFamily.includes('Lexend'), null, { timeout: 5000 })
+      .catch(() => {});
     const fam = await page.locator('.display-stage .eink-title').first().evaluate((el) => getComputedStyle(el).fontFamily);
     assert(fam.includes('Lexend'), `fonte do título: ${fam}`);
     await insp.locator('.type-warn').first().waitFor();
@@ -607,13 +526,13 @@ async function flows(browser, label, opts) {
     await step(`[${label}] 15. navegação inferior não cobre o conteúdo`, async () => {
       await page.goto(`${BASE}#/compras`);
       // Espera a lista aparecer antes de rolar (vindo de outra tela, ela redesenha depois do goto).
-      await page.locator('#conteudo .cat-block').first().waitFor();
+      await page.locator('#conteudo .stock-col').first().waitFor();
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await page.waitForTimeout(300);
       const r = await page.evaluate(() => {
         const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
         // Último bloco visível do conteúdo (cartões e seções)
-        const blocks = [...document.querySelectorAll('#conteudo .card, #conteudo .cat-block')].filter((el) => el.offsetParent);
+        const blocks = [...document.querySelectorAll('#conteudo .card')].filter((el) => el.offsetParent);
         const lastBottom = Math.max(...blocks.map((el) => el.getBoundingClientRect().bottom));
         return { navTop: nav.top, lastBottom };
       });
@@ -624,7 +543,7 @@ async function flows(browser, label, opts) {
     await step(`[${label}] 16. modal com teclado virtual (viewport reduzido)`, async () => {
       await page.goto(`${BASE}#/cardapio`);
       await page.getByRole('region', { name: 'Almoço' }).getByRole('button', { name: /Adicionar mais|Definir/ }).click();
-      const search = page.getByRole('dialog').getByRole('searchbox', { name: 'Buscar receita' });
+      const search = page.getByRole('dialog').getByLabel('O que vai ter?');
       await search.focus();
       // Simula o teclado ocupando ~45% da tela (o layout é redimensionado: interactive-widget=resizes-content).
       const vp = page.viewportSize();
@@ -640,13 +559,13 @@ async function flows(browser, label, opts) {
 
     await step(`[${label}] 17. orientação paisagem preserva estado`, async () => {
       await page.goto(`${BASE}#/compras`);
-      const row = page.getByRole('checkbox', { name: /^Alface/ }).first();
-      await row.click();
+      const row = page.getByRole('checkbox', { name: 'Comprei Alface' });
+      await row.check();
       const vp = page.viewportSize();
       await page.setViewportSize({ width: vp.height, height: vp.width });
       await page.waitForTimeout(300);
       const ov = await overflowX(page);
-      const still = await page.getByRole('checkbox', { name: /^Alface/ }).first().getAttribute('aria-checked');
+      const still = String(await page.getByRole('checkbox', { name: 'Comprei Alface' }).isChecked());
       await shot('landscape');
       await page.setViewportSize(vp);
       assert(ov <= 0 && still === 'true', `overflow ${ov}, marcado ${still}`);
@@ -671,15 +590,11 @@ async function flows(browser, label, opts) {
       await page.goto(`${BASE}#/cardapio`);
       await page.locator('body').click({ position: { x: 5, y: 300 } });
       await page.keyboard.press('2');
-      await page.getByRole('heading', { name: 'Lista da semana' }).waitFor();
-      await page.keyboard.press('6');
+      await page.getByRole('heading', { name: 'Compras', level: 1 }).waitFor();
+      await page.keyboard.press('5');
       await page.getByRole('heading', { name: 'Montessori', level: 1 }).waitFor();
-      await page.keyboard.press('4');
-      await page.getByRole('heading', { name: 'Receitas', level: 1 }).waitFor();
-      await page.keyboard.press('/');
-      const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
-      assert(focused === 'Buscar receitas', `foco em ${focused}`);
-      await page.keyboard.press('Escape');
+      await page.keyboard.press('3');
+      await page.getByRole('heading', { name: 'Estoque', level: 1 }).waitFor();
       await page.locator('body').click({ position: { x: 5, y: 300 } });
       await page.keyboard.press('?');
       await page.getByRole('dialog', { name: 'Atalhos de teclado' }).waitFor();
@@ -702,7 +617,7 @@ async function flows(browser, label, opts) {
 
 async function responsive(browser) {
   const widths = [360, 390, 430, 768, 960, 1024, 1200, 1440];
-  const routes = ['cardapio', 'compras', 'despensa/estoque', 'despensa/contagem', 'despensa/mercado', 'receitas', 'receitas/strogonoff-frango', 'receitas/nova', 'ajustes', 'historico', 'montessori'];
+  const routes = ['cardapio', 'compras', 'estoque', 'tarefas', 'tarefas/calendario', 'ajustes', 'montessori'];
   for (const w of widths) {
     const touch = w < 900;
     const ctx = await browser.newContext({ viewport: { width: w, height: w < 600 ? 800 : 900 }, hasTouch: touch, isMobile: w < 600 });
@@ -713,7 +628,7 @@ async function responsive(browser) {
       await page.waitForTimeout(350);
       const ov = await overflowX(page);
       if (ov > 0) bad.push(`${r}:+${ov}px`);
-      if (['cardapio', 'compras', 'despensa/estoque', 'receitas', 'montessori'].includes(r)) {
+      if (['cardapio', 'compras', 'estoque', 'montessori'].includes(r)) {
         await page.screenshot({ path: path.join(outDir, `w${w}-${r.replace('/', '-')}.png`) });
       }
     }
@@ -723,7 +638,7 @@ async function responsive(browser) {
       await page.goto(`${BASE}#/compras`);
       await page.waitForTimeout(300);
       small = await page.evaluate(() =>
-        [...document.querySelectorAll('.bottom-nav a, .shop-item .toggle, .shop-item .more, .week-selector .icon-btn')]
+        [...document.querySelectorAll('.bottom-nav a, .buy-check, .week-selector .icon-btn')]
           .filter((el) => el.offsetParent)
           .map((el) => el.getBoundingClientRect())
           .filter((r) => r.height < 40 || r.width < 40).length,
@@ -747,8 +662,8 @@ async function offline(browser) {
     await ctx.setOffline(true);
     await page.reload();
     await page.getByRole('heading', { name: 'Cardápio' }).waitFor({ timeout: 5000 });
-    await page.goto(`${BASE}#/receitas`);
-    await page.getByRole('heading', { name: 'Receitas', level: 1 }).waitFor();
+    await page.goto(`${BASE}#/estoque`);
+    await page.getByRole('heading', { name: 'Estoque', level: 1 }).waitFor();
     await page.screenshot({ path: path.join(outDir, 'offline.png') });
     await ctx.setOffline(false);
   });

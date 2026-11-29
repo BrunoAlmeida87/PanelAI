@@ -598,3 +598,11 @@
   gap: 8px;
   margin-bottom: 12px;
 }
+
+/* Só o equilíbrio alimentar no topo do cardápio (1.9). */
+.indicators.single {
+  grid-template-columns: minmax(0, 560px);
+}
+.indicators.single > :last-child {
+  grid-column: auto;
+}

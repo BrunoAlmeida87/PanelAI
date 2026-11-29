@@ -206,9 +206,8 @@ bateria aparecer no app.
   2 em 2 ou 3 em 3 horas) e quantos dias de previsão mostrar. A previsão vem do **Open-Meteo** (grátis,
   sem cadastro) no momento em que a imagem é gerada; se o serviço falhar, a tela mostra a última
   previsão guardada (com o horário dela) ou "Previsão indisponível agora".
-- **Compras do dia na tela**: no card **Lista de compras**, opção **Mostrar → Só hoje** (ou só amanhã).
-  Com a lista manual (Lista da semana → desligar "Puxar ingredientes do cardápio"), aparece exatamente
-  o que você escreveu para aquele dia.
+- **Lista de compras na tela**: o card **Lista de compras** mostra a lista da aba Compras (o que falta
+  primeiro; os comprados ficam com ✓ até o tempo escolhido no card).
 - **Atividades Montessori do dia**: na aba Display, **Adicionar card → Montessori de hoje** (ou o layout
   sugerido **Família**). Mostra o nome e a idade da criança e as atividades do dia, com as já
   registradas marcadas. A lista é a mesma da aba Montessori: muda quando alguém toca em
