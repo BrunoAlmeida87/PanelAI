@@ -3,8 +3,12 @@
 // reportEndpoint em schedule.js e o script "online" de esphome/panelai-tela.yaml).
 // Funções puras: usadas em Configurações → Tela e-ink.
 
-/** Abaixo disso, avisa para carregar. */
+/** Abaixo disso, avisa para carregar (em Configurações → Tela e-ink). */
 export const LOW_BATTERY = 20;
+/** Abaixo disso, o app mostra um aviso na frente de tudo (ScreenBatteryAlert). */
+export const BATTERY_ALERT = 15;
+/** Depois de "Entendi", o aviso só volta depois desse tempo (se a bateria continuar baixa). */
+export const BATTERY_ALERT_AGAIN_HOURS = 24;
 /**
  * Sem notícia há mais que isso: algo está errado (sem Wi-Fi, sem bateria).
  * O aparelho manda a situação ao redesenhar e pelo menos a cada 3 horas, mas só
@@ -44,6 +48,18 @@ export function screenStatusSummary(raw, nowMs) {
   if (nowMs - st.seenAt > STALE_HOURS * HOUR) level = 'stale';
   else if (st.battery != null && st.battery < LOW_BATTERY) level = 'low';
   return { level, battery: st.battery, volts: st.volts, seenAt: st.seenAt, version: st.version, failures: st.failures };
+}
+
+/**
+ * Aviso de bateria baixa na frente de tudo: { battery, seenAt, stale } ou null.
+ * `dismissedAt` = quando alguém tocou em "Entendi" neste aparelho (ms; 0 = nunca).
+ * Some quando a bateria volta a 15% ou mais (aí a próxima queda avisa de novo).
+ */
+export function batteryAlert(raw, nowMs, dismissedAt = 0) {
+  const st = screenStatusSummary(raw, nowMs);
+  if (st.level === 'none' || st.battery == null || st.battery >= BATTERY_ALERT) return null;
+  if (dismissedAt && nowMs - dismissedAt < BATTERY_ALERT_AGAIN_HOURS * HOUR) return null;
+  return { battery: st.battery, seenAt: st.seenAt, stale: st.level === 'stale' };
 }
 
 /** "1.8.0" < "1.10.0"? Compara versões x.y.z (o que não é número conta como 0). */

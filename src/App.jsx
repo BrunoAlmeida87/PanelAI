@@ -10,6 +10,7 @@ import { lazyPage } from './utils/lazy.js';
 import { ToastRegion, ConfirmHost } from './components/ui.jsx';
 import { ShortcutsModal } from './components/ShortcutsModal.jsx';
 import { ScreenAutoUpdate } from './components/ScreenAutoUpdate.jsx';
+import { ScreenBatteryAlert } from './components/ScreenBatteryAlert.jsx';
 import { WeekSelector } from './components/WeekSelector.jsx';
 import { MenuPage } from './pages/MenuPage.jsx';
 import { ShoppingListPage } from './pages/ShoppingListPage.jsx';
@@ -217,6 +218,7 @@ export function App() {
       <ConfirmHost />
       <RecurringTasks />
       <ScreenAutoUpdate />
+      <ScreenBatteryAlert />
       <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
     </>
   );

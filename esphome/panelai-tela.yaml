@@ -48,7 +48,7 @@ esphome:
   min_version: 2026.7.0
   project:
     name: panelai.tela
-    version: "1.8.0"
+    version: "1.8.1"
   includes:
     - panelai_tela.h
     - panelai_hw.h
@@ -243,6 +243,11 @@ globals:
     type: uint32_t
     restore_value: true
     initial_value: "0"
+  # Desenhar a bateria no canto da tela (config.json "bateria_tela"; sem o campo = desenha).
+  - id: mostrar_bateria
+    type: bool
+    restore_value: true
+    initial_value: "true"
   # Para onde mandar a bateria (do config.json: "relatorio" e "relatorio_doc").
   - id: relatorio_url
     type: std::string
@@ -479,9 +484,9 @@ display:
       }
       it.image(0, 0, id(tela_img));
       // Bateria: ícone pequeno e percentual (ex.: 87%) no canto de baixo, à direita,
-      // sobre um fundo branco. Sem leitura válida, não desenha nada.
+      // sobre um fundo branco. Sem leitura válida (ou desligada no app), não desenha nada.
       const int carga = panelai::percentual_bateria(id(bateria).state);
-      if (carga >= 0) {
+      if (id(mostrar_bateria) && carga >= 0) {
         const int largura = 62, altura = 18;
         const int x0 = it.get_width() - largura, y0 = it.get_height() - altura;
         it.filled_rectangle(x0, y0, largura, altura, Color::WHITE);
@@ -637,6 +642,8 @@ script:
                     id(mostrar_por) = panelai::intervalo_botao(raiz["botao_por"] | 0u);
                     id(relatorio_url) = raiz["relatorio"] | "";
                     id(relatorio_doc) = raiz["relatorio_doc"] | "";
+                    // Versão 4: bateria no canto da tela (1 = mostra; sem o campo = mostra).
+                    id(mostrar_bateria) = (raiz["bateria_tela"] | 1u) != 0;
                     auto &jan = id(janelas);
                     jan.fill(0);
                     JsonArray conferir = raiz["conferir"].as<JsonArray>();

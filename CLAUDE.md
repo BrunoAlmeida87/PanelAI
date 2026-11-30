@@ -129,7 +129,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   tela-botao2.png publicada), botao_por (s), relatorio, relatorio_doc (para onde a tela manda a bateria; vazio = não manda),
   largura, altura`. Mudar campos exige mudar o firmware e subir `DEVICE_CONFIG_VERSION`. `displayDevice`
   ganhou `checkMinutes` (5/10/15/30/0, padrão 10), `autoGenerate` (padrão true), `requestedAt`,
-  `key1LayoutId`, `key2LayoutId` (null) e `buttonMinutes` (5/10/15/30, padrão 10).
+  `key1LayoutId`, `key2LayoutId` (null), `buttonMinutes` (5/10/15/30, padrão 10) e `showBattery` (padrão true).
+  **v4 (30/11/2026):** + `bateria_tela` (1/0; sem o campo = desenha), firmware **1.8.1**.
 - **Telas dos botões (1.8.0, pedido do dono 28/11/2026):** uma tela fixa (layout "no display") e, para
   **cada** botão KEY1/KEY2, um layout que aparece por `buttonMinutes` e volta sozinho; apertar o mesmo
   botão de novo volta na hora, o outro troca. O dono quer **KEY2 = calendário do mês**. Escolhido **no
@@ -168,6 +169,12 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   (`reportEndpoint` em schedule.js; o `#panelai-publicacao` expõe `report`). O app lê com
   `watchScreenStatus` (fora das coleções sincronizadas) e mostra em Ajustes → Tela e-ink
   (`src/display/status.js`: fraca < 20%, sumida > 9 h). App Check "Aplicar" bloquearia a gravação.
+- **Bateria: esconder na tela e aviso no app (30/11/2026, pedido do dono):** opção **Mostrar a bateria no canto
+  da tela** (`displayDevice.showBattery` → `bateria_tela` → global `mostrar_bateria` no firmware 1.8.1, com
+  `restore_value`). Abaixo de **15%** (`BATTERY_ALERT`, regra pura `batteryAlert` em status.js) o app mostra uma
+  janela na frente de tudo (`src/components/ScreenBatteryAlert.jsx`, montado no `App.jsx`; só nuvem, sem
+  `readOnly`, com código). "Entendi" grava a hora em `localStorage` (`panelai.tela.avisoBateria`): volta em 24 h
+  se continuar baixa; com 15% ou mais o "Entendi" é esquecido. Teste na nuvem (`run-display.mjs`).
 - **Atualização sozinha (OTA, 1.8.0):** `update: platform: http_request` lendo o `manifest.json` do branch
   `firmware` uma vez por dia e ao ligar (`buscar_firmware_agora`); versão diferente → instala
   (`panelai-tela.ota.bin`, md5 no manifest) e reinicia sem perder NVS (Wi-Fi/endereço). `safe_mode` +
