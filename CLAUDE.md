@@ -186,8 +186,9 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   falhas tentam de novo em 5/10/20/30 min; vigia de 150 s. Essas regras ficam em
   `esphome/panelai_tela.h` (C++ puro, testado com g++ no CI) — mude lá, não nos lambdas.
 - **Reinstalar o firmware pelo cabo** (só na primeira vez ou da 1.7 para a 1.8): pelo instalador; a
-  imagem `factory.bin` começa no endereço 0 e cobre a NVS, então o aparelho **normalmente esquece Wi-Fi e
-  endereço** (o instalador pede o Wi-Fi; o dono cola o endereço de novo). Da 1.8.0 em diante, OTA.
+  imagem `factory.bin` começa no endereço 0, mas **sem "Apagar o aparelho" a tela da casa manteve Wi-Fi e
+  endereço** na passagem 1.7 → 1.8.0 (30/11/2026: não pediu Wi-Fi, voltou direto com o % da bateria). Se
+  esquecer, o instalador pede o Wi-Fi e o dono cola o endereço de novo. Da 1.8.0 em diante, OTA.
 - **Card de clima** (`weather`): previsão do **Open-Meteo** (grátis, sem chave, CORS liberado), pedida
   pelo navegador com o fuso do navegador. Regras puras em `src/display/weather.js` (testes
   `tests/unit/weather.test.js`); busca e cache (memória + localStorage até 12 h) em

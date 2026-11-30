@@ -160,10 +160,11 @@ nova não conseguir iniciar, o ESP32 volta sozinho para a anterior. Em Configura
 a versão que está na tela.
 
 **Da versão 1.7 (ou mais antiga) para a 1.8.0: uma última vez pelo cabo.** Mesmo caminho do passo 8:
-**Instalar o programa na tela**, com o cabo USB. **Não precisa** marcar **Apagar o aparelho**. Ao
-reinstalar, o aparelho normalmente esquece o Wi-Fi e o endereço da imagem: o instalador pede o Wi-Fi de
-novo e depois é só colar o endereço (Configurações → Tela e-ink → **Copiar endereço**) na página do
-aparelho. Antes, publique as regras novas do Firestore (docs/FIREBASE.md, "Versão 1.8"), para a
+**Instalar o programa na tela**, com o cabo USB. **Não precisa** marcar **Apagar o aparelho**. Sem
+apagar, o aparelho pode **manter** o Wi-Fi e o endereço da imagem (foi o que aconteceu na tela da casa,
+em 30/11/2026): se o instalador não pedir o Wi-Fi e a tela voltar sozinha com o **% da bateria** no canto
+de baixo, já está pronto. Se ele esquecer, o instalador pede o Wi-Fi de novo e depois é só colar o
+endereço (Configurações → Tela e-ink → **Copiar endereço**) na página do aparelho. Antes, publique as regras novas do Firestore (docs/FIREBASE.md, "Versão 1.8"), para a
 bateria aparecer no app.
 
 ## Dia a dia
