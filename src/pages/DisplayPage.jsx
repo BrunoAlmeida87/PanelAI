@@ -60,7 +60,7 @@ import {
   rescaleCards,
   screenSize,
 } from '../display/model.js';
-import { buildDisplayData } from '../display/data.js';
+import { DISPLAY_STATE_KEYS, buildDisplayData } from '../display/data.js';
 import { SCREEN_KEYS, formatTimes, keyLayoutField, normalizeDisplayDevice, reportEndpoint } from '../display/schedule.js';
 import { emulatorHost, firebaseConfig } from '../cloud/firebase-config.js';
 import { DisplayRender, cardTitle } from '../display/DisplayRender.jsx';
@@ -70,17 +70,21 @@ import { addDays, formatDateTime, todayISO } from '../utils/dates.js';
 import { uid } from '../utils/id.js';
 import { useNow } from '../utils/hooks.js';
 
-/** Dados dos cards. `fixedNow` (Date) congela o relógio: a imagem gerada "para" um horário. */
+/**
+ * Dados dos cards. `fixedNow` (Date) congela o relógio: a imagem gerada "para" um horário.
+ * Só recalcula quando muda o relógio ou uma das partes do estado que os cards leem
+ * (DISPLAY_STATE_KEYS): mudanças em outras partes (ex.: status da nuvem) não refazem a tela.
+ */
 function useDisplayData(fixedNow = null) {
   const s = useStore();
   const ticking = useNow();
   const now = fixedNow ?? ticking;
-  const at = now.getTime();
-  const real = ticking.getTime();
-  return useMemo(
-    () => buildDisplayData(s, now, ticking),
-    [s.weeks, s.tasks, s.taskTemplates, s.recipes, s.marmitas, s.pantry, s.ingredients, s.settings, s.children, s.montessoriLogs, s.events, s.externalEvents, s.items, at, real],
-  );
+  const cache = useRef(null);
+  const keys = [now.getTime(), ticking.getTime(), ...DISPLAY_STATE_KEYS.map((k) => s[k])];
+  if (!cache.current || keys.some((v, i) => v !== cache.current.keys[i])) {
+    cache.current = { keys, data: buildDisplayData(s, now, ticking) };
+  }
+  return cache.current.data;
 }
 
 function useWidth(ref) {
@@ -92,7 +96,7 @@ function useWidth(ref) {
     ro.observe(el);
     setWidth(el.clientWidth);
     return () => ro.disconnect();
-  }, []);
+  }, [ref]);
   return width;
 }
 

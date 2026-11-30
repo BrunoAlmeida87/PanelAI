@@ -1,9 +1,12 @@
 {
   "name": "panelai",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "PanelAI — planejamento de refeições, receitas, lista de compras e despensa.",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

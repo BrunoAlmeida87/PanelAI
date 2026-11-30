@@ -42,9 +42,10 @@ export const keyLayoutField = (key) => `key${key}LayoutId`;
  * Versão do formato do config.json lido pelo aparelho (esphome/panelai-tela.yaml).
  * 2: + pedido, conferir_cada, conferir e as imagens prontas por horário.
  * 3: + botao1, botao2, botao_por (telas dos botões KEY1/KEY2) e relatorio, relatorio_doc (bateria para o PanelAI).
+ * 4: + bateria_tela (1 = desenha a bateria no canto da tela; 0 = não desenha; sem o campo = desenha).
  * Os campos das versões anteriores continuam iguais (aparelhos antigos seguem funcionando).
  */
-export const DEVICE_CONFIG_VERSION = 3;
+export const DEVICE_CONFIG_VERSION = 4;
 
 /** Quanto tempo a tela do botão pode ficar antes de voltar à principal (minutos). */
 export const BUTTON_OPTIONS = [5, 10, 15, 30];
@@ -66,6 +67,7 @@ export const DEFAULT_DISPLAY_DEVICE = Object.freeze({
   key1LayoutId: null,
   key2LayoutId: null,
   buttonMinutes: 10,
+  showBattery: true,
 });
 
 const CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -128,6 +130,7 @@ export function normalizeDisplayDevice(device) {
     key1LayoutId: validLayoutId(d.key1LayoutId),
     key2LayoutId: validLayoutId(d.key2LayoutId),
     buttonMinutes: BUTTON_OPTIONS.includes(d.buttonMinutes) ? d.buttonMinutes : DEFAULT_DISPLAY_DEVICE.buttonMinutes,
+    showBattery: typeof d.showBattery === 'boolean' ? d.showBattery : DEFAULT_DISPLAY_DEVICE.showBattery,
   };
 }
 
@@ -330,6 +333,8 @@ export function buildDeviceConfig({ device, nowMs, referenceMs = nowMs, width, h
     // Para onde mandar a bateria (vazio = não manda).
     relatorio: report?.url ?? '',
     relatorio_doc: report?.doc ?? '',
+    // Bateria no canto de baixo da tela (1 = mostra). A tela manda a bateria para o app do mesmo jeito.
+    bateria_tela: dev.showBattery ? 1 : 0,
     largura: width,
     altura: height,
   };

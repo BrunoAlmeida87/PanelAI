@@ -12,14 +12,13 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   linguagem simples (o dono não é programador). Explique decisões em termos práticos.
 - **Stack:** Preact 11 + Vite 8 (JS puro, sem TypeScript), PWA (vite-plugin-pwa), roteamento por hash
   (`#/rota`), estado global próprio (`src/storage/store.js`), IndexedDB local ou Firestore na nuvem.
-  Ícones lucide-preact. Node 22 no CI (20+ local).
+  Ícones lucide-preact. Node 22 (`.nvmrc`; o Vitest pede 22.12+, `engines` no package.json).
 - **Regras de negócio são funções puras** em `src/services`, `src/models`, `src/display` (testadas em
   `tests/unit`). Componentes só chamam ações (`src/storage/*Actions.js`).
 - **Não quebre dados salvos:** IDs e formatos persistidos são estáveis; dados antigos passam por
   normalização (ex.: `normalizeDisplayDevice`). `settings` é um registro só (`meta/settings`), mesclado
   com `DEFAULT_SETTINGS` (`src/models/constants.js`).
-- **Depois de mudar código, rode:** `npm run lint` (deve ficar em 0 erros; há 6 avisos antigos de
-  hooks), `npm test`, e conforme o caso `npm run build:e2e && npm run test:e2e` e `npm run test:cloud`
+- **Depois de mudar código, rode:** `npm run lint` (deve ficar em **0 erros e 0 avisos**), `npm test`, e conforme o caso `npm run build:e2e && npm run test:e2e` e `npm run test:cloud`
   (emuladores do Firebase; precisa de Java; baixa o emulador de storage.googleapis.com).
 - **Commits/PR:** só quando o dono pedir. Mensagens em português.
 
@@ -130,7 +129,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   tela-botao2.png publicada), botao_por (s), relatorio, relatorio_doc (para onde a tela manda a bateria; vazio = não manda),
   largura, altura`. Mudar campos exige mudar o firmware e subir `DEVICE_CONFIG_VERSION`. `displayDevice`
   ganhou `checkMinutes` (5/10/15/30/0, padrão 10), `autoGenerate` (padrão true), `requestedAt`,
-  `key1LayoutId`, `key2LayoutId` (null) e `buttonMinutes` (5/10/15/30, padrão 10).
+  `key1LayoutId`, `key2LayoutId` (null), `buttonMinutes` (5/10/15/30, padrão 10) e `showBattery` (padrão true).
+  **v4 (30/11/2026):** + `bateria_tela` (1/0; sem o campo = desenha), firmware **1.8.1**.
 - **Telas dos botões (1.8.0, pedido do dono 28/11/2026):** uma tela fixa (layout "no display") e, para
   **cada** botão KEY1/KEY2, um layout que aparece por `buttonMinutes` e volta sozinho; apertar o mesmo
   botão de novo volta na hora, o outro troca. O dono quer **KEY2 = calendário do mês**. Escolhido **no
@@ -147,8 +147,9 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   Regras puras em `src/models/calendar.js` (`calendarItems` junta compromissos, aniversários, tarefas da
   casa com as fixas ainda não criadas e eventos externos). Entra no backup (opcional; backup antigo sem
   ela mantém os atuais) e fica ao restaurar demonstração/começar do zero. Card do display **`calendar`**
-  ("Calendário do mês", layout sugerido "Calendário"). `useDisplayData` precisa listar `s.events` e
-  `s.externalEvents` nas dependências (já pegou o card sem atualizar).
+  ("Calendário do mês", layout sugerido "Calendário"). A tela só recalcula quando muda uma parte do
+  estado listada em **`DISPLAY_STATE_KEYS`** (`src/display/data.js`); card que lê outra parte entra na lista
+  (o teste "lê só as partes do estado listadas" avisa; antes a lista era à mão e o card não atualizava).
 - **Agendas do Google (1.8.0):** pelo **endereço secreto no formato iCal** (sem login do Google), em
   **`meta/calendars` (`{ list: [{ id, name, url, addedBy }] }`)**, fora de `settings` e dos backups (como a
   chave do GitHub; `seedOps` preserva). O navegador não lê (sem CORS): o **gerador** baixa cada .ics
@@ -168,6 +169,12 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   (`reportEndpoint` em schedule.js; o `#panelai-publicacao` expõe `report`). O app lê com
   `watchScreenStatus` (fora das coleções sincronizadas) e mostra em Ajustes → Tela e-ink
   (`src/display/status.js`: fraca < 20%, sumida > 9 h). App Check "Aplicar" bloquearia a gravação.
+- **Bateria: esconder na tela e aviso no app (30/11/2026, pedido do dono):** opção **Mostrar a bateria no canto
+  da tela** (`displayDevice.showBattery` → `bateria_tela` → global `mostrar_bateria` no firmware 1.8.1, com
+  `restore_value`). Abaixo de **15%** (`BATTERY_ALERT`, regra pura `batteryAlert` em status.js) o app mostra uma
+  janela na frente de tudo (`src/components/ScreenBatteryAlert.jsx`, montado no `App.jsx`; só nuvem, sem
+  `readOnly`, com código). "Entendi" grava a hora em `localStorage` (`panelai.tela.avisoBateria`): volta em 24 h
+  se continuar baixa; com 15% ou mais o "Entendi" é esquecido. Teste na nuvem (`run-display.mjs`).
 - **Atualização sozinha (OTA, 1.8.0):** `update: platform: http_request` lendo o `manifest.json` do branch
   `firmware` uma vez por dia e ao ligar (`buscar_firmware_agora`); versão diferente → instala
   (`panelai-tela.ota.bin`, md5 no manifest) e reinicia sem perder NVS (Wi-Fi/endereço). `safe_mode` +
@@ -186,8 +193,9 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   falhas tentam de novo em 5/10/20/30 min; vigia de 150 s. Essas regras ficam em
   `esphome/panelai_tela.h` (C++ puro, testado com g++ no CI) — mude lá, não nos lambdas.
 - **Reinstalar o firmware pelo cabo** (só na primeira vez ou da 1.7 para a 1.8): pelo instalador; a
-  imagem `factory.bin` começa no endereço 0 e cobre a NVS, então o aparelho **normalmente esquece Wi-Fi e
-  endereço** (o instalador pede o Wi-Fi; o dono cola o endereço de novo). Da 1.8.0 em diante, OTA.
+  imagem `factory.bin` começa no endereço 0, mas **sem "Apagar o aparelho" a tela da casa manteve Wi-Fi e
+  endereço** na passagem 1.7 → 1.8.0 (30/11/2026: não pediu Wi-Fi, voltou direto com o % da bateria). Se
+  esquecer, o instalador pede o Wi-Fi e o dono cola o endereço de novo. Da 1.8.0 em diante, OTA.
 - **Card de clima** (`weather`): previsão do **Open-Meteo** (grátis, sem chave, CORS liberado), pedida
   pelo navegador com o fuso do navegador. Regras puras em `src/display/weather.js` (testes
   `tests/unit/weather.test.js`); busca e cache (memória + localStorage até 12 h) em
@@ -241,6 +249,13 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `ingredients`, `pantry`, `movements`, `purchases`. "Restaurar demonstração", "Pessoas na casa", "Dias de mercado"
   e o Histórico de compras saíram. As coleções antigas continuam no formato do backup (vazias).
 - Tarefas ficaram como estavam (o dono escolheu "deixar como está").
+- **Limpeza do código antigo (29/11/2026):** saíram as ações de receitas, marmitas, estoque com quantidades,
+  lista de compras por semana e mercado do mês (`actions.js`), `services/shopping.js`, `services/suggestions.js` e
+  o cálculo de ingredientes (`computeDemand`). **Ficam de propósito** (compatibilidade): as coleções antigas no
+  `db.js` (o banco não pode perder stores), a validação do backup (`services/backup.js`, `models/recipe.js`,
+  `models/units.js`, categorias em `constants.js`), `clearOldData`/`weeksWithoutRecipes` e os cards `retired` do
+  display (`isBelowMin`, `prepTasks`). O catálogo de receitas/ingredientes de exemplo virou dado de teste
+  (`tests/unit/dados/`).
 
 ## Cardápio escrito à mão
 

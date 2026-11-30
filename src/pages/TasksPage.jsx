@@ -126,8 +126,10 @@ function TasksPage({ tabs = null }) {
   useEffect(() => {
     ensureRecurringForWeek(weekId);
   }, [weekId, s.taskTemplates]);
+  // De propósito só ao trocar de semana: o dia escolhido volta para hoje (ou o 1º dia da semana).
   useEffect(() => {
     if (!dates.includes(day)) setDay(dates.includes(today) ? today : dates[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekId]);
 
   const summary = useMemo(() => weekSummary(tasks, dates), [tasks, dates]);

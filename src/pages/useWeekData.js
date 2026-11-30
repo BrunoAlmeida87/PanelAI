@@ -1,11 +1,8 @@
-// Dados derivados da semana (demanda, lista de compras).
-// O resultado é compartilhado entre as telas (ex.: contador da barra de
-// navegação e a própria Lista): só é recalculado quando os dados mudam.
+// Semana do cardápio: a gravada ou uma vazia (a mesma enquanto a semana não muda).
 
 import { useMemo } from 'preact/hooks';
 import { useStore } from '../storage/store.js';
-import { computeDemand, emptyWeek } from '../services/demand.js';
-import { buildShoppingList, groupByMarketAndCategory } from '../services/shopping.js';
+import { emptyWeek } from '../services/demand.js';
 
 /** Guarda o último resultado e o devolve enquanto os argumentos forem os mesmos. */
 function memoLast(fn) {
@@ -20,27 +17,8 @@ function memoLast(fn) {
 
 const emptyWeekFor = memoLast((weekId) => emptyWeek(weekId));
 
-const demandFor = memoLast((weekId, week, recipes, ingredients, marmitas) =>
-  computeDemand({ weekId, week, recipesById: recipes, ingredientsById: ingredients, marmitas: Object.values(marmitas) }),
-);
-
-const listFor = memoLast((weekId, week, demand, pantry, ingredients, settings) =>
-  buildShoppingList({ weekId, week, demand, pantry, ingredientsById: ingredients, settings }),
-);
-
-const groupsFor = memoLast((list) => groupByMarketAndCategory(list));
-
 export function useWeek(weekId) {
   const s = useStore();
   const stored = s.weeks[weekId];
   return useMemo(() => stored ?? emptyWeekFor(weekId), [stored, weekId]);
-}
-
-export function useWeekShopping(weekId) {
-  const s = useStore();
-  const week = useWeek(weekId);
-  const demand = demandFor(weekId, week, s.recipes, s.ingredients, s.marmitas);
-  const list = s.ready ? listFor(weekId, week, demand, s.pantry, s.ingredients, s.settings) : null;
-  const groups = list ? groupsFor(list) : [];
-  return { week, demand, list, groups };
 }

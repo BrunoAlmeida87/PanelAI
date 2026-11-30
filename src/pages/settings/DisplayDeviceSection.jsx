@@ -46,7 +46,7 @@ import {
   publishUrl,
 } from '../../display/schedule.js';
 import { isValidGithubToken, maskToken, tokenCreationUrl } from '../../display/github.js';
-import { LOW_BATTERY, STALE_HOURS, compareVersions, screenStatusSummary } from '../../display/status.js';
+import { BATTERY_ALERT, LOW_BATTERY, STALE_HOURS, compareVersions, screenStatusSummary } from '../../display/status.js';
 import { copyText } from '../../services/share.js';
 import { useNow } from '../../utils/hooks.js';
 import { confirmDialog, toast } from '../../components/ui.jsx';
@@ -161,6 +161,17 @@ export function DisplayDeviceSection() {
       <LayoutCheck layout={layout} />
 
       <ButtonScreen device={device} main={layout} layouts={s.displayLayouts} />
+
+      <label class="switch">
+        <input type="checkbox" checked={device.showBattery} onChange={(e) => updateDisplayDevice({ showBattery: e.currentTarget.checked })} />
+        <span>
+          Mostrar a bateria no canto da tela
+          <span class="xsmall muted" style="display:block">
+            Desligado, a tela não desenha mais o % no canto de baixo (vale a partir da próxima vez que ela redesenhar; precisa do programa 1.8.1, que
+            chega sozinho). A bateria continua aparecendo aqui, e o app avisa quando ela ficar abaixo de {BATTERY_ALERT}%.
+          </span>
+        </span>
+      </label>
 
       {url && (
         <>

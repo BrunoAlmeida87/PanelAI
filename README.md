@@ -55,7 +55,7 @@ Funciona no computador e no celular (layouts diferentes para cada um), pode ser 
 
 ## Desenvolvimento
 
-Requisitos: Node.js 20+.
+Requisitos: Node.js 22 (22.12 ou mais nova; a versão está no `.nvmrc`).
 
 ```bash
 npm install

@@ -47,7 +47,7 @@ describe('agenda da tela: validação', () => {
   });
 
   it('dados antigos ou inválidos viram o padrão, sem perder o que é válido', () => {
-    const padrao = { checkMinutes: 10, autoGenerate: true, requestedAt: 0, key1LayoutId: null, key2LayoutId: null, buttonMinutes: 10 };
+    const padrao = { checkMinutes: 10, autoGenerate: true, requestedAt: 0, key1LayoutId: null, key2LayoutId: null, buttonMinutes: 10, showBattery: true };
     expect(normalizeDisplayDevice(undefined)).toEqual({ times: ['06:00'], timeZone: SP, code: null, ...padrao });
     expect(normalizeDisplayDevice({ times: [], timeZone: 'Lua/Base', code: 'curto' })).toEqual({ times: [], timeZone: SP, code: null, ...padrao });
     const code = 'A'.repeat(PUBLISH_CODE_LENGTH);
@@ -62,7 +62,8 @@ describe('agenda da tela: validação', () => {
     });
     expect(normalizeDisplayDevice({ checkMinutes: 0 }).checkMinutes).toBe(0);
     // Valores fora das opções voltam ao padrão.
-    expect(normalizeDisplayDevice({ checkMinutes: 7, autoGenerate: 'sim', requestedAt: -5 })).toMatchObject({ checkMinutes: 10, autoGenerate: true, requestedAt: 0 });
+    expect(normalizeDisplayDevice({ checkMinutes: 7, autoGenerate: 'sim', requestedAt: -5, showBattery: 'não' })).toMatchObject({ checkMinutes: 10, autoGenerate: true, requestedAt: 0, showBattery: true });
+    expect(normalizeDisplayDevice({ showBattery: false }).showBattery).toBe(false);
     expect(CHECK_OPTIONS).toContain(normalizeDisplayDevice({}).checkMinutes);
     expect(slotImageFile(1764136800)).toBe('tela-1764136800.png');
   });
@@ -177,7 +178,7 @@ describe('agenda da tela: próximas atualizações', () => {
     const pedido = Date.UTC(2026, 10, 24, 12, 30);
     const cfg = buildDeviceConfig({ device: { ...device, requestedAt: pedido }, nowMs: NOW, referenceMs: NOW + 1000, width: 800, height: 480, limit: 3 });
     expect(cfg).toMatchObject({
-      versao: 3,
+      versao: 4,
       gerado: NOW / 1000,
       referencia: NOW / 1000 + 1,
       horarios: ['06:00', '18:00'],
@@ -190,6 +191,7 @@ describe('agenda da tela: próximas atualizações', () => {
       botao_por: 600,
       relatorio: '',
       relatorio_doc: '',
+      bateria_tela: 1,
       largura: 800,
       altura: 480,
     });
@@ -197,6 +199,8 @@ describe('agenda da tela: próximas atualizações', () => {
     const report = { url: 'https://x/v1/db:commit', doc: 'projects/p/databases/(default)/documents/households/c/telaStatus/abc' };
     const comBotao = buildDeviceConfig({ device: { ...device, buttonMinutes: 5 }, nowMs: NOW, width: 800, height: 480, buttons: [2], report });
     expect(comBotao).toMatchObject({ botao1: 0, botao2: 1, botao_por: 300, relatorio: report.url, relatorio_doc: report.doc });
+    // Bateria escondida no canto da tela (opção de Configurações → Tela e-ink).
+    expect(buildDeviceConfig({ device: { ...device, showBattery: false }, nowMs: NOW, width: 800, height: 480 }).bateria_tela).toBe(0);
     // Janelas de conferência: hoje (já começou) e os próximos dias, das 6h às 23h em SP.
     expect(cfg.conferir.slice(0, 4)).toEqual([Date.UTC(2026, 10, 24, 9) / 1000, Date.UTC(2026, 10, 25, 2) / 1000, Date.UTC(2026, 10, 25, 9) / 1000, Date.UTC(2026, 10, 26, 2) / 1000]);
     expect(cfg.conferir).toHaveLength(16);

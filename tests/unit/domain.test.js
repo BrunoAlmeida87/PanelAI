@@ -3,11 +3,10 @@ import { addDays, formatWeekRange, weekDates, weekStartOf, parseISODate } from '
 import { recipeRestrictions, scaleIngredients, validateRecipe, emptyRecipe, recipeSpeed } from '../../src/models/recipe.js';
 import { copyWeekMeals, duplicateEntry, moveEntry, removeEntry, countEntries, clearMeals } from '../../src/services/planning.js';
 import { balanceStats, planningStats, prepTasks } from '../../src/services/indicators.js';
-import { evaluateRecipe } from '../../src/services/suggestions.js';
-import { newPantryItem, setStock, applyStockDelta, replenishment, isBelowMin } from '../../src/services/pantry.js';
+import { isBelowMin } from '../../src/services/pantry.js';
 import { buildBackup, validateBackup } from '../../src/services/backup.js';
 import { menuToText } from '../../src/services/share.js';
-import { SEED_RECIPES } from '../../src/data/recipes.js';
+import { SEED_RECIPES } from './dados/recipes.js';
 import { ingredientsById, recipesById, testRecipe, WEEK, weekWith } from './fixtures.js';
 import { emptyWeek } from '../../src/services/demand.js';
 
@@ -155,51 +154,8 @@ describe('indicadores', () => {
   });
 });
 
-describe('sugestões pelo estoque', () => {
-  it('classifica receitas por ingredientes faltantes', () => {
-    const pantry = {
-      ovos: newPantryItem(ingredientsById.ovos, { qty: 12 }),
-      mussarela: newPantryItem(ingredientsById.mussarela, { qty: 200 }),
-      tomate: newPantryItem(ingredientsById.tomate, { qty: 3 }),
-      sal: newPantryItem(ingredientsById.sal, { qty: 1, unit: 'kg' }),
-      'cheiro-verde': newPantryItem(ingredientsById['cheiro-verde'], { qty: 1 }),
-    };
-    const ctx = { pantry, ingredientsById };
-    expect(evaluateRecipe(recipesById.omelete, ctx).level).toBe('todos');
-    const pure = evaluateRecipe(recipesById['pure-batata'], ctx);
-    expect(pure.level).toBe('muitos');
-    expect(pure.missing.map((m) => m.ingredientId)).toEqual(['batata', 'leite', 'manteiga']);
-    const tapioca = evaluateRecipe(recipesById['tapioca-queijo'], ctx);
-    expect(tapioca.level).toBe('poucos');
-  });
-});
-
-describe('estoque', () => {
-  it('registra movimentações de compra e contagem', () => {
-    const item = newPantryItem(ingredientsById.arroz, { qty: 1, unit: 'kg' });
-    const { item: after, movement } = applyStockDelta({ item, ingredient: ingredientsById.arroz, delta: 500, unit: 'g', type: 'compra' });
-    expect(after.qty).toBe(1.5);
-    expect(movement).toMatchObject({ type: 'compra', delta: 0.5, unit: 'kg', before: 1, after: 1.5 });
-    const counted = setStock({ item: after, qty: 1.2 });
-    expect(counted.movement.delta).toBeCloseTo(-0.3);
-    expect(setStock({ item: after, qty: 1.5 }).movement).toBeNull();
-  });
-
-  it('consumo nunca deixa o estoque negativo', () => {
-    const item = newPantryItem(ingredientsById.ovos, { qty: 2 });
-    const { item: after, movement } = applyStockDelta({ item, ingredient: ingredientsById.ovos, delta: -5, unit: 'un', type: 'consumo' });
-    expect(after.qty).toBe(0);
-    expect(movement.delta).toBe(-2);
-  });
-
-  it('recusa conversões incompatíveis', () => {
-    const item = newPantryItem(ingredientsById.couve, { qty: 1 });
-    expect(() => applyStockDelta({ item, ingredient: ingredientsById.couve, delta: 100, unit: 'g', type: 'compra' })).toThrow();
-  });
-
-  it('calcula reposição e alerta de mínimo', () => {
-    expect(replenishment({ qty: 1, desired: 4 })).toBe(3);
-    expect(replenishment({ qty: 5, desired: 4 })).toBe(0);
+describe('estoque antigo (card do display)', () => {
+  it('alerta de mínimo', () => {
     expect(isBelowMin({ qty: 1, min: 2 })).toBe(true);
     expect(isBelowMin({ qty: 1, min: 0 })).toBe(false);
   });
@@ -209,7 +165,8 @@ describe('exportação e importação', () => {
   const data = () => ({
     ingredients: ingredientsById,
     recipes: recipesById,
-    pantry: { arroz: newPantryItem(ingredientsById.arroz, { qty: 2, unit: 'kg' }) },
+    // Estoque no formato antigo (até a 1.8): backups antigos continuam valendo.
+    pantry: { arroz: { ingredientId: 'arroz', qty: 2, unit: 'kg', min: 0, desired: 0, monthly: false, updatedAt: '2026-11-01T10:00:00.000Z' } },
     weeks: { [WEEK]: weekWith([['2026-11-09', 'almoco', { kind: 'recipe', recipeId: 'arroz-branco', servings: 2 }]]) },
     marmitas: {},
     movements: [],

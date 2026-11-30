@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convert, factorToBase, formatQty, parseQty, roundForPurchase, toBase, compatibleUnits } from '../../src/models/units.js';
-import { SEED_INGREDIENTS } from '../../src/data/ingredients.js';
+import { SEED_INGREDIENTS } from './dados/ingredients.js';
 
 const ing = Object.fromEntries(SEED_INGREDIENTS.map((i) => [i.id, i]));
 

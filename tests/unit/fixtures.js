@@ -1,5 +1,5 @@
-import { SEED_INGREDIENTS } from '../../src/data/ingredients.js';
-import { SEED_RECIPES } from '../../src/data/recipes.js';
+import { SEED_INGREDIENTS } from './dados/ingredients.js';
+import { SEED_RECIPES } from './dados/recipes.js';
 import { emptyWeek } from '../../src/services/demand.js';
 import { addEntry, newEntry } from '../../src/services/planning.js';
 

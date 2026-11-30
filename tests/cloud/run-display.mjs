@@ -225,7 +225,8 @@ await step('publica tela.png, as imagens de cada horário, a tela do botão (1 b
   assert(size.width === 800 && size.height === 480, `tamanho ${size.width}×${size.height}`);
   assert(size.bitDepth === 1 && size.colorType === 0, `PNG deveria ser 1 bit em cinza (veio ${size.bitDepth}/${size.colorType})`);
   const cfg = JSON.parse(await readFile(path.join(dir, 'config.json'), 'utf8'));
-  assert(cfg.versao === 3 && cfg.largura === 800 && cfg.altura === 480, 'cabeçalho do config.json');
+  assert(cfg.versao === 4 && cfg.largura === 800 && cfg.altura === 480, 'cabeçalho do config.json');
+  assert(cfg.bateria_tela === 1, 'bateria no canto da tela (padrão: mostra)');
   assert(JSON.stringify(cfg.horarios) === '["06:00","18:00"]' && cfg.fuso === 'America/Sao_Paulo', 'horários e fuso');
   assert(cfg.gerado * 1000 >= before - 1000 && cfg.referencia >= cfg.gerado, 'momentos da imagem');
   assert(cfg.proximas.length >= 10 && cfg.proximas[0] > cfg.gerado, 'próximas atualizações');
@@ -411,6 +412,29 @@ await step('"Atualizar a tela agora": salva a chave do GitHub, pede a imagem e m
   assert(!errors.length, errors[0]);
   await page.close();
   seed.settings = settings.value; // as próximas verificações partem do que está na nuvem
+});
+
+await step('bateria abaixo de 15%: aviso na frente de tudo para quem é da casa; "Entendi" fecha e não volta', async () => {
+  const doc = published.relatorio_doc;
+  assert((await deviceReport({ doc, bateria: 12 })).status === 200, 'gravação da bateria baixa');
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await uiSignIn(page, OWNER);
+  const dialog = page.getByRole('dialog', { name: 'Bateria da tela fraca' });
+  await dialog.waitFor({ timeout: 30000 });
+  await dialog.getByText('12%').waitFor({ timeout: 5000 });
+  await dialog.getByRole('button', { name: 'Entendi' }).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+  // Abrir o app de novo neste aparelho: o aviso só volta em 24 horas.
+  await page.reload();
+  await page.getByRole('heading', { name: 'Cardápio' }).first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(3000);
+  assert(!(await dialog.isVisible()), 'o aviso voltou depois de "Entendi"');
+  assert(!errors.length, errors[0]);
+  await page.close();
+  // De volta ao normal para as próximas verificações.
+  assert((await deviceReport({ doc, bateria: 64 })).status === 200, 'bateria de volta');
 });
 
 await step('layout do KEY1 apagado: sem tela-botao1.png e botao1 = 0 (o KEY2 continua)', async () => {

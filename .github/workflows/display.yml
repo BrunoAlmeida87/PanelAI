@@ -104,7 +104,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.suporte.outputs.ok == 'true'
         with:
-          node-version: 22
+          node-version: 22 # igual ao .nvmrc (aqui o código é o da última publicação, que pode não ter o arquivo)
           cache: npm
 
       - name: Instalar dependências

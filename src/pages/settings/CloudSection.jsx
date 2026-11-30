@@ -55,13 +55,14 @@ export function CloudSection({ gate = false }) {
     if (r) setFound(r.household ?? null);
   };
 
-  // Sem a nuvem ativa, o Firebase só é carregado agora (ao abrir esta tela).
+  // Sem a nuvem ativa, o Firebase só é carregado agora (ao abrir esta tela): de propósito, uma vez só.
   useEffect(() => {
     if (c.configured && s.mode !== 'cloud' && s.mode !== 'demo') {
       api()
         .then((a) => a.initCloudUi())
         .catch((err) => setError(errorText(err)));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Usuário já logado, sem casa aberta: procura a casa ao abrir a tela.
@@ -69,7 +70,7 @@ export function CloudSection({ gate = false }) {
     if (s.mode !== 'cloud' && s.mode !== 'demo' && c.user?.verified && found === undefined) {
       run((a) => a.findMyHousehold()).then((h) => setFound(h ?? null));
     }
-  }, [s.mode, c.user?.email, c.user?.verified]);
+  }, [s.mode, c.user?.email, c.user?.verified, found]);
 
   return (
     <section class={`card card-pad form-section ${gate ? 'gate-card' : ''}`} style={gate ? undefined : 'margin-top:16px'} aria-labelledby="nuvem">

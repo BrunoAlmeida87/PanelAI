@@ -160,10 +160,11 @@ nova não conseguir iniciar, o ESP32 volta sozinho para a anterior. Em Configura
 a versão que está na tela.
 
 **Da versão 1.7 (ou mais antiga) para a 1.8.0: uma última vez pelo cabo.** Mesmo caminho do passo 8:
-**Instalar o programa na tela**, com o cabo USB. **Não precisa** marcar **Apagar o aparelho**. Ao
-reinstalar, o aparelho normalmente esquece o Wi-Fi e o endereço da imagem: o instalador pede o Wi-Fi de
-novo e depois é só colar o endereço (Configurações → Tela e-ink → **Copiar endereço**) na página do
-aparelho. Antes, publique as regras novas do Firestore (docs/FIREBASE.md, "Versão 1.8"), para a
+**Instalar o programa na tela**, com o cabo USB. **Não precisa** marcar **Apagar o aparelho**. Sem
+apagar, o aparelho pode **manter** o Wi-Fi e o endereço da imagem (foi o que aconteceu na tela da casa,
+em 30/11/2026): se o instalador não pedir o Wi-Fi e a tela voltar sozinha com o **% da bateria** no canto
+de baixo, já está pronto. Se ele esquecer, o instalador pede o Wi-Fi de novo e depois é só colar o
+endereço (Configurações → Tela e-ink → **Copiar endereço**) na página do aparelho. Antes, publique as regras novas do Firestore (docs/FIREBASE.md, "Versão 1.8"), para a
 bateria aparecer no app.
 
 ## Dia a dia
@@ -231,6 +232,12 @@ bateria aparecer no app.
   registro da tela; a tela só atualiza, então ninguém de fora consegue criar registros). Depois de
   **Trocar endereço**, abra essa página de novo. Com o App Check em "Aplicar", a tela não consegue
   mandar (o resto funciona igual).
+- **Esconder a bateria da tela** (programa 1.8.1, que chega sozinho): Configurações → Tela e-ink →
+  desligue **Mostrar a bateria no canto da tela**. Vale na próxima vez que a tela redesenhar (aperte o
+  KEY3 ou use **Atualizar a tela agora**). A tela continua mandando a bateria para o app.
+- **Aviso de bateria baixa**: quando a tela manda uma bateria **abaixo de 15%**, o app mostra uma janela
+  na frente de tudo para quem é da casa (em qualquer aparelho com o app aberto). **Entendi** fecha; neste
+  aparelho o aviso só volta depois de 24 horas, se continuar baixa, ou numa nova queda depois de carregar.
 - **Trocar o endereço** (se vazou): Configurações → Tela e-ink → **Trocar endereço**. O endereço antigo
   para de funcionar na próxima publicação. Depois, segure o KEY3 por 5 segundos e cole o
   novo endereço na página dele.
@@ -331,12 +338,12 @@ documentação da Seeed e no firmware do TRMNL: SPI CLK GPIO7 / MOSI GPIO9; tela
 RESET GPIO38, BUSY GPIO4 (invertido); botões KEY1 = D1 GPIO2, KEY2 = D2 GPIO3, KEY3 = D4 GPIO5 (o que acorda); bateria
 GPIO1 com o circuito ligado pelo GPIO6.
 
-Contrato do `config.json` (versão 3), lido pelo aparelho — mudar um campo exige mudar o firmware também
+Contrato do `config.json` (versão 4), lido pelo aparelho — mudar um campo exige mudar o firmware também
 (e subir `DEVICE_CONFIG_VERSION`):
 
 ```json
 {
-  "versao": 3,
+  "versao": 4,
   "gerado": 1764136020,
   "referencia": 1764136800,
   "horarios": ["06:00", "18:00"],
@@ -350,6 +357,7 @@ Contrato do `config.json` (versão 3), lido pelo aparelho — mudar um campo exi
   "botao_por": 600,
   "relatorio": "https://firestore.googleapis.com/v1/projects/<projeto>/databases/(default)/documents:commit",
   "relatorio_doc": "projects/<projeto>/databases/(default)/documents/households/<casa>/telaStatus/<código>",
+  "bateria_tela": 1,
   "largura": 800,
   "altura": 480
 }
@@ -363,8 +371,10 @@ redesenha quando muda); `conferir_cada`: de quanto em quanto tempo conferir pedi
 `botao1` / `botao2`: 1 = `tela-botao1.png` / `tela-botao2.png` publicada (o KEY1 / KEY2 mostra ela),
 0 = aquele botão só atualiza;
 `botao_por`: segundos que a tela do botão fica; `relatorio` e `relatorio_doc`: para onde a tela manda
-a bateria (vazio = não manda). A versão 1 não tinha `pedido`, `conferir_cada` nem `conferir`; a versão 2
-não tinha os campos do botão e da bateria. Programas antigos ignoram os campos novos.
+a bateria (vazio = não manda); `bateria_tela`: 1 = desenha a bateria no canto da tela, 0 = não desenha
+(sem o campo = desenha). A versão 1 não tinha `pedido`, `conferir_cada` nem `conferir`; a versão 2
+não tinha os campos do botão e da bateria; a versão 3 não tinha `bateria_tela`. Programas antigos ignoram
+os campos novos.
 
 Compilar e gravar o firmware sem o instalador (com o ESPHome no computador):
 
