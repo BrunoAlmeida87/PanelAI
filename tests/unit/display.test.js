@@ -74,6 +74,12 @@ describe('display: dados dos cards', () => {
     expect(d.meals('2026-11-16').find((m) => m.slot === 'almoco').entries.length).toBeGreaterThan(0);
     expect(d.shopping().map((i) => i.name)).toEqual(['Alface', 'Esponja', 'Leite']);
     expect(d.summary()).toMatchObject({ plannedTotal: 14 });
+    // Estoque: só grupos com itens, na ordem dos grupos; filtro por grupo (vazio = todos).
+    const stock = d.stock();
+    expect(stock.length).toBeGreaterThan(0);
+    expect(stock.every((g) => g.items.length > 0)).toBe(true);
+    expect(d.stock(['limpeza']).map((g) => g.id)).toEqual(stock.some((g) => g.id === 'limpeza') ? ['limpeza'] : []);
+    expect(d.stock([])).toEqual(stock);
     expect(d.tasksOn('2026-11-17').map((t) => t.title)).toContain('Levar roupas na lavanderia');
     expect(CARD_TYPES.length).toBeGreaterThanOrEqual(10);
   });

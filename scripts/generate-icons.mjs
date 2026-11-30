@@ -10,15 +10,18 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pub = path.join(root, 'public');
 
 const logo = await readFile(path.join(pub, 'logo.svg'), 'utf8');
-// Versão "maskable": fundo ocupando tudo e símbolo dentro da zona segura (80%).
-const maskable = logo
-  .replace('<rect width="512" height="512" rx="120" fill="#E7EFE8"/>', '<rect width="512" height="512" fill="#E7EFE8"/><g transform="translate(64 64) scale(.75)">')
-  .replace('</svg>', '</g></svg>');
+// O fundo do logo é o <rect id="fundo" … rx="112"> e o desenho fica em <g id="arte">.
+const FUNDO = /<rect id="fundo"[^>]*\/>/;
+if (!FUNDO.test(logo) || !logo.includes('<g id="arte">')) throw new Error('logo.svg mudou: ajuste o generate-icons.mjs');
+// Sem cantos arredondados (o sistema recorta do jeito dele).
+const square = logo.replace(FUNDO, (r) => r.replace(/ rx="[^"]*"/, ''));
+// Versão "maskable": fundo ocupando tudo e desenho dentro da zona segura (círculo de 80%).
+const maskable = square.replace('<g id="arte">', '<g id="arte" transform="translate(64 64) scale(.75)">');
 
 const targets = [
   { file: 'icon-192.png', svg: logo, size: 192, transparent: true },
   { file: 'icon-512.png', svg: logo, size: 512, transparent: true },
-  { file: 'apple-touch-icon.png', svg: logo.replace('rx="120"', 'rx="0"'), size: 180, transparent: false },
+  { file: 'apple-touch-icon.png', svg: square, size: 180, transparent: false },
   { file: 'icon-maskable-512.png', svg: maskable, size: 512, transparent: false },
 ];
 

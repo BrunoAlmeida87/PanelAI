@@ -169,7 +169,7 @@ function SignIn({ busy, run, afterLogin, gate }) {
       <p class="small muted" style="margin:0">
         {gate
           ? 'Só as pessoas da casa podem ver e alterar os dados. Entre com o e-mail que foi cadastrado na casa.'
-          : 'Entre com a sua conta para compartilhar cardápio, lista de compras e despensa com as pessoas da casa. Cada pessoa entra com o próprio e-mail e todos veem as mesmas informações, atualizadas na hora.'}
+          : 'Entre com a sua conta para compartilhar cardápio, lista de compras e estoque com as pessoas da casa. Cada pessoa entra com o próprio e-mail e todos veem as mesmas informações, atualizadas na hora.'}
       </p>
       <div class="toolbar">
         <button type="button" class="btn btn-primary" disabled={busy} onClick={() => run((a) => a.signInGoogle()).then(afterLogin)}>
