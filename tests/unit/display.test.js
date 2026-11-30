@@ -104,18 +104,26 @@ describe('display: dados dos cards', () => {
       },
     });
     const d = buildDisplayData(spy, now);
-    d.meals(d.today);
-    d.tasksOn(d.today);
-    d.overdue();
-    d.recentlyDone('24');
-    d.pending();
-    d.shopping();
-    d.pantryLow();
-    d.marmitas();
-    d.prep(d.today);
-    d.summary();
-    d.montessori();
-    d.calendar('2026-11-01', '2026-12-31');
+    const calls = {
+      meals: () => d.meals(d.today),
+      tasksOn: () => d.tasksOn(d.today),
+      overdue: () => d.overdue(),
+      recentlyDone: () => d.recentlyDone('24'),
+      pending: () => d.pending(),
+      shopping: () => d.shopping(),
+      stock: () => d.stock(),
+      pantryLow: () => d.pantryLow(),
+      marmitas: () => d.marmitas(),
+      prep: () => d.prep(d.today),
+      summary: () => d.summary(),
+      montessori: () => d.montessori(),
+      calendar: () => d.calendar('2026-11-01', '2026-12-31'),
+    };
+    for (const call of Object.values(calls)) call();
+    // Dado novo de card? Inclua a chamada acima (só ficam de fora os ajudantes que não leem o estado).
+    const helpers = ['dayOf', 'doneVisible', 'boughtVisible'];
+    const fns = Object.keys(d).filter((k) => typeof d[k] === 'function' && !helpers.includes(k));
+    expect(fns.filter((k) => !calls[k])).toEqual([]);
     const missing = [...read].filter((k) => !DISPLAY_STATE_KEYS.includes(k));
     expect(missing).toEqual([]);
   });
