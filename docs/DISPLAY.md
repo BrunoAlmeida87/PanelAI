@@ -173,7 +173,13 @@ bateria aparecer no app.
   passo 6). A imagem nova fica pronta em uns 3 minutos e a tela mostra na próxima conferência (até 10
   minutos depois, das 6h às 23h; fora desse horário, na primeira conferência a partir das 6h). Na
   hora mesmo: aperte o botão **KEY3** da lateral da placa (o mesmo que acordava o TRMNL); ele baixa a
-  imagem publicada mais recente.
+  imagem publicada mais recente. O KEY3 **não cria** imagem nova: mudou algo no app, espere o "Salvo",
+  peça **Atualizar a tela agora** e espere "Imagem nova publicada às …" antes de apertar.
+- **Como as comidas aparecem**: nos cards **Cardápio do dia** e **Cardápio da semana**, no editor do
+  Display → card → **Como mostrar as comidas**: juntas com "+" (como antes), **em frase** ("arroz, feijão
+  e salada"), **uma embaixo da outra com •**, **etiquetas** (cada comida num quadrinho) ou **primeira em
+  destaque** (o prato principal grande e o resto embaixo). O que foi escrito com "+" numa refeição só
+  também é separado. Layouts sugeridos novos: **Cardápio em lista** e **Hoje e amanhã**.
 - **Telas dos botões KEY1 e KEY2**: cada botão tem o seu layout. Na aba **Display**, abra o layout que
   você quer ver de vez em quando e escolha **⋯ → Mostrar no KEY1** (ou **no KEY2**). Apertando o botão,
   a tela mostra esse layout por 10 minutos (5, 10, 15 ou 30, em Configurações → Tela e-ink) e volta

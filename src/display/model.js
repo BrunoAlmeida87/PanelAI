@@ -190,6 +190,17 @@ export const MEAL_LABEL_STYLES = [
   { id: 'divider', label: 'Negrito com linha separando as refeições' },
   { id: 'plain', label: 'Discreto (como antes)' },
 ];
+/**
+ * Como mostrar as comidas de cada refeição (cards de cardápio). `plus` é o jeito antigo:
+ * cards salvos antes desta opção continuam iguais. Regras do texto em foods.js.
+ */
+export const FOOD_STYLES = [
+  { id: 'plus', label: 'Juntas com "+" (como antes)' },
+  { id: 'sentence', label: 'Em frase: arroz, feijão e salada' },
+  { id: 'list', label: 'Uma embaixo da outra, com •' },
+  { id: 'tags', label: 'Etiquetas: cada comida num quadrinho' },
+  { id: 'lead', label: 'Primeira em destaque, o resto embaixo' },
+];
 const DAY_CHOICES = [
   { id: 'today', label: 'Hoje' },
   { id: 'tomorrow', label: 'Amanhã' },
@@ -222,6 +233,7 @@ export const CARD_TYPES = [
       { key: 'showServings', label: 'Mostrar porções', type: 'toggle', default: false },
       { key: 'hideEmpty', label: 'Esconder refeições vazias', type: 'toggle', default: true },
       { key: 'labelStyle', label: 'Destaque do nome da refeição', type: 'select', default: 'underline', choices: MEAL_LABEL_STYLES },
+      { key: 'foodStyle', label: 'Como mostrar as comidas', type: 'select', default: 'plus', choices: FOOD_STYLES },
     ],
   },
   {
@@ -234,6 +246,7 @@ export const CARD_TYPES = [
       { key: 'days', label: 'Quantidade de dias', type: 'number', default: 7, min: 2, max: 7 },
       { key: 'slots', label: 'Refeições', type: 'multi', default: ['almoco', 'jantar'], choices: SLOT_CHOICES },
       { key: 'layout', label: 'Disposição', type: 'select', default: 'columns', choices: [{ id: 'columns', label: 'Colunas (dias lado a lado)' }, { id: 'rows', label: 'Linhas (um dia por linha)' }] },
+      { key: 'foodStyle', label: 'Como mostrar as comidas', type: 'select', default: 'plus', choices: FOOD_STYLES },
     ],
   },
   {
@@ -605,6 +618,24 @@ export const LAYOUT_PRESETS = [
     description: 'Letras grandes: data, refeições de hoje e um recado.',
     base: { cols: 12, rows: 8 },
     cards: [c('clock', 0, 0, 12, 2, { fontScale: 1.7 }), c('menuDay', 0, 2, 12, 4, { fontScale: 1.3, showTitle: false }), c('note', 0, 6, 12, 2)],
+  },
+  {
+    id: 'cardapio-lista',
+    name: 'Cardápio em lista',
+    description: 'Os próximos 5 dias com cada comida numa linha: fácil de ler de longe.',
+    base: { cols: 12, rows: 8 },
+    cards: [c('clock', 0, 0, 12, 1), c('menuWeek', 0, 1, 12, 7, { fontScale: 1.35, options: { days: 5, foodStyle: 'list' } })],
+  },
+  {
+    id: 'hoje-amanha',
+    name: 'Hoje e amanhã',
+    description: 'Refeições de hoje grandes, com o prato principal em destaque, e as de amanhã em etiquetas.',
+    base: { cols: 12, rows: 8 },
+    cards: [
+      c('clock', 0, 0, 12, 1),
+      c('menuDay', 0, 1, 7, 7, { fontScale: 1.5, options: { foodStyle: 'lead', labelStyle: 'band' } }),
+      c('menuDay', 7, 1, 5, 7, { title: 'Amanhã', fontScale: 1.15, options: { day: 'tomorrow', foodStyle: 'tags' } }),
+    ],
   },
   {
     id: 'calendario',
