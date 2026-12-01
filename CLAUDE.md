@@ -359,6 +359,15 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   item: em lista com colunas, o que sai acima aparece no pé da coluna anterior.
 - **Nome da refeição (1.8):** `menuDay.options.labelStyle` = `underline` (padrão: negrito e sublinhado),
   `band` (tarja preta), `divider` (linha entre refeições) ou `plain` (como antes).
+- **Como mostrar as comidas (1.9.4, 01/12/2026, pedido do dono: "com o + fica difícil de ler"):** opção
+  `foodStyle` nos cards `menuDay` e `menuWeek` (`FOOD_STYLES` em model.js): `plus` (padrão = jeito antigo; cards
+  salvos não mudam, sem dividir o texto), `sentence` ("A, b e c"), `list` (uma por linha com •; no cardápio do dia
+  vira colunas sozinha com `column-width`), `tags` (quadrinhos com borda de 2px) e `lead` (primeira grande + "com
+  b, c e d"). Regras puras em `src/display/foods.js` (`foodItems` separa cada refeição e o que tiver "+";
+  maiúscula/minúscula com `upperFirst`/`lowerFirst`, siglas ficam). Na semana, `list`/`tags`/`lead` põem o nome da
+  refeição numa linha e as comidas embaixo. Classes `food-main`/`food-rest` (não `.main`: o app já usa `.main`
+  em layout.css). Layouts sugeridos novos: **Cardápio em lista** (`cardapio-lista`) e **Hoje e amanhã**
+  (`hoje-amanha`). Conferido em imagens de 1 bit (limiar 150).
 - **Letras do display** (`layout.typography`, opcional; `normalizeTypography`/`typographyVars`/
   `typographyCheck` em `src/display/model.js`): `title` e `text` com `font` (6 fontes variáveis embutidas,
   `DISPLAY_FONTS`, importadas em `src/display/fonts.js` — o gerador no GitHub não tem fontes instaladas),

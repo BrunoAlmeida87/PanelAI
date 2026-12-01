@@ -6,6 +6,7 @@ import { cardType, colorMode, screenSize, typographyVars } from './model.js';
 import './fonts.js';
 import { shoppingCheckedFor } from './data.js';
 import { forecastView, formatMm } from './weather.js';
+import { foodItems, foodLead, foodSentence, upperFirst } from './foods.js';
 import { useForecast } from './useWeather.js';
 import { formatDayMonth, weekdayName, weekdayShort, addDays, weekStartOf, formatWeekRange, parseISODate } from '../utils/dates.js';
 import { formatAge, montessoriCategory } from '../models/montessori.js';
@@ -137,21 +138,48 @@ function Clock({ o, data }) {
   );
 }
 
+/**
+ * Comidas de uma refeição no jeito escolhido (opção foodStyle; FOOD_STYLES em model.js).
+ * `plus` (padrão e cards antigos) junta o texto como sempre foi, sem mexer em nada.
+ */
+function Foods({ entries, style = 'plus', servings = false }) {
+  if (!entries.length) return '—';
+  if (style === 'plus') return entries.map((e) => `${e.text}${servings && e.servings ? ` (${e.servings})` : ''}`).join(' + ');
+  const items = foodItems(entries, { servings });
+  if (!items.length) return '—';
+  if (style === 'sentence') return <span class="eink-foods sentence">{foodSentence(items)}</span>;
+  if (style === 'lead') {
+    const { lead, rest } = foodLead(items);
+    return (
+      <span class="eink-foods lead">
+        <span class="food-main">{lead}</span>
+        {rest && <span class="food-rest">{rest}</span>}
+      </span>
+    );
+  }
+  return (
+    <ul class={`eink-foods ${style === 'tags' ? 'tags' : 'list'}`}>
+      {items.map((t, i) => (
+        <li key={i}>{upperFirst(t)}</li>
+      ))}
+    </ul>
+  );
+}
+
 function MenuDay({ o, data }) {
   const date = data.dayOf(o.day);
   const slots = data.meals(date).filter((m) => (o.slots ?? []).includes(m.slot) && (!o.hideEmpty || m.entries.length));
   if (!slots.length) return <Empty>Nada planejado para {o.day === 'tomorrow' ? 'amanhã' : 'hoje'}.</Empty>;
+  const style = o.foodStyle ?? 'plus';
   return (
-    <dl class={`eink-meals label-${o.labelStyle ?? 'underline'}`}>
+    <dl class={`eink-meals label-${o.labelStyle ?? 'underline'} foods-${style}`}>
       {slots.map((m) => (
         <div key={m.slot} class="meal">
           <dt>
             <span>{m.label}</span>
           </dt>
           <dd>
-            {m.entries.length
-              ? m.entries.map((e) => `${e.text}${o.showServings && e.servings ? ` (${e.servings})` : ''}`).join(' + ')
-              : '—'}
+            <Foods entries={m.entries} style={style} servings={o.showServings} />
           </dd>
         </div>
       ))}
@@ -162,8 +190,11 @@ function MenuDay({ o, data }) {
 function MenuWeek({ o, data }) {
   const first = o.start === 'monday' ? weekStartOf(data.today) : data.today;
   const days = Array.from({ length: Math.max(2, Math.min(7, o.days ?? 7)) }, (_, i) => addDays(first, i));
+  const style = o.foodStyle ?? 'plus';
+  // Lista, etiquetas e destaque: o nome da refeição fica numa linha e as comidas embaixo.
+  const stacked = ['list', 'tags', 'lead'].includes(style);
   return (
-    <div class={`eink-week ${o.layout === 'rows' ? 'rows' : 'cols'}`} style={o.layout === 'rows' ? undefined : { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+    <div class={`eink-week ${o.layout === 'rows' ? 'rows' : 'cols'} foods-${style}`} style={o.layout === 'rows' ? undefined : { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
       {days.map((d) => {
         const meals = data.meals(d).filter((m) => (o.slots ?? []).includes(m.slot));
         return (
@@ -173,9 +204,9 @@ function MenuWeek({ o, data }) {
             </div>
             <div class="day-items">
               {meals.map((m) => (
-                <div key={m.slot} class="item">
-                  {(o.slots ?? []).length > 1 && <span class="lbl">{m.short}: </span>}
-                  {m.entries.length ? m.entries.map((e) => e.text).join(' + ') : '—'}
+                <div key={m.slot} class={`item ${stacked && m.entries.length ? 'stacked' : ''}`}>
+                  {(o.slots ?? []).length > 1 && <span class="lbl">{stacked && m.entries.length ? m.short : `${m.short}: `}</span>}
+                  <Foods entries={m.entries} style={style} />
                 </div>
               ))}
             </div>

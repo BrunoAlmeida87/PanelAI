@@ -182,6 +182,78 @@
   padding-top: 0.35em;
 }
 
+/* Como mostrar as comidas (opção foodStyle dos cards de cardápio; "plus" não usa nada daqui).
+   Tudo em preto puro e com bordas de 2px: a tela é de 1 bit, cinza vira pontilhado. */
+.eink-foods {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eink-foods.list li {
+  position: relative;
+  padding-left: 0.85em;
+  line-height: 1.2;
+}
+.eink-foods.list li + li {
+  margin-top: 0.12em;
+}
+.eink-foods.list li::before {
+  content: '•';
+  position: absolute;
+  left: 0.1em;
+  font-weight: 900;
+}
+.eink-foods.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28em;
+  margin-top: 0.08em;
+}
+.eink-foods.tags li {
+  border: 2px solid currentColor;
+  border-radius: 0.4em;
+  padding: 0.04em 0.42em 0.06em;
+  line-height: 1.2;
+}
+.eink-foods.lead .food-main {
+  display: block;
+  font-size: 1.12em;
+  line-height: 1.15;
+  font-weight: min(900, calc(var(--text-weight) + 300));
+}
+.eink-foods.lead .food-rest {
+  display: block;
+  font-size: 0.9em;
+  line-height: 1.2;
+  margin-top: 0.08em;
+  font-weight: var(--text-weight);
+}
+/* No cardápio do dia (card largo), a lista se divide em colunas sozinha quando cabe. */
+.eink-meals .eink-foods.list {
+  column-width: 9.5em;
+  column-gap: 1.2em;
+}
+.eink-meals .eink-foods.list li {
+  break-inside: avoid;
+}
+/* No cardápio do dia, a lista e as etiquetas usam o peso do texto (o negrito fica só no nome da refeição). */
+.eink-meals.foods-list dd,
+.eink-meals.foods-tags dd {
+  font-weight: min(900, calc(var(--text-weight) + 100));
+}
+.eink-meals.foods-tags .meal dt,
+.eink-meals.foods-list .meal dt {
+  margin-bottom: 0.18em;
+}
+/* Na semana: nome da refeição numa linha, comidas embaixo. */
+.eink-week .item.stacked + .item.stacked {
+  margin-top: 0.4em;
+}
+.eink-week .item.stacked .lbl {
+  display: block;
+  margin-bottom: 0.1em;
+}
+
 .eink-week {
   display: grid;
   gap: 0.35em;
