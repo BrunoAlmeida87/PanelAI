@@ -124,6 +124,19 @@ export function duplicateMeal(weekId, entryId, targets) {
   return saveWeek(duplicateEntry(getWeek(weekId), entryId, targets));
 }
 
+/**
+ * Copia uma refeição para outro dia/refeição da mesma semana (arrastar e soltar).
+ * Devolve a semana de antes (para "Desfazer"), ou null se não copiou nada.
+ */
+export function copyMealTo(weekId, entryId, toDate, toSlot) {
+  const before = getWeek(weekId);
+  const found = findEntry(before, entryId);
+  if (!found || (found.date === toDate && found.slot === toSlot)) return null;
+  if (found.entry.kind === 'text') rememberMealTexts([found.entry]);
+  saveWeek(duplicateEntry(before, entryId, [{ date: toDate, slot: toSlot }]));
+  return before;
+}
+
 /** Substitui uma refeição por outra(s), na mesma posição. */
 export function replaceMeal(weekId, date, slot, entryId, newDataList) {
   let w = getWeek(weekId);

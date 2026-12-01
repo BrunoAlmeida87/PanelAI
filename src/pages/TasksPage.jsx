@@ -31,6 +31,7 @@ import {
   deleteTask,
   deleteTemplate,
   ensureRecurringForWeek,
+  moveTaskToDate,
   postpone,
   resolveTaskPending,
   restoreTask,
@@ -54,6 +55,7 @@ import {
 } from '../models/tasks.js';
 import { Chip, EmptyState, Menu, Modal, Progress, Segmented, confirmDialog, toast } from '../components/ui.jsx';
 import { useIsPhone } from '../utils/hooks.js';
+import { useDragDrop } from '../utils/drag.js';
 import { addDays, formatDateTime, formatDayMonth, formatWeekRange, parseISODate, todayISO, weekDates, weekStartOf, weekdayIndex, weekdayName, weekdayShort, WEEKDAY_SHORT } from '../utils/dates.js';
 import { normalizeText } from '../utils/id.js';
 import { copyText, whatsappUrl } from '../services/share.js';
@@ -141,6 +143,18 @@ function TasksPage({ tabs = null }) {
   }, [tasks]);
 
   const listFor = (date) => tasksOn(tasks, date).filter((t) => matches(t, filter, person));
+
+  // Arrastar uma tarefa para outro dia muda o dia dela (não copia).
+  const drag = useDragDrop({
+    canDrop: (data, key) => key.slice(4) !== data.date,
+    onDrop: (data, key) => {
+      const date = key.slice(4);
+      const before = moveTaskToDate(data.id, date);
+      if (!before) return;
+      toast(`${data.title} foi para ${weekdayName(date)}`, { action: { label: 'Desfazer', onClick: () => restoreTask(before) } });
+    },
+  });
+  const dropClass = (key) => (drag.dragging ? (drag.over === key ? 'drop-zone drop-over' : 'drop-zone') : '');
 
   const shareText = () => {
     const lines = [`*Tarefas da semana* — ${formatWeekRange(weekId)}`];
@@ -257,7 +271,8 @@ function TasksPage({ tabs = null }) {
                   key={d}
                   type="button"
                   role="tab"
-                  class={d === today ? 'today' : ''}
+                  class={`${d === today ? 'today' : ''} ${dropClass(`dia|${d}`)}`}
+                  data-drop={`dia|${d}`}
                   aria-selected={d === day ? 'true' : 'false'}
                   aria-label={`${weekdayName(d)} ${formatDayMonth(d)}, ${done} de ${list.length} tarefas feitas`}
                   onClick={() => setDay(d)}
@@ -273,12 +288,12 @@ function TasksPage({ tabs = null }) {
               );
             })}
           </div>
-          <DayColumn date={day} today={today} list={listFor(day)} onAdd={() => setForm({ dates: [day] })} onOpen={setDetailId} single />
+          <DayColumn date={day} today={today} list={listFor(day)} onAdd={() => setForm({ dates: [day] })} onOpen={setDetailId} drag={drag} single />
         </>
       ) : (
         <div class="week-grid tasks-grid">
           {dates.map((d) => (
-            <DayColumn key={d} date={d} today={today} list={listFor(d)} onAdd={() => setForm({ dates: [d] })} onOpen={setDetailId} />
+            <DayColumn key={d} date={d} today={today} list={listFor(d)} onAdd={() => setForm({ dates: [d] })} onOpen={setDetailId} drag={drag} dropClass={dropClass(`dia|${d}`)} />
           ))}
         </div>
       )}
@@ -300,11 +315,15 @@ function TasksPage({ tabs = null }) {
   );
 }
 
-function DayColumn({ date, today, list, onAdd, onOpen, single = false }) {
+function DayColumn({ date, today, list, onAdd, onOpen, drag, dropClass = '', single = false }) {
   const active = list.filter((t) => t.status !== 'postponed');
   const done = active.filter((t) => t.status === 'done').length;
   return (
-    <section class={`day-card ${date === today ? 'today' : ''} ${date < today ? 'past' : ''}`} aria-label={`${weekdayName(date)} ${formatDayMonth(date)}`}>
+    <section
+      class={`day-card ${date === today ? 'today' : ''} ${date < today ? 'past' : ''} ${dropClass}`}
+      aria-label={`${weekdayName(date)} ${formatDayMonth(date)}`}
+      data-drop={single ? undefined : `dia|${date}`}
+    >
       <div class="day-head">
         <h3>{single ? weekdayName(date) : weekdayShort(date)}</h3>
         <span class="date">
@@ -317,7 +336,7 @@ function DayColumn({ date, today, list, onAdd, onOpen, single = false }) {
       </div>
       <div class="task-list">
         {list.length ? (
-          list.map((t) => <TaskRow key={t.id} task={t} onOpen={onOpen} />)
+          list.map((t) => <TaskRow key={t.id} task={t} onOpen={onOpen} drag={drag} />)
         ) : (
           <p class="small muted task-empty">
             <button type="button" class="link-btn" onClick={onAdd}>
@@ -330,11 +349,13 @@ function DayColumn({ date, today, list, onAdd, onOpen, single = false }) {
   );
 }
 
-function TaskRow({ task: t, onOpen }) {
+function TaskRow({ task: t, onOpen, drag }) {
   const done = t.status === 'done';
   const moved = t.movedFrom?.length ? t.movedFrom[t.movedFrom.length - 1] : null;
+  // Adiada fica no dia de origem como registro: não arrasta.
+  const dragProps = t.status === 'postponed' ? {} : { ...drag.dragProps({ id: t.id, date: t.date, title: t.title }, t.title), title: 'Toque para abrir. Arraste para outro dia.' };
   return (
-    <div class={`task-row ${t.status}`}>
+    <div class={`task-row ${t.status} ${drag.dragging?.id === t.id ? 'drag-src' : ''}`}>
       {t.status === 'postponed' ? (
         <span class="task-check postponed" aria-hidden="true">
           <CalendarClock size={16} />
@@ -350,7 +371,7 @@ function TaskRow({ task: t, onOpen }) {
           {done && <Check size={16} strokeWidth={3} />}
         </button>
       )}
-      <button type="button" class="task-main" onClick={() => onOpen(t.id)}>
+      <button type="button" class="task-main" {...dragProps} onClick={() => onOpen(t.id)}>
         <span class="task-title">{t.title}</span>
         <span class="task-meta">
           {t.status === 'postponed' && <span class="badge badge-outline">Adiada → {dayLabel(t.postponedTo)}</span>}
@@ -437,7 +458,7 @@ function TaskForm({ task = null, template = null, dates: initialDates = [], week
       open
       onClose={onClose}
       title={editing ? 'Editar tarefa' : 'Nova tarefa'}
-      subtitle={editing ? `${weekdayName(task.date)}, ${formatDayMonth(task.date)} — para mudar a data, use "Adiar".` : 'Fica salva para usar de novo depois.'}
+      subtitle={editing ? `${weekdayName(task.date)}, ${formatDayMonth(task.date)} — para mudar o dia, arraste a tarefa ou use "Adiar".` : 'Fica salva para usar de novo depois.'}
       footer={
         <>
           <button type="button" class="btn btn-ghost" onClick={onClose}>
@@ -764,6 +785,7 @@ function TaskDetail({ task: t, onClose, onEdit, onOpen }) {
                 <strong>{h.by}</strong> {EVENT_LABELS[h.type] ?? (h.type === 'deleted' ? 'excluiu' : h.type)}
                 {h.type === 'postponed' && h.to ? ` para ${dayLabel(h.to)}` : ''}
                 {h.type === 'moved' && h.from ? ` (de ${dayLabel(h.from)})` : ''}
+                {h.type === 'transferred' && h.from ? ` (de ${dayLabel(h.from)} para ${dayLabel(h.to)})` : ''}
                 {h.fields?.length ? ` (${h.fields.map((f) => ({ title: 'nome', category: 'categoria', assignee: 'responsável', notes: 'observações' })[f] ?? f).join(', ')})` : ''}
                 <span class="when"> · {formatDateTime(h.at)}</span>
                 {h.text && h.type !== 'comment' ? <span class="txt"> — “{h.text}”</span> : null}

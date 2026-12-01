@@ -26,6 +26,7 @@ import { useWeek } from './useWeekData.js';
 import {
   clearWeekMeals,
   copyFromWeek,
+  copyMealTo,
   restoreWeek,
   setWeekFavorite,
 } from '../storage/actions.js';
@@ -44,6 +45,7 @@ import {
   parseISODate,
 } from '../utils/dates.js';
 import { useIsPhone, usePref } from '../utils/hooks.js';
+import { useDragDrop } from '../utils/drag.js';
 import { Modal, Menu, Segmented, toast, confirmDialog, EmptyState } from '../components/ui.jsx';
 import { MealPicker } from './menu/MealPicker.jsx';
 import { EntryDetail } from './menu/EntryDetail.jsx';
@@ -70,6 +72,28 @@ export function MenuPage({ weekId }) {
   const [favoriteOpen, setFavoriteOpen] = useState(false);
 
   const balance = useMemo(() => balanceStats({ week, recipesById: s.recipes, marmitasById: s.marmitas }), [week, s.recipes, s.marmitas]);
+
+  // Arrastar uma refeição para outro dia/refeição copia (a original fica).
+  // Lugares: `slot|<data>|<refeição>` ou, no celular, um dia da barra `dia|<data>` (mesma refeição).
+  const dropTarget = (data, key) => {
+    const [kind, date, slot] = key.split('|');
+    return { date, slot: kind === 'dia' ? data.slot : slot };
+  };
+  const drag = useDragDrop({
+    canDrop: (data, key) => {
+      const t = dropTarget(data, key);
+      return t.date !== data.date || t.slot !== data.slot;
+    },
+    onDrop: (data, key) => {
+      const t = dropTarget(data, key);
+      const before = copyMealTo(weekId, data.entryId, t.date, t.slot);
+      if (!before) return;
+      const slotLabel = MEAL_SLOTS.find((m) => m.id === t.slot)?.label ?? '';
+      toast(`${data.label} copiado para ${weekdayName(t.date)} (${slotLabel.toLowerCase()})`, {
+        action: { label: 'Desfazer', onClick: () => restoreWeek(before) },
+      });
+    },
+  });
 
   const openAdd = (date, slot) => setPicker({ date, slot });
   const openEntry = (date, slot, entryId) => setDetail({ date, slot, entryId });
@@ -193,6 +217,7 @@ export function MenuPage({ weekId }) {
             onDay={setSelectedDay}
             onAdd={openAdd}
             onEntry={openEntry}
+            drag={drag}
           />
         ) : (
           <WeekList
@@ -208,7 +233,7 @@ export function MenuPage({ weekId }) {
       ) : (
         <div class="week-grid">
           {dates.map((d) => (
-            <DayCard key={d} date={d} week={week} today={today} onAdd={openAdd} onEntry={openEntry} />
+            <DayCard key={d} date={d} week={week} today={today} onAdd={openAdd} onEntry={openEntry} drag={drag} />
           ))}
         </div>
       )}
@@ -307,7 +332,10 @@ function BalanceCard({ balance, bare }) {
   return bare ? body : <section class="card card-pad indicator" aria-label="Equilíbrio alimentar">{body}</section>;
 }
 
-function EntryButton({ entry, date, slot, onEntry, large }) {
+/** Classes do lugar que aceita refeição arrastada. */
+const dropClass = (drag, key) => (drag.dragging ? (drag.over === key ? 'drop-zone drop-over' : 'drop-zone') : '');
+
+function EntryButton({ entry, date, slot, onEntry, large, drag }) {
   const s = useStore();
   const label = entryLabel(entry, { recipesById: s.recipes, marmitasById: s.marmitas });
   const Icon = ENTRY_ICON[entry.kind];
@@ -316,23 +344,26 @@ function EntryButton({ entry, date, slot, onEntry, large }) {
   if (recipe && (entry.servings ?? recipe.servings) !== s.settings.people) sub.push(`${entry.servings} porções`);
   if (entry.kind === 'marmita') sub.push(`${entry.servings ?? 1} porç.`);
   if (entry.note) sub.push(entry.note);
+  const name = label.replace(/^Marmita: /, '').replace(/^Fora: /, '');
   return (
     <button
       type="button"
-      class={`entry kind-${entry.kind} ${entry.done ? 'done' : ''}`}
+      {...drag.dragProps({ entryId: entry.id, date, slot, label: name }, name)}
+      title="Toque para abrir. Arraste para copiar em outro dia ou refeição."
+      class={`entry kind-${entry.kind} ${entry.done ? 'done' : ''} ${drag.dragging?.entryId === entry.id ? 'drag-src' : ''}`}
       onClick={() => onEntry(date, slot, entry.id)}
       aria-label={`${label}${entry.done ? ' (preparada)' : ''}. Abrir opções`}
     >
       {entry.done ? <CheckCircle2 size={large ? 18 : 14} class="e-icon" color="#52765D" /> : Icon ? <Icon size={large ? 18 : 14} class="e-icon" /> : null}
       <span class="e-main">
-        <span class="e-name">{label.replace(/^Marmita: /, '').replace(/^Fora: /, '')}</span>
+        <span class="e-name">{name}</span>
         {sub.length > 0 && <span class="e-sub">{sub.join(' · ')}</span>}
       </span>
     </button>
   );
 }
 
-function DayCard({ date, week, today, onAdd, onEntry }) {
+function DayCard({ date, week, today, onAdd, onEntry, drag }) {
   const isToday = date === today;
   return (
     <section class={`day-card ${isToday ? 'today' : ''} ${date < today ? 'past' : ''}`} aria-label={`${weekdayName(date)} ${formatDayMonth(date)}`}>
@@ -343,11 +374,11 @@ function DayCard({ date, week, today, onAdd, onEntry }) {
       {MEAL_SLOTS.map((slot) => {
         const entries = week.meals?.[date]?.[slot.id] ?? [];
         return (
-          <div class="slot" key={slot.id}>
+          <div class={`slot ${dropClass(drag, `slot|${date}|${slot.id}`)}`} key={slot.id} data-drop={`slot|${date}|${slot.id}`}>
             <div class="slot-label">{slot.label}</div>
             <div class="slot-entries">
               {entries.map((e) => (
-                <EntryButton key={e.id} entry={e} date={date} slot={slot.id} onEntry={onEntry} />
+                <EntryButton key={e.id} entry={e} date={date} slot={slot.id} onEntry={onEntry} drag={drag} />
               ))}
             </div>
             <button
@@ -365,7 +396,7 @@ function DayCard({ date, week, today, onAdd, onEntry }) {
   );
 }
 
-function DayView({ week, dates, day, today, onDay, onAdd, onEntry }) {
+function DayView({ week, dates, day, today, onDay, onAdd, onEntry, drag }) {
   const touch = useRef(null);
   const idx = dates.indexOf(day);
   const go = (n) => {
@@ -382,7 +413,8 @@ function DayView({ week, dates, day, today, onDay, onAdd, onEntry }) {
               key={d}
               type="button"
               role="tab"
-              class={d === today ? 'today' : ''}
+              class={`${d === today ? 'today' : ''} ${dropClass(drag, `dia|${d}`)}`}
+              data-drop={`dia|${d}`}
               aria-selected={d === day ? 'true' : 'false'}
               aria-label={`${weekdayName(d)} ${formatDayMonth(d)}, ${filled.filter(Boolean).length} de 4 refeições`}
               onClick={() => onDay(d)}
@@ -429,11 +461,11 @@ function DayView({ week, dates, day, today, onDay, onAdd, onEntry }) {
         {MEAL_SLOTS.map((slot) => {
           const entries = week.meals?.[day]?.[slot.id] ?? [];
           return (
-            <section class="slot-card" key={slot.id} aria-label={slot.label}>
+            <section class={`slot-card ${dropClass(drag, `slot|${day}|${slot.id}`)}`} key={slot.id} aria-label={slot.label} data-drop={`slot|${day}|${slot.id}`}>
               <div class="slot-label">{slot.label}</div>
               <div class="slot-entries">
                 {entries.map((e) => (
-                  <EntryButton key={e.id} entry={e} date={day} slot={slot.id} onEntry={onEntry} large />
+                  <EntryButton key={e.id} entry={e} date={day} slot={slot.id} onEntry={onEntry} drag={drag} large />
                 ))}
               </div>
               <button type="button" class="add-slot" onClick={() => onAdd(day, slot.id)}>

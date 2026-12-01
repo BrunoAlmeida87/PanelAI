@@ -17,6 +17,7 @@ import {
   recurringId,
   resolvePending,
   setDone,
+  transferTask,
 } from '../models/tasks.js';
 import { addDays, todayISO, weekDates, weekStartOf } from '../utils/dates.js';
 
@@ -130,6 +131,16 @@ export function postpone(id, newDate, reason) {
   const { original, moved } = postponeTask(t, newDate, reason, currentActor());
   saveTasks([original, moved]);
   return moved;
+}
+
+/** Muda a tarefa de dia (arrastar e soltar). Devolve a tarefa de antes, para "Desfazer". */
+export function moveTaskToDate(id, newDate) {
+  const t = getTask(id);
+  if (!t) return null;
+  const next = transferTask(t, newDate, currentActor());
+  if (next === t) return null;
+  saveTasks([next]);
+  return t;
 }
 
 /**

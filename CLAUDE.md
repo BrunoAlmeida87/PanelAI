@@ -257,6 +257,18 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   display (`isBelowMin`, `prepTasks`). O catálogo de receitas/ingredientes de exemplo virou dado de teste
   (`tests/unit/dados/`).
 
+## Arrastar e soltar (30/11/2026, pedido do dono)
+
+- **Cardápio:** arrastar uma refeição para outro dia/refeição **copia** (a original fica): `copyMealTo`
+  (`actions.js`, usa `duplicateEntry`), toast com Desfazer. No celular solta-se num dia da barra (vai para a
+  mesma refeição) ou noutra refeição do dia aberto.
+- **Tarefas:** arrastar para outro dia **transfere** (não copia e, diferente de "Adiar", não deixa a original
+  como adiada): regra pura `transferTask` (`models/tasks.js`, evento `transferred` "mudou o dia"), ação
+  `moveTaskToDate`. Tarefa adiada não arrasta. Fixa transferida não volta no dia original (o id continua existindo).
+- Feito com eventos de ponteiro em `src/utils/drag.js` (`useDragDrop`; lugares com `data-drop`), porque o
+  arrastar nativo não funciona no toque do Android: mouse arrasta ao mover, dedo precisa **segurar ~0,4 s**
+  (mexer antes disso rola a página). Teste de tela 1b (toque de verdade via CDP).
+
 ## Cardápio escrito à mão
 
 - Refeição escrita à mão = entrada `kind: 'text'`; fora de casa = `kind: 'out'`.

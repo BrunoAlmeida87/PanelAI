@@ -14,6 +14,7 @@ import {
   resolvePending,
   setDone,
   tasksOn,
+  transferTask,
   weekSummary,
   overdueTasks,
 } from '../../src/models/tasks.js';
@@ -159,5 +160,33 @@ describe('backup com tarefas', () => {
     const r = validateBackup(backup);
     expect(r.ok).toBe(true);
     expect(r.data.tasks).toEqual({});
+  });
+});
+
+describe('tarefas: transferir de dia (arrastar)', () => {
+  it('muda só a data da mesma tarefa e registra de onde para onde', () => {
+    const t = setDone(newTask({ title: 'Lavar roupa', date: '2026-11-17' }, bruno, t0), true, bruno, t0);
+    const m = transferTask(t, '2026-11-19', ana, t0);
+    expect(m.id).toBe(t.id);
+    expect(m.date).toBe('2026-11-19');
+    expect(m.status).toBe('done');
+    expect(m.movedFrom).toEqual([]);
+    expect(m.history.at(-1)).toMatchObject({ type: 'transferred', by: 'Ana', from: '2026-11-17', to: '2026-11-19' });
+  });
+
+  it('mesma data ou tarefa adiada não mudam; data inválida dá erro', () => {
+    const t = newTask({ title: 'Pagar luz', date: '2026-11-17' }, bruno, t0);
+    expect(transferTask(t, '2026-11-17', bruno, t0)).toBe(t);
+    const { original } = postponeTask(t, '2026-11-18', '', bruno, t0);
+    expect(transferTask(original, '2026-11-20', bruno, t0)).toBe(original);
+    expect(() => transferTask(t, 'amanhã', bruno, t0)).toThrow();
+  });
+
+  it('tarefa fixa transferida não volta no dia original', () => {
+    const tpl = newTemplate({ title: 'Lixo', repeat: { kind: 'weekly', weekdays: [2] }, startDate: '2026-11-17' }, bruno, t0);
+    const fixa = missingRecurring({ templates: [tpl], dates: ['2026-11-17'], tasksById: {}, today: '2026-11-16', actor: bruno, now: t0 })[0];
+    const moved = transferTask(fixa, '2026-11-18', bruno, t0);
+    const again = missingRecurring({ templates: [tpl], dates: ['2026-11-17'], tasksById: { [moved.id]: moved }, today: '2026-11-16', actor: bruno, now: t0 });
+    expect(again).toEqual([]);
   });
 });
