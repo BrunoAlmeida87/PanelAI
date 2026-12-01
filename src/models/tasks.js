@@ -43,6 +43,7 @@ export const EVENT_LABELS = {
   comment: 'deixou um recado',
   postponed: 'adiou',
   moved: 'trouxe de outra data',
+  transferred: 'mudou o dia',
   generated: 'criou (tarefa fixa)',
 };
 
@@ -171,6 +172,17 @@ export function postponeTask(task, newDate, reason, actor, now) {
     history: [...(task.history ?? []), ev],
   };
   return { original, moved };
+}
+
+/**
+ * Transfere a tarefa para outro dia (arrastar e soltar): diferente de "Adiar", não
+ * deixa a original marcada como adiada — a mesma tarefa só muda de data, e o
+ * histórico guarda de que dia para que dia. Tarefa adiada (encerrada) não muda.
+ */
+export function transferTask(task, newDate, actor, now) {
+  if (!isValidISODate(newDate)) throw new Error('Data inválida.');
+  if (task.status === 'postponed' || newDate === task.date) return task;
+  return withEvent(task, 'transferred', actor, now, { from: task.date, to: newDate }, { date: newDate });
 }
 
 /** Data de origem (a primeira) de uma tarefa que foi adiada. */

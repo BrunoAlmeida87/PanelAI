@@ -52,6 +52,28 @@ async function startServer() {
   throw new Error('Servidor de preview não iniciou');
 }
 
+/** Arrasta `from` até `to`: com o mouse, ou segurando o dedo (toque de verdade, via CDP). */
+async function dragTo(page, from, to, touch) {
+  const a = await from.boundingBox();
+  const b = await to.boundingBox();
+  const [ax, ay, bx, by] = [a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2];
+  const at = (i) => [ax + ((bx - ax) * i) / 10, ay + ((by - ay) * i) / 10];
+  if (!touch) {
+    await page.mouse.move(ax, ay);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(...at(i));
+    await page.mouse.up();
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
+  await send('touchStart', [[ax, ay]]);
+  await page.waitForTimeout(600); // segurar o dedo
+  for (let i = 1; i <= 10; i++) await send('touchMove', [at(i)]);
+  await send('touchEnd', []);
+  await cdp.detach();
+}
+
 async function overflowX(page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
@@ -99,6 +121,60 @@ async function flows(browser, label, opts) {
     await page.getByRole('button', { name: new RegExp(`^${RECIPE}`) }).first().waitFor();
     // Receitas sumiram do menu.
     assert((await page.getByRole('link', { name: /Receitas/ }).count()) === 0, 'Receitas ainda no menu');
+  });
+
+  await step(`[${label}] 1b. arrastar refeição copia para outro dia; arrastar tarefa muda o dia`, async () => {
+    // Cardápio: a comida do jantar de domingo arrastada para o jantar (ou o dia, no celular) de sábado.
+    await page.goto(`${BASE}#/cardapio`);
+    const src = page.locator('.entry', { hasText: RECIPE }).first();
+    const from = await src.evaluate((el) => el.closest('[data-drop]').getAttribute('data-drop'));
+    const sunday = from.split('|')[1];
+    const saturday = await page.evaluate((d) => {
+      const x = new Date(`${d}T12:00:00`);
+      x.setDate(x.getDate() - 1);
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    }, sunday);
+    const target = page.locator(mobile ? `[data-drop="dia|${saturday}"]` : `[data-drop="slot|${saturday}|jantar"]`);
+    await dragTo(page, src, target, mobile);
+    await page.getByText(new RegExp(`${RECIPE} copiado para Sábado \\(jantar\\)`)).waitFor();
+    // O clique de soltar não abre a refeição.
+    assert((await page.getByRole('dialog').count()) === 0, 'abriu o detalhe ao soltar');
+    if (mobile) await page.getByRole('tab', { name: /^Sábado/ }).click();
+    const copied = page.locator(mobile ? '.slot-card' : `[data-drop="slot|${saturday}|jantar"]`, { hasText: RECIPE });
+    await copied.first().waitFor();
+    const nSunday = async () => {
+      if (mobile) await page.getByRole('tab', { name: /^Domingo/ }).click();
+      return page.locator(`[data-drop="slot|${sunday}|jantar"] .entry`, { hasText: RECIPE }).count();
+    };
+    assert((await nSunday()) === 1, 'a original saiu do domingo');
+    await shot('arrastar-cardapio');
+    await page.getByRole('button', { name: 'Desfazer' }).last().click();
+    if (mobile) await page.getByRole('tab', { name: /^Sábado/ }).click();
+    await page.waitForFunction((d) => !document.querySelector(`[data-drop="slot|${d}|jantar"] .entry`), saturday);
+
+    // Tarefas: criada na segunda, arrastada para a quarta (sai da segunda).
+    await page.goto(`${BASE}#/tarefas`);
+    if (mobile) await page.getByRole('tab', { name: /^Segunda/ }).click();
+    await page.getByRole('button', { name: 'Nova tarefa em Segunda' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Tarefa', { exact: true }).fill('Arrastar teste');
+    await dialog.getByRole('button', { name: 'Criar tarefa' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    const task = page.locator('.task-main', { hasText: 'Arrastar teste' });
+    const wednesday = page.locator(mobile ? '.day-strip [role="tab"]' : '.tasks-grid > .day-card').nth(2);
+    await dragTo(page, task, wednesday, mobile);
+    await page.getByText('Arrastar teste foi para Quarta').waitFor();
+    assert((await page.getByRole('dialog').count()) === 0, 'abriu a tarefa ao soltar');
+    assert((await task.count()) === 0 || !mobile, 'continua na segunda (celular)');
+    if (mobile) await page.getByRole('tab', { name: /^Quarta/ }).click();
+    const col = mobile ? page.locator('.day-card').first() : page.locator('.tasks-grid > .day-card').nth(2);
+    await col.locator('.task-main', { hasText: 'Arrastar teste' }).waitFor();
+    if (!mobile) assert((await page.locator('.tasks-grid > .day-card').nth(0).getByText('Arrastar teste').count()) === 0, 'continua na segunda');
+    await page.locator('.task-main', { hasText: 'Arrastar teste' }).click();
+    await page.getByRole('dialog').getByText(/Histórico de alterações/).click();
+    await page.getByRole('dialog').getByText(/mudou o dia \(de Seg .* para Qua /).first().waitFor();
+    await page.keyboard.press('Escape');
+    return 'cardápio copia (com Desfazer) e tarefa muda de dia';
   });
 
   await step(`[${label}] 3b. comida escrita vira sugestão e sai pela lixeira`, async () => {
