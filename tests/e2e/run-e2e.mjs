@@ -639,12 +639,28 @@ async function flows(browser, label, opts) {
     const item = page.getByRole('figure', { name: 'Foto da casa' });
     await item.waitFor();
     await shot('imagens');
-    // Layout do display cheio: oferece um layout novo só com a imagem.
+    // "Pôr no display": escolhe onde (layout do display cheio = toca num card, que vira a imagem
+    // no mesmo lugar e tamanho).
     await item.getByRole('button', { name: 'Pôr no display' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Criar layout com a imagem' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Onde mostrar a imagem?' });
+    await dlg.waitFor();
+    await shot('imagens-onde');
+    const target = dlg.locator('.place-map button').last();
+    const before = (await target.getAttribute('aria-label')).replace(/^Trocar (.*) por esta imagem$/, '$1');
+    await target.click();
     await page.getByRole('tab', { name: 'Layouts' }).waitFor();
     const id = await page.evaluate(() => new URLSearchParams(location.hash.split('?')[1]).get('id'));
-    assert(id, 'não abriu o layout novo');
+    assert(id, 'não abriu o editor do layout');
+    // No editor, o card "Imagem" muda de tamanho como os outros e a imagem se ajusta ao card.
+    await page.getByRole('button', { name: 'Editar Imagem' }).click();
+    const canvasW = () => page.locator('.display-stage .eink-photo canvas').evaluate((c) => c.width);
+    await page.waitForFunction(() => (document.querySelector('.display-stage .eink-photo canvas')?.width ?? 0) > 10);
+    const w0 = await canvasW();
+    const insp = page.locator('.display-inspector');
+    const wide = await insp.getByRole('group', { name: 'Largura', exact: true }).getByRole('textbox').inputValue().catch(() => '');
+    await insp.getByRole('button', { name: Number(wide) > 1 ? 'Diminuir Largura' : 'Aumentar Largura', exact: true }).click();
+    await page.waitForFunction((w) => document.querySelector('.display-stage .eink-photo canvas')?.width !== w, w0, { timeout: 5000 });
+    const w1 = await canvasW();
     // A tela pronta (como o gerador vê): o card desenha só preto e branco.
     await page.goto(`${BASE}#/display/tela?exato=1&id=${id}`);
     await page.locator('.display-fullscreen[data-pronto="1"]').waitFor({ state: 'attached' });
@@ -659,7 +675,7 @@ async function flows(browser, label, opts) {
       }
       return { w: c.width, h: c.height, gray, black: black / (d.length / 4) };
     });
-    assert(px.w > 700 && px.gray === 0 && px.black > 0.1 && px.black < 0.9, `imagem na tela: ${JSON.stringify(px)}`);
+    assert(px.w > 50 && px.gray === 0 && px.black > 0.1 && px.black < 0.9, `imagem na tela: ${JSON.stringify(px)}`);
     // Apagar a imagem: o card avisa; Desfazer traz de volta.
     await page.goto(`${BASE}#/display/imagens`);
     await page.getByRole('figure', { name: 'Foto da casa' }).getByText('Em 1 card').waitFor();
@@ -668,12 +684,12 @@ async function flows(browser, label, opts) {
     await page.getByRole('figure', { name: 'Foto da casa' }).waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Desfazer' }).last().click();
     await page.getByRole('figure', { name: 'Foto da casa' }).waitFor();
-    // Limpa: tira o layout criado.
+    // Limpa: o card volta a ser o que era.
     await page.goto(`${BASE}#/display?id=${id}`);
-    await page.getByRole('button', { name: 'Mais opções do layout' }).click();
-    await page.getByRole('menuitem', { name: 'Excluir layout' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
-    return `${px.w}×${px.h} em preto e branco (${Math.round(px.black * 100)}% preto)`;
+    const swap = page.getByLabel('Trocar Imagem por');
+    const opt = swap.locator('option', { hasText: before });
+    if (await opt.count()) await swap.selectOption({ label: await opt.first().textContent() });
+    return `no lugar de "${before}"; ${px.w}×${px.h} em preto e branco (${Math.round(px.black * 100)}% preto); largura no editor ${w0} → ${w1}`;
   });
 
   await step(`[${label}] 14c. letras da tela: fonte, peso, aviso e prévia fiel`, async () => {
