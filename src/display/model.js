@@ -5,7 +5,7 @@
 // ocupa um retângulo da grade: { x, y, w, h } em células.
 
 import { uid } from '../utils/id.js';
-import { ITEM_GROUPS } from '../models/items.js';
+import { itemGroups } from '../models/items.js';
 
 export const DISPLAY_MODELS = [
   { id: '7in5', label: '7,5" — 800 × 480 (kit TRMNL DIY, Waveshare, reTerminal E1001)', w: 800, h: 480 },
@@ -347,7 +347,18 @@ export const CARD_TYPES = [
     size: { w: 6, h: 4 },
     options: [
       // Nenhum grupo marcado = todos.
-      { key: 'groups', label: 'Grupos', type: 'multi', default: ITEM_GROUPS.map((g) => g.id), choices: ITEM_GROUPS.map((g) => ({ id: g.id, label: g.label })) },
+      // Lidos na hora (getters): incluem os grupos criados pela casa.
+      {
+        key: 'groups',
+        label: 'Grupos',
+        type: 'multi',
+        get default() {
+          return itemGroups().map((g) => g.id);
+        },
+        get choices() {
+          return itemGroups().map((g) => ({ id: g.id, label: g.label }));
+        },
+      },
       {
         key: 'style',
         label: 'Disposição',

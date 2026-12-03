@@ -10,6 +10,7 @@
 // Item que não está nem no estoque nem na lista (nem riscado como comprado) é apagado.
 
 import { normalizeText, uid } from '../utils/id.js';
+import { CUSTOM_CATEGORY_COLORS, currentCustomCategories, sanitizeCustomCategories } from './constants.js';
 
 /** Grupos do estoque e da lista de compras, na ordem em que aparecem. */
 export const ITEM_GROUPS = [
@@ -25,7 +26,72 @@ export const ITEM_GROUPS = [
   { id: 'outros', label: 'Outros', color: '#A3A6A2' },
 ];
 export const ITEM_GROUP_IDS = ITEM_GROUPS.map((g) => g.id);
-export const itemGroupLabel = (id) => ITEM_GROUPS.find((g) => g.id === id)?.label ?? 'Outros';
+
+// ---------- Grupos criados pela casa ----------
+// Ficam em settings.customCategories ([{ id: 'c-…', label, color }]), o mesmo lugar das
+// categorias do antigo Mercado do mês: vão para a nuvem e para o backup, e uma categoria
+// criada lá volta a aparecer aqui. O store avisa constants.js quando as configurações mudam;
+// as funções abaixo usam essa lista quando ninguém passa outra (os testes passam).
+export const MAX_GROUP_NAME = 30;
+
+/**
+ * Todos os grupos, na ordem da tela: os fixos, os criados pela casa (na ordem em que foram
+ * criados) e "Outros" sempre no fim. Os criados têm `custom: true`.
+ */
+export function itemGroups(custom = currentCustomCategories()) {
+  const extra = sanitizeCustomCategories(custom).filter((c) => !ITEM_GROUP_IDS.includes(c.id));
+  return [...ITEM_GROUPS.slice(0, -1), ...extra, ITEM_GROUPS[ITEM_GROUPS.length - 1]];
+}
+export const itemGroupLabel = (id, groups = itemGroups()) => groups.find((g) => g.id === id)?.label ?? 'Outros';
+const groupIds = (groups) => groups.map((g) => g.id);
+
+/** Grupo com o mesmo nome (sem ligar para acento e maiúscula), entre todos. */
+export function findGroupByName(name, groups = itemGroups()) {
+  const key = normalizeText(String(name ?? '').replace(/\s+/g, ' ').trim());
+  return key ? (groups.find((g) => normalizeText(g.label) === key) ?? null) : null;
+}
+
+/**
+ * Cria um grupo. Devolve { list: nova lista de grupos da casa, group } ou { error }.
+ * `custom` = settings.customCategories como está.
+ */
+export function addItemGroup(custom, name) {
+  const label = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_GROUP_NAME);
+  if (!label) return { error: 'Escreva o nome do grupo.' };
+  const same = findGroupByName(label, itemGroups(custom));
+  if (same) return { error: `Já existe o grupo ${same.label}.` };
+  const list = sanitizeCustomCategories(custom);
+  const used = new Set(list.map((c) => c.color));
+  const color = CUSTOM_CATEGORY_COLORS.find((c) => !used.has(c)) ?? CUSTOM_CATEGORY_COLORS[list.length % CUSTOM_CATEGORY_COLORS.length];
+  // Formato que sanitizeCustomCategories aceita: "c-" + letras minúsculas e números.
+  const group = { id: `c-${uid('g').slice(2).toLowerCase().replace(/[^a-z0-9]/g, '')}`.slice(0, 42), label, color };
+  return { list: [...list.map(({ id, label: l, color: c }) => ({ id, label: l, color: c })), group], group };
+}
+
+/** Muda o nome de um grupo da casa. Devolve { list } ou { error }. */
+export function renameItemGroup(custom, id, name) {
+  const label = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_GROUP_NAME);
+  if (!label) return { error: 'Escreva o nome do grupo.' };
+  const same = findGroupByName(label, itemGroups(custom));
+  if (same && same.id !== id) return { error: `Já existe o grupo ${same.label}.` };
+  const list = sanitizeCustomCategories(custom).map(({ id: i, label: l, color }) => ({ id: i, label: i === id ? label : l, color }));
+  return { list };
+}
+
+/**
+ * Apaga um grupo da casa. Os itens dele vão para "Outros".
+ * Devolve { list, moved: itens alterados }.
+ */
+export function removeItemGroup(custom, items, id, actor, now = new Date()) {
+  const list = sanitizeCustomCategories(custom)
+    .filter((c) => c.id !== id)
+    .map(({ id: i, label, color }) => ({ id: i, label, color }));
+  const moved = Object.values(items ?? {})
+    .filter((i) => i.group === id)
+    .map((i) => stamp({ ...i, group: 'outros' }, actor, now));
+  return { list, moved };
+}
+
 export const MAX_NAME = 60;
 
 /** Nome limpo (espaços sobrando somem); vazio = null. */
@@ -35,11 +101,11 @@ export function cleanItemName(name) {
 }
 
 /** Registro num formato seguro. */
-export function normalizeItem(i) {
+export function normalizeItem(i, groups = itemGroups()) {
   return {
     ...i,
     name: cleanItemName(i?.name) ?? 'Item',
-    group: ITEM_GROUP_IDS.includes(i?.group) ? i.group : 'outros',
+    group: groupIds(groups).includes(i?.group) ? i.group : 'outros',
     inStock: !!i?.inStock,
     toBuy: !!i?.toBuy,
     boughtAt: typeof i?.boughtAt === 'string' && i.boughtAt ? i.boughtAt : null,
@@ -56,7 +122,7 @@ export function findItemByName(items, name) {
 const stamp = (item, actor, now) => ({ ...item, updatedAt: now.toISOString(), updatedBy: actor?.name ?? '' });
 
 function newItem(name, group, actor, now) {
-  return stamp({ id: uid('item'), name, group: ITEM_GROUP_IDS.includes(group) ? group : 'outros', inStock: false, toBuy: false, boughtAt: null, createdAt: now.toISOString() }, actor, now);
+  return stamp({ id: uid('item'), name, group: groupIds(itemGroups()).includes(group) ? group : 'outros', inStock: false, toBuy: false, boughtAt: null, createdAt: now.toISOString() }, actor, now);
 }
 
 /**
@@ -123,19 +189,19 @@ export function emptyStock(items, actor, now = new Date()) {
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR');
 
-/** Estoque agrupado: [{ ...grupo, items }] na ordem de ITEM_GROUPS (grupos vazios também). */
-export function stockBoard(items) {
-  const list = Object.values(items ?? {}).map(normalizeItem).filter((i) => i.inStock);
-  return ITEM_GROUPS.map((g) => ({ ...g, items: list.filter((i) => i.group === g.id).sort(byName) }));
+/** Estoque agrupado: [{ ...grupo, items }] na ordem de itemGroups() (grupos vazios também). */
+export function stockBoard(items, groups = itemGroups()) {
+  const list = Object.values(items ?? {}).map((i) => normalizeItem(i, groups)).filter((i) => i.inStock);
+  return groups.map((g) => ({ ...g, items: list.filter((i) => i.group === g.id).sort(byName) }));
 }
 
 /**
  * Lista de compras agrupada: [{ ...grupo, items }] só com os grupos que têm algo.
  * Em cada grupo, o que falta comprar primeiro; os comprados (riscados) no fim.
  */
-export function shoppingBoard(items) {
-  const list = Object.values(items ?? {}).map(normalizeItem).filter((i) => i.toBuy || i.boughtAt);
-  return ITEM_GROUPS.map((g) => {
+export function shoppingBoard(items, groups = itemGroups()) {
+  const list = Object.values(items ?? {}).map((i) => normalizeItem(i, groups)).filter((i) => i.toBuy || i.boughtAt);
+  return groups.map((g) => {
     const mine = list.filter((i) => i.group === g.id);
     return { ...g, items: [...mine.filter((i) => i.toBuy).sort(byName), ...mine.filter((i) => !i.toBuy).sort(byName)] };
   }).filter((g) => g.items.length);
@@ -145,9 +211,9 @@ export function shoppingBoard(items) {
 export const toBuyCount = (items) => Object.values(items ?? {}).filter((i) => i.toBuy).length;
 
 /** Texto da lista de compras para mandar no WhatsApp ou copiar. */
-export function shoppingText(items) {
+export function shoppingText(items, groups = itemGroups()) {
   const lines = ['*Lista de compras*'];
-  for (const g of shoppingBoard(items)) {
+  for (const g of shoppingBoard(items, groups)) {
     const missing = g.items.filter((i) => i.toBuy);
     if (!missing.length) continue;
     lines.push('', `*${g.label}*`, ...missing.map((i) => `☐ ${i.name}`));

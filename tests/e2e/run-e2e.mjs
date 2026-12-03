@@ -273,10 +273,40 @@ async function flows(browser, label, opts) {
     assert(!(await page.getByRole('button', { name: /acabou$/ }).count()), 'estoque não zerou');
     await page.getByRole('button', { name: 'Desfazer' }).last().click();
     await page.getByRole('region', { name: 'Limpeza' }).getByRole('button', { name: 'Editar Sabão de coco E2E' }).waitFor();
+    // Grupo criado pela casa: aparece no estoque (antes de Outros) e na lista de compras.
+    await page.getByLabel('Nome do novo grupo').fill('Pet E2E');
+    await page.getByRole('button', { name: 'Criar grupo' }).click();
+    const pet = page.getByRole('region', { name: 'Pet E2E' });
+    await pet.waitFor();
+    const labels = await page.locator('.stock-col-title').allInnerTexts();
+    assert(labels.findIndex((t) => /pet e2e/i.test(t)) === labels.findIndex((t) => /^outros/i.test(t.trim())) - 1, `ordem dos grupos: ${labels.join(' | ')}`);
+    await page.getByLabel('Nome do novo grupo').fill('pet e2e');
+    await page.getByRole('button', { name: 'Criar grupo' }).click();
+    await page.getByText('Já existe o grupo Pet E2E.').waitFor();
+    await page.getByLabel('Nome do novo grupo').fill('');
+    await pet.getByLabel('Novo item em Pet E2E').fill('Ração E2E');
+    await pet.getByRole('button', { name: 'Adicionar em Pet E2E' }).click();
+    await page.getByRole('button', { name: 'Ração E2E acabou' }).click();
+    await page.goto(`${BASE}#/compras`);
+    await page.getByRole('region', { name: 'Pet E2E' }).getByRole('checkbox', { name: 'Comprei Ração E2E' }).waitFor();
+    // Mudar o nome e apagar (o item vai para Outros), com Desfazer.
+    await page.goto(`${BASE}#/estoque`);
+    await page.getByRole('button', { name: 'Editar o grupo Pet E2E' }).click();
+    await page.getByRole('dialog').getByLabel('Nome do grupo').fill('Bichos E2E');
+    await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('button', { name: 'Editar o grupo Bichos E2E' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Apagar grupo' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Apagar grupo' }).click();
+    await page.getByText('Grupo Bichos E2E apagado').waitFor();
+    await page.getByRole('region', { name: 'Bichos E2E' }).waitFor({ state: 'detached' });
+    await page.goto(`${BASE}#/compras`);
+    await page.getByRole('region', { name: 'Outros' }).getByRole('checkbox', { name: 'Comprei Ração E2E' }).waitFor();
+    await page.goto(`${BASE}#/estoque`);
+    await shot('estoque-grupos');
     // Endereço antigo das receitas cai no cardápio.
     await page.goto(`${BASE}#/receitas`);
     await page.getByRole('heading', { name: 'Cardápio' }).waitFor();
-    return 'escrito em Limpeza, acabou → compras, comprei → estoque, limpar comprados, zerar e desfazer';
+    return 'escrito em Limpeza, acabou → compras, comprei → estoque, limpar comprados, zerar e desfazer, grupo novo (criar, renomear, apagar)';
   });
 
   await step(`[${label}] 11b. Montessori: cadastrar criança e ver as sugestões do dia`, async () => {
