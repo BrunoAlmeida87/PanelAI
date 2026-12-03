@@ -79,17 +79,35 @@ export function renameItemGroup(custom, id, name) {
 }
 
 /**
- * Apaga um grupo da casa. Os itens dele vão para "Outros".
- * Devolve { list, moved: itens alterados }.
+ * Apaga um grupo da casa. Os itens dele vão para "Outros"; os ingredientes antigos (do
+ * Mercado do mês) que usavam a mesma categoria também, senão o backup deixaria de ser aceito
+ * (validateBackup recusa ingrediente com categoria que não existe).
+ * Devolve { list, removed: { group, index } | null, moved: itens alterados, movedIngredients }.
  */
-export function removeItemGroup(custom, items, id, actor, now = new Date()) {
-  const list = sanitizeCustomCategories(custom)
-    .filter((c) => c.id !== id)
-    .map(({ id: i, label, color }) => ({ id: i, label, color }));
+export function removeItemGroup(custom, items, id, actor, now = new Date(), ingredients = {}) {
+  const all = sanitizeCustomCategories(custom).map(({ id: i, label, color }) => ({ id: i, label, color }));
+  const index = all.findIndex((c) => c.id === id);
+  const list = all.filter((c) => c.id !== id);
   const moved = Object.values(items ?? {})
     .filter((i) => i.group === id)
     .map((i) => stamp({ ...i, group: 'outros' }, actor, now));
-  return { list, moved };
+  const movedIngredients = Object.values(ingredients ?? {})
+    .filter((i) => i?.category === id)
+    .map((i) => ({ ...i, category: 'outros' }));
+  return { list, removed: index === -1 ? null : { group: all[index], index }, moved, movedIngredients };
+}
+
+/**
+ * "Desfazer" o apagar: devolve só o grupo apagado à lista atual (no mesmo lugar), sem
+ * desfazer grupos criados ou renomeados depois (aqui ou em outro aparelho).
+ */
+export function restoreItemGroup(custom, removed) {
+  const list = sanitizeCustomCategories(custom).map(({ id, label, color }) => ({ id, label, color }));
+  if (!removed?.group || list.some((c) => c.id === removed.group.id)) return list;
+  // Se outro grupo ganhou o mesmo nome nesse meio tempo, não volta (ficaria repetido).
+  if (findGroupByName(removed.group.label, itemGroups(list))) return list;
+  const at = Math.min(Math.max(removed.index ?? list.length, 0), list.length);
+  return [...list.slice(0, at), removed.group, ...list.slice(at)];
 }
 
 export const MAX_NAME = 60;

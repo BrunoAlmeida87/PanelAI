@@ -13,6 +13,7 @@ import {
   removeFrom,
   removeItemGroup,
   renameItemGroup,
+  restoreItemGroup,
   runOut,
   shoppingBoard,
   shoppingText,
@@ -126,5 +127,23 @@ describe('itens da casa (estoque e compras)', () => {
     expect(r.list.map((c) => c.label)).toEqual(['Bebidas']);
     expect(r.moved).toHaveLength(1);
     expect(r.moved[0]).toMatchObject({ id: 'f', group: 'outros', updatedBy: 'Bruno' });
+  });
+
+  it('apagar grupo leva junto os ingredientes antigos da categoria (backup continua válido)', () => {
+    const { list, group } = addItemGroup([], 'Pet');
+    const ingredients = { racao: { id: 'racao', name: 'Ração', category: group.id }, arroz: { id: 'arroz', name: 'Arroz', category: 'graos' } };
+    const r = removeItemGroup(list, {}, group.id, actor, NOW, ingredients);
+    expect(r.movedIngredients).toEqual([{ id: 'racao', name: 'Ração', category: 'outros' }]);
+  });
+
+  it('desfazer o apagar devolve só o grupo apagado, no mesmo lugar, sem perder os criados depois', () => {
+    const a = addItemGroup([], 'Pet');
+    const b = addItemGroup(a.list, 'Bebidas');
+    const r = removeItemGroup(b.list, {}, a.group.id, actor, NOW);
+    const later = addItemGroup(r.list, 'Bebê').list;
+    expect(restoreItemGroup(later, r.removed).map((c) => c.label)).toEqual(['Pet', 'Bebidas', 'Bebê']);
+    // Já voltou (ou outro grupo pegou o mesmo nome): não repete.
+    expect(restoreItemGroup(restoreItemGroup(later, r.removed), r.removed)).toHaveLength(3);
+    expect(restoreItemGroup(addItemGroup(r.list, 'pet').list, r.removed).map((c) => c.label)).toEqual(['Bebidas', 'pet']);
   });
 });

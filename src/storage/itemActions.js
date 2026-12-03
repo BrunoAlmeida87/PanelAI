@@ -14,6 +14,7 @@ import {
   removeFrom,
   removeItemGroup,
   renameItemGroup,
+  restoreItemGroup,
   runOut,
   unmarkBought,
 } from '../models/items.js';
@@ -133,13 +134,29 @@ export function groupRename(id, name) {
 
 /** Apaga um grupo criado pela casa; os itens dele vão para "Outros". Devolve o "Desfazer". */
 export function groupRemove(id) {
-  const before = customGroups();
-  const { list, moved } = removeItemGroup(before, getState().items, id, currentActor());
-  const movedBefore = moved.map((i) => getState().items[i.id]);
+  const st = getState();
+  const { list, removed, moved, movedIngredients } = removeItemGroup(customGroups(), st.items, id, currentActor(), new Date(), st.ingredients);
+  const itemsBefore = moved.map((i) => st.items[i.id]);
+  const ingredientsBefore = movedIngredients.map((i) => st.ingredients[i.id]);
   updateSettings({ customCategories: list });
   save(moved);
+  saveIngredients(movedIngredients);
   return () => {
-    updateSettings({ customCategories: before });
-    save(movedBefore);
+    updateSettings({ customCategories: restoreItemGroup(customGroups(), removed) });
+    // Só volta quem continua em "Outros" (não desfaz uma mudança feita depois).
+    const now = getState();
+    save(itemsBefore.filter((i) => now.items[i.id]?.group === 'outros'));
+    saveIngredients(ingredientsBefore.filter((i) => now.ingredients?.[i.id]?.category === 'outros'));
   };
+}
+
+/** Ingredientes antigos (Mercado do mês) com a categoria trocada. */
+function saveIngredients(list) {
+  if (!list.length) return;
+  setState((s) => {
+    const ingredients = { ...s.ingredients };
+    for (const i of list) ingredients[i.id] = i;
+    return { ingredients };
+  });
+  persist(list.map((i) => ({ store: 'ingredients', type: 'put', value: i })));
 }
