@@ -61,7 +61,8 @@ export function screenLayout(s = getState()) {
  * está cheia.
  */
 export function addPhotoCard(photoId) {
-  const layout = screenLayout() ?? createLayout({ name: 'Cozinha' });
+  // Sem layout nenhum: cria um vazio (o padrão já vem cheio de cards e não teria espaço).
+  const layout = screenLayout() ?? { ...createLayout({ name: 'Cozinha' }), cards: [] };
   if (!hasRoomFor(layout.cards, layout.grid, 'photo')) return null;
   const card = placeNewCard(layout.cards, layout.grid, 'photo');
   saveLayout({ ...layout, cards: [...layout.cards, { ...card, options: { ...card.options, photoId } }] });
