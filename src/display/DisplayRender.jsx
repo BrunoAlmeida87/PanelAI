@@ -691,9 +691,10 @@ function Photo({ card, o, data }) {
       markDrawn(card.id);
       return;
     }
+    // Ainda não desenhou nesta tela (apaga a marca de um desenho anterior com o mesmo card).
+    markDrawn(card.id, false);
     if (!size?.w || !size?.h || !canvas.current) return;
     let alive = true;
-    markDrawn(card.id, false);
     drawEink(canvas.current, src, size.w, size.h, { fit, style, light, contrast })
       .then(() => alive && setFailed(false))
       .catch(() => alive && setFailed(true))

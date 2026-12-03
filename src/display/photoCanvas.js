@@ -85,7 +85,9 @@ export function markDrawn(cardId, ok = true) {
 export function usePhotosDrawn(cardIds) {
   const key = cardIds.join(',');
   const check = () => cardIds.every((id) => drawn.has(id));
-  const [ready, setReady] = useState(check);
+  // Começa "não pronto": um card com o mesmo id pode ter sido desenhado antes em outra tela
+  // (ex.: o editor), e essa marca antiga não vale para esta.
+  const [ready, setReady] = useState(() => !cardIds.length);
   useEffect(() => {
     if (!cardIds.length) return setReady(true);
     const on = () => setReady(check());
