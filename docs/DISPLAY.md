@@ -173,8 +173,9 @@ bateria aparecer no app.
   galeria ou a câmera; no computador dá para arrastar o arquivo). Pode mandar colorida: o PanelAI diminui
   para no máximo 1000 pontos, guarda em tons de cinza (cerca de 100 a 300 KB por imagem, até 30 imagens)
   e, na tela, desenha em **preto e branco com pontinhos** (pontilhado), que de longe parece cinza. A
-  prévia da aba já mostra como fica. **Pôr no display** coloca um card **Imagem** no layout do display; se
-  ele estiver cheio, oferece criar um layout novo só com a imagem (dá para pôr num botão KEY1/KEY2). No
+  prévia da aba já mostra como fica. **Pôr no display** pergunta **onde**: num card novo (num espaço livre) ou
+  no lugar de um card que já está na tela (mesmo lugar e tamanho). Depois, no editor, o card **Imagem** se move e
+  muda de tamanho como os outros, e a imagem se ajusta ao card. No
   card: **Encaixe** (preencher cortando as sobras, ou a imagem inteira), **Preto e branco** (pontilhado
   para fotos, pontilhado forte, ou só preto e branco para desenhos e textos), **Clarear/escurecer** e
   **Contraste**. A imagem fica nos dados da casa (nuvem e backup) e quem tiver o endereço secreto da tela

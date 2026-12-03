@@ -399,9 +399,12 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `src/display/photo.js`: Floyd–Steinberg, Atkinson, limiar; testes `tests/unit/photo.test.js`), por isso o limiar
   do gerador não estraga o pontilhado; `image-rendering: pixelated`. Pontilhado encolhido embaralha: a prévia da aba
   desenha no tamanho em que aparece; no editor (escala < 1) só a **Prévia fiel** é exata. `#panelai-publicacao` só
-  sai depois que os cards de imagem desenharam (`usePhotosDrawn`, até 15 s). "Pôr no display" põe um card no layout
-  ativo ou, cheio, cria um layout só com a imagem (`createPhotoLayout`) e abre `#/display?id=…`
-  (`DisplayPage` aceita `params.id`). Enviar/renomear imagem que não está em card nenhum **não** pede imagem nova ao
+  sai depois que os cards de imagem desenharam (`usePhotosDrawn`, até 15 s). "Pôr no display" (1.10.1, pedido do dono:
+  "quero que fique do tamanho do card") abre **"Onde mostrar a imagem?"** (`PlaceModal`) com o mapa do layout do display:
+  card novo num espaço livre (`addPhotoCard`, tamanho padrão) ou tocar num card, que vira "Imagem" no mesmo lugar e
+  tamanho (`putPhotoInCard`, via `changeCardType`; card Imagem só troca a foto). **Não** cria mais layout de tela inteira.
+  Depois abre `#/display?id=…` (`DisplayPage` aceita `params.id`); o card se move/redimensiona e a imagem redesenha no
+  tamanho novo (ResizeObserver em `Photo`, conferido no 14g). Enviar/renomear imagem que não está em card nenhum **não** pede imagem nova ao
   GitHub (`touchesDisplay(ops, layouts)` em github.js). Teste de tela 14g.
 - **Atalho "Atualizar a tela agora" no editor do Display** (`SendToScreen` em `DisplayPage.jsx`, barra de cima):
   mesmo pedido do botão de Ajustes → Tela e-ink (`requestScreenUpdate`). Só com a nuvem e sem `readOnly`. Sem

@@ -1118,3 +1118,42 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "Pôr no display": mapa do layout para tocar no card onde a imagem vai */
+.place-map {
+  position: relative;
+  width: 100%;
+  border: 2px solid var(--text);
+  border-radius: 6px;
+  background: #fff;
+}
+.place-map button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  background: var(--muted-surface);
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+}
+.place-map button:hover,
+.place-map button:focus-visible {
+  background: var(--green-light);
+  border-color: var(--green-dark);
+  z-index: 1;
+}
+.place-map button.is-photo {
+  font-weight: 600;
+}
+.place-map span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-align: center;
+}

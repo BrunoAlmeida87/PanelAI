@@ -6,7 +6,7 @@ import { MAX_PHOTOS, cleanPhotoName, photoList } from '../display/photo.js';
 import { preparePhoto } from '../display/photoCanvas.js';
 import { uid } from '../utils/id.js';
 import { createLayout, saveLayout } from './displayActions.js';
-import { hasRoomFor, newCard, placeNewCard } from '../display/model.js';
+import { changeCardType, hasRoomFor, placeNewCard } from '../display/model.js';
 
 function save(photo) {
   setState((s) => ({ photos: { ...s.photos, [photo.id]: photo } }));
@@ -50,27 +50,36 @@ export function deletePhoto(id) {
   return () => save(p);
 }
 
-/**
- * Põe a imagem num card novo do layout que está no display. Devolve false se a tela está
- * cheia (aí a pessoa troca um card pelo editor).
- */
-export function addPhotoCard(photoId) {
-  const s = getState();
-  const layout = s.displayLayouts[s.settings.displayLayoutId] ?? Object.values(s.displayLayouts)[0] ?? createLayout({ name: 'Cozinha' });
-  if (!hasRoomFor(layout.cards, layout.grid, 'photo')) return false;
-  const card = placeNewCard(layout.cards, layout.grid, 'photo');
-  saveLayout({ ...layout, cards: [...layout.cards, { ...card, options: { ...card.options, photoId } }] });
-  return true;
+/** Layout que está no display (o que a aba Imagens usa para "Pôr no display"). */
+export function screenLayout(s = getState()) {
+  return s.displayLayouts[s.settings.displayLayoutId] ?? Object.values(s.displayLayouts)[0] ?? null;
 }
 
 /**
- * Layout novo só com a imagem, ocupando a tela inteira (sem borda). Não vira o do display
- * sozinho: a pessoa escolhe no editor (ou põe num botão do aparelho). Devolve o id.
+ * Põe a imagem num card novo, num espaço livre do layout do display (tamanho padrão do card;
+ * depois a pessoa move e muda o tamanho no editor). Devolve o id do layout, ou null se a tela
+ * está cheia.
  */
-export function createPhotoLayout(photoId) {
-  const photo = getState().photos[photoId];
-  const layout = createLayout({ name: photo?.name ?? 'Imagem' });
-  const card = newCard('photo', { x: 0, y: 0, w: layout.grid.cols, h: layout.grid.rows });
-  saveLayout({ ...layout, cards: [{ ...card, border: 'none', options: { ...card.options, photoId } }] });
+export function addPhotoCard(photoId) {
+  const layout = screenLayout() ?? createLayout({ name: 'Cozinha' });
+  if (!hasRoomFor(layout.cards, layout.grid, 'photo')) return null;
+  const card = placeNewCard(layout.cards, layout.grid, 'photo');
+  saveLayout({ ...layout, cards: [...layout.cards, { ...card, options: { ...card.options, photoId } }] });
+  return layout.id;
+}
+
+/**
+ * Mostra a imagem num card que já existe, no mesmo lugar e tamanho. Card "Imagem" só troca a
+ * foto (mantém as opções); outro card vira "Imagem" (mantém borda e fundo). Devolve o id do layout.
+ */
+export function putPhotoInCard(layoutId, cardId, photoId) {
+  const layout = getState().displayLayouts[layoutId];
+  if (!layout?.cards?.some((c) => c.id === cardId)) return null;
+  const cards = layout.cards.map((c) => {
+    if (c.id !== cardId) return c;
+    const card = c.type === 'photo' ? c : changeCardType(c, 'photo');
+    return { ...card, options: { ...card.options, photoId } };
+  });
+  saveLayout({ ...layout, cards });
   return layout.id;
 }
