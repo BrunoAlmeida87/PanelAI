@@ -57,6 +57,8 @@ export function sanitizeCustomCategories(list) {
   }
   return out;
 }
+/** Lista atual (já limpa) das categorias criadas pela casa. */
+export const currentCustomCategories = () => customCategories;
 export function setCustomCategories(list) {
   customCategories = sanitizeCustomCategories(list);
 }

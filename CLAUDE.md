@@ -233,8 +233,13 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `{ id, name, group, inStock, toBuy, boughtAt }` — um item só que anda entre os dois. Regras puras em
   `src/models/items.js` (testes `tests/unit/items.test.js`), ações em `src/storage/itemActions.js`. Grupos fixos
   `ITEM_GROUPS`: Proteínas, Carboidratos, Leguminosas, Legumes e verduras (`vegetal`), Frutas, Massas, **Limpeza**,
-  **Higiene** (o dono quer o estoque como "estoque mesmo", não só comida) e Outros. Sem categorias criadas pela
-  casa. **Estoque** (`#/estoque`, `StockPage.jsx`; `#/despensa…` cai aqui): escrever em cada grupo (nome repetido
+  **Higiene** (o dono quer o estoque como "estoque mesmo", não só comida) e Outros. **Grupos criados pela casa
+  (1.9.5, 03/12/2026, pedido do dono):** "Novo grupo" no fim do quadro do Estoque; ficam em
+  `settings.customCategories` (mesmo lugar e formato das categorias do antigo Mercado do mês, `sanitizeCustomCategories`:
+  id `c-…`, até 30 letras; vão para nuvem e backup), entre os fixos e "Outros" (`itemGroups()`, que lê a lista do store
+  via `currentCustomCategories`). Lápis no título do grupo = renomear/apagar (itens vão para Outros, com Desfazer;
+  item com grupo que não existe mais também cai em Outros por `normalizeItem`). Valem nas Compras e no card `stock`
+  (as opções `groups` são getters; criar um grupo acrescenta o id nos cards `stock` que já escolhem grupos). **Estoque** (`#/estoque`, `StockPage.jsx`; `#/despensa…` cai aqui): escrever em cada grupo (nome repetido
   reaproveita), **Acabou** → lista de compras, toque no nome = editar nome/grupo ou tirar, **Zerar estoque** com
   Desfazer. **Compras** (`#/compras`, `ShoppingListPage.jsx`): uma lista só (não é mais por semana; a barra da
   semana só aparece em Cardápio e Tarefas), escrever (item conhecido usa o grupo dele), **Comprei** → volta ao

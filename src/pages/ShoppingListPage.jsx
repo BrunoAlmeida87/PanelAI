@@ -6,14 +6,16 @@ import { useState } from 'preact/hooks';
 import { Copy, Eraser, MessageCircle, MoreHorizontal, Plus } from 'lucide-preact';
 import { useStore } from '../storage/store.js';
 import { buyAdd, clearBoughtItems, itemBought } from '../storage/itemActions.js';
-import { ITEM_GROUPS, findItemByName, itemGroupLabel, shoppingBoard, shoppingText, toBuyCount } from '../models/items.js';
+import { findItemByName, itemGroups, itemGroupLabel, shoppingBoard, shoppingText, toBuyCount } from '../models/items.js';
 import { Menu, toast } from '../components/ui.jsx';
 import { copyText, whatsappUrl } from '../services/share.js';
 import { ItemModal } from './StockPage.jsx';
 
 export function ShoppingListPage() {
   const s = useStore();
-  const board = shoppingBoard(s.items);
+  // Grupos criados pela casa (lidos aqui para redesenhar quando mudam).
+  const groups = itemGroups(s.settings?.customCategories);
+  const board = shoppingBoard(s.items, groups);
   const missing = toBuyCount(s.items);
   const bought = board.reduce((n, g) => n + g.items.filter((i) => !i.toBuy).length, 0);
   const [editing, setEditing] = useState(null);
@@ -46,17 +48,17 @@ export function ShoppingListPage() {
               </button>
             )}
           >
-            <button type="button" role="menuitem" onClick={() => window.open(whatsappUrl(shoppingText(s.items)), '_blank', 'noopener')}>
+            <button type="button" role="menuitem" onClick={() => window.open(whatsappUrl(shoppingText(s.items, groups)), '_blank', 'noopener')}>
               <MessageCircle size={16} /> Enviar no WhatsApp
             </button>
-            <button type="button" role="menuitem" onClick={async () => toast((await copyText(shoppingText(s.items))) ? 'Lista copiada' : 'Não foi possível copiar')}>
+            <button type="button" role="menuitem" onClick={async () => toast((await copyText(shoppingText(s.items, groups))) ? 'Lista copiada' : 'Não foi possível copiar')}>
               <Copy size={16} /> Copiar texto
             </button>
           </Menu>
         </div>
       </div>
 
-      {!readOnly && <AddToList items={s.items} />}
+      {!readOnly && <AddToList items={s.items} groups={groups} />}
 
       {board.length ? (
         <div class="stock-board">
@@ -96,13 +98,13 @@ export function ShoppingListPage() {
       ) : (
         <p class="small muted">A lista está vazia. Escreva acima ou toque em "Acabou" no estoque.</p>
       )}
-      {editing && <ItemModal item={editing} where="buy" onClose={() => setEditing(null)} />}
+      {editing && <ItemModal item={editing} groups={groups} where="buy" onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
 /** Escrever um item na lista. Se ele já existe (no estoque, por exemplo), usa o grupo dele. */
-function AddToList({ items }) {
+function AddToList({ items, groups }) {
   const [text, setText] = useState('');
   const [group, setGroup] = useState('outros');
   const known = findItemByName(items, text);
@@ -127,10 +129,10 @@ function AddToList({ items }) {
       <label class="field group-select">
         <span class="label">Grupo</span>
         {known ? (
-          <input class="input" value={itemGroupLabel(known.group)} disabled aria-label="Grupo" />
+          <input class="input" value={itemGroupLabel(known.group, groups)} disabled aria-label="Grupo" />
         ) : (
           <select class="input" value={group} onChange={(e) => setGroup(e.currentTarget.value)}>
-            {ITEM_GROUPS.map((g) => (
+            {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.label}
               </option>

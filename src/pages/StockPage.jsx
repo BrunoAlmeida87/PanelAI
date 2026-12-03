@@ -1,18 +1,23 @@
 // Estoque: o que tem em casa (comida, limpeza e higiene), só com o nome, por grupo.
 // "Acabou" manda o item para a lista de compras. Regras em src/models/items.js.
+// Além dos grupos fixos, a casa pode criar os seus ("Novo grupo", no fim do quadro).
 
 import { useState } from 'preact/hooks';
-import { Eraser, PackageX, Plus, Trash2 } from 'lucide-preact';
+import { Eraser, FolderPlus, PackageX, Pencil, Plus, Trash2 } from 'lucide-preact';
 import { useStore } from '../storage/store.js';
-import { emptyStockItems, itemEdit, itemRanOut, itemRemove, itemRestore, restoreItems, stockAdd } from '../storage/itemActions.js';
-import { ITEM_GROUPS, itemGroupLabel, stockBoard } from '../models/items.js';
+import { emptyStockItems, groupAdd, groupRemove, groupRename, itemEdit, itemRanOut, itemRemove, itemRestore, restoreItems, stockAdd } from '../storage/itemActions.js';
+import { MAX_GROUP_NAME, itemGroupLabel, itemGroups, stockBoard } from '../models/items.js';
 import { Modal, confirmDialog, toast } from '../components/ui.jsx';
 
 export function StockPage() {
   const s = useStore();
-  const board = stockBoard(s.items);
+  // Lê settings aqui para a tela se redesenhar quando um grupo é criado (o useStore só
+  // avisa das partes do estado que o componente leu).
+  const groups = itemGroups(s.settings?.customCategories);
+  const board = stockBoard(s.items, groups);
   const total = board.reduce((n, g) => n + g.items.length, 0);
   const [editing, setEditing] = useState(null);
+  const [editingGroup, setEditingGroup] = useState(null);
   const readOnly = !!s.cloud?.readOnly;
 
   const empty = async () => {
@@ -44,15 +49,17 @@ export function StockPage() {
       </div>
       <div class="stock-board">
         {board.map((g) => (
-          <StockGroup key={g.id} group={g} readOnly={readOnly} onEdit={setEditing} />
+          <StockGroup key={g.id} group={g} readOnly={readOnly} onEdit={setEditing} onEditGroup={setEditingGroup} />
         ))}
+        {!readOnly && <NewGroup />}
       </div>
-      {editing && <ItemModal item={editing} onClose={() => setEditing(null)} />}
+      {editing && <ItemModal item={editing} groups={groups} onClose={() => setEditing(null)} />}
+      {editingGroup && <GroupModal group={editingGroup} onClose={() => setEditingGroup(null)} />}
     </div>
   );
 }
 
-function StockGroup({ group, readOnly, onEdit }) {
+function StockGroup({ group, readOnly, onEdit, onEditGroup }) {
   const [text, setText] = useState('');
   const add = (e) => {
     e.preventDefault();
@@ -66,6 +73,13 @@ function StockGroup({ group, readOnly, onEdit }) {
       <h2 class="stock-col-title">
         <i class="dot" style={`background:${group.color}`} /> {group.label}
         <span class="muted">{group.items.length || ''}</span>
+        {group.custom && !readOnly && (
+          <span class="stock-col-actions">
+            <button type="button" class="icon-btn" aria-label={`Editar o grupo ${group.label}`} title="Mudar o nome ou apagar o grupo" onClick={() => onEditGroup(group)}>
+              <Pencil size={15} />
+            </button>
+          </span>
+        )}
       </h2>
       <ul class="stock-col-list">
         {group.items.map((i) => (
@@ -109,8 +123,92 @@ function StockGroup({ group, readOnly, onEdit }) {
   );
 }
 
+/** Criar um grupo novo (ex.: Pet, Bebidas, Bebê). Fica antes de "Outros" e vale também nas Compras. */
+function NewGroup() {
+  const [text, setText] = useState('');
+  const add = (e) => {
+    e.preventDefault();
+    const r = groupAdd(text);
+    if (r.error) return toast(r.error);
+    setText('');
+    toast(`Grupo ${r.group.label} criado`);
+  };
+  return (
+    <section class="card stock-col stock-new-group" aria-label="Novo grupo">
+      <h2 class="stock-col-title">
+        <FolderPlus size={16} /> Novo grupo
+      </h2>
+      <p class="muted small">Crie um grupo seu, como Pet, Bebidas ou Bebê. Ele aparece aqui e na lista de compras.</p>
+      <form class="stock-col-add" onSubmit={add}>
+        <input
+          class="input"
+          value={text}
+          maxLength={MAX_GROUP_NAME}
+          placeholder="Nome do grupo…"
+          aria-label="Nome do novo grupo"
+          onInput={(e) => setText(e.currentTarget.value)}
+        />
+        <button type="submit" class="icon-btn" aria-label="Criar grupo" disabled={!text.trim()}>
+          <Plus size={18} />
+        </button>
+      </form>
+    </section>
+  );
+}
+
+/** Mudar o nome de um grupo criado pela casa, ou apagar (os itens vão para "Outros"). */
+function GroupModal({ group, onClose }) {
+  const [name, setName] = useState(group.label);
+  const save = (e) => {
+    e?.preventDefault();
+    const r = groupRename(group.id, name);
+    if (r.error) return toast(r.error);
+    onClose();
+  };
+  const remove = async () => {
+    const n = group.items?.length ?? 0;
+    onClose(); // uma janela de cada vez: a pergunta fica no lugar desta
+    const ok = await confirmDialog({
+      title: `Apagar o grupo ${group.label}?`,
+      message: n ? `${n === 1 ? 'O item dele vai' : `Os ${n} itens dele vão`} para Outros (no estoque e na lista de compras).` : 'O grupo está vazio.',
+      confirmLabel: 'Apagar grupo',
+      danger: true,
+    });
+    if (!ok) return;
+    const undo = groupRemove(group.id);
+    toast(`Grupo ${group.label} apagado`, { action: { label: 'Desfazer', onClick: undo } });
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Grupo ${group.label}`}
+      footer={
+        <>
+          <button type="button" class="btn btn-danger-ghost" onClick={remove} style="margin-right:auto">
+            <Trash2 size={16} /> Apagar grupo
+          </button>
+          <button type="button" class="btn btn-secondary" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-primary" onClick={save} disabled={!name.trim()}>
+            Salvar
+          </button>
+        </>
+      }
+    >
+      <form class="form-section" onSubmit={save}>
+        <label class="field">
+          <span class="label">Nome do grupo</span>
+          <input class="input" value={name} maxLength={MAX_GROUP_NAME} onInput={(e) => setName(e.currentTarget.value)} autoFocus />
+        </label>
+      </form>
+    </Modal>
+  );
+}
+
 /** Mudar o nome ou o grupo de um item, ou tirar do estoque (escrito por engano). */
-export function ItemModal({ item, onClose, where = 'stock' }) {
+export function ItemModal({ item, onClose, where = 'stock', groups = itemGroups() }) {
   const [name, setName] = useState(item.name);
   const [group, setGroup] = useState(item.group);
   const save = (e) => {
@@ -151,7 +249,7 @@ export function ItemModal({ item, onClose, where = 'stock' }) {
         <label class="field">
           <span class="label">Grupo</span>
           <select class="input" value={group} onChange={(e) => setGroup(e.currentTarget.value)}>
-            {ITEM_GROUPS.map((g) => (
+            {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.label}
               </option>

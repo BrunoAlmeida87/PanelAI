@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   ITEM_GROUPS,
+  addItemGroup,
   addToBuy,
   addToStock,
   clearBought,
   emptyStock,
   findItemByName,
+  itemGroups,
   markBought,
   normalizeItem,
   removeFrom,
+  removeItemGroup,
+  renameItemGroup,
+  restoreItemGroup,
   runOut,
   shoppingBoard,
   shoppingText,
@@ -84,5 +89,61 @@ describe('itens da casa (estoque e compras)', () => {
     expect(shoppingBoard(items)[0].items.map((i) => i.name)).toEqual(['Alface', 'Tomate', 'Cebola']);
     expect(toBuyCount(items)).toBe(2);
     expect(shoppingText(items)).toBe('*Lista de compras*\n\n*Legumes e verduras*\n☐ Alface\n☐ Tomate');
+  });
+
+  it('grupos criados pela casa: ficam antes de Outros e valem no estoque e nas compras', () => {
+    const r = addItemGroup([], '  Pet   shop ');
+    expect(r.group).toMatchObject({ label: 'Pet shop' });
+    expect(r.group.id).toMatch(/^c-[a-z0-9]+$/);
+    const groups = itemGroups(r.list);
+    expect(groups.map((g) => g.label).slice(-3)).toEqual(['Higiene', 'Pet shop', 'Outros']);
+    expect(groups.find((g) => g.id === r.group.id).custom).toBe(true);
+    // Nome vazio ou repetido (sem ligar para acento/maiúscula, também os fixos) não cria.
+    expect(addItemGroup(r.list, '   ').error).toBeTruthy();
+    expect(addItemGroup(r.list, 'PET SHOP').error).toMatch('Pet shop');
+    expect(addItemGroup(r.list, 'higiene').error).toMatch('Higiene');
+    // Cor diferente para cada grupo novo.
+    const r2 = addItemGroup(r.list, 'Bebidas');
+    expect(r2.group.color).not.toBe(r.group.color);
+
+    const racao = { id: 'a', name: 'Ração', group: r.group.id, inStock: true, toBuy: false, boughtAt: null };
+    const areia = { id: 'b', name: 'Areia', group: r.group.id, inStock: false, toBuy: true, boughtAt: null };
+    const items = map(racao, areia);
+    expect(stockBoard(items, groups).find((g) => g.id === r.group.id).items.map((i) => i.name)).toEqual(['Ração']);
+    expect(shoppingText(items, groups)).toBe('*Lista de compras*\n\n*Pet shop*\n☐ Areia');
+    // Sem o grupo (apagado em outro aparelho), o item aparece em Outros.
+    expect(normalizeItem(racao, itemGroups([])).group).toBe('outros');
+  });
+
+  it('mudar o nome e apagar um grupo da casa (itens vão para Outros)', () => {
+    const { list, group } = addItemGroup([], 'Bebê');
+    const other = addItemGroup(list, 'Bebidas');
+    expect(renameItemGroup(other.list, group.id, 'Bebidas').error).toBeTruthy();
+    expect(renameItemGroup(other.list, group.id, 'bebê').list[0].label).toBe('bebê');
+    expect(renameItemGroup(other.list, group.id, 'Fraldas').list.map((c) => c.label)).toEqual(['Fraldas', 'Bebidas']);
+
+    const items = map({ id: 'f', name: 'Fralda', group: group.id, inStock: true }, { id: 's', name: 'Sabão', group: 'limpeza', inStock: true });
+    const r = removeItemGroup(other.list, items, group.id, actor, NOW);
+    expect(r.list.map((c) => c.label)).toEqual(['Bebidas']);
+    expect(r.moved).toHaveLength(1);
+    expect(r.moved[0]).toMatchObject({ id: 'f', group: 'outros', updatedBy: 'Bruno' });
+  });
+
+  it('apagar grupo leva junto os ingredientes antigos da categoria (backup continua válido)', () => {
+    const { list, group } = addItemGroup([], 'Pet');
+    const ingredients = { racao: { id: 'racao', name: 'Ração', category: group.id }, arroz: { id: 'arroz', name: 'Arroz', category: 'graos' } };
+    const r = removeItemGroup(list, {}, group.id, actor, NOW, ingredients);
+    expect(r.movedIngredients).toEqual([{ id: 'racao', name: 'Ração', category: 'outros' }]);
+  });
+
+  it('desfazer o apagar devolve só o grupo apagado, no mesmo lugar, sem perder os criados depois', () => {
+    const a = addItemGroup([], 'Pet');
+    const b = addItemGroup(a.list, 'Bebidas');
+    const r = removeItemGroup(b.list, {}, a.group.id, actor, NOW);
+    const later = addItemGroup(r.list, 'Bebê').list;
+    expect(restoreItemGroup(later, r.removed).map((c) => c.label)).toEqual(['Pet', 'Bebidas', 'Bebê']);
+    // Já voltou (ou outro grupo pegou o mesmo nome): não repete.
+    expect(restoreItemGroup(restoreItemGroup(later, r.removed), r.removed)).toHaveLength(3);
+    expect(restoreItemGroup(addItemGroup(r.list, 'pet').list, r.removed).map((c) => c.label)).toEqual(['Bebidas', 'pet']);
   });
 });
