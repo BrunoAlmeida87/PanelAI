@@ -25,6 +25,7 @@ import {
   Loader2,
   RefreshCw,
   MousePointerClick,
+  ImagePlus,
 } from 'lucide-preact';
 import { getState, setState, useStore } from '../storage/store.js';
 import { parseICal } from '../display/ical.js';
@@ -65,9 +66,12 @@ import { SCREEN_KEYS, formatTimes, keyLayoutField, normalizeDisplayDevice, repor
 import { emulatorHost, firebaseConfig } from '../cloud/firebase-config.js';
 import { DisplayRender, cardTitle } from '../display/DisplayRender.jsx';
 import { searchPlaces, useForecastsReady } from '../display/useWeather.js';
+import { usePhotosDrawn } from '../display/photoCanvas.js';
+import { photoList } from '../display/photo.js';
 import { Chip, Menu, Modal, Segmented, Stepper, confirmDialog, toast } from '../components/ui.jsx';
 import { addDays, formatDateTime, todayISO } from '../utils/dates.js';
 import { uid } from '../utils/id.js';
+import { navigate } from '../utils/router.js';
 import { useNow } from '../utils/hooks.js';
 
 /**
@@ -87,6 +91,20 @@ function useDisplayData(fixedNow = null) {
   return cache.current.data;
 }
 
+const DISPLAY_TABS = [
+  { id: 'layouts', label: 'Layouts' },
+  { id: 'imagens', label: 'Imagens' },
+];
+
+/** Abas do Display: o editor dos layouts (#/display) e as imagens enviadas (#/display/imagens). */
+export function DisplayTabs({ tab }) {
+  return (
+    <div class="pantry-tabs">
+      <Segmented options={DISPLAY_TABS} value={tab} onChange={(id) => navigate(id === 'imagens' ? '/display/imagens' : '/display', { replace: true })} label="Layouts ou imagens" block />
+    </div>
+  );
+}
+
 function useWidth(ref) {
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -100,10 +118,11 @@ function useWidth(ref) {
   return width;
 }
 
-export function DisplayPage() {
+export function DisplayPage({ params = {} }) {
   const s = useStore();
   const layouts = useMemo(() => Object.values(s.displayLayouts).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)), [s.displayLayouts]);
-  const [currentId, setCurrentId] = useState(null);
+  // #/display?id=<layout> abre esse layout (ex.: o criado em Imagens).
+  const [currentId, setCurrentId] = useState(params.id ?? null);
   const created = useRef(false);
 
   // Primeiro acesso: cria um layout a partir da sugestão "Cozinha".
@@ -330,6 +349,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
           <Maximize2 size={16} /> Tela cheia
         </a>
       </div>
+      <DisplayTabs tab="layouts" />
 
       <div class="display-toolbar">
         <select class="input" aria-label="Layout" value={layout.id} onChange={(e) => onSwitch(e.currentTarget.value)}>
@@ -983,6 +1003,32 @@ function CardInspector({ card, grid, onChange, onRemove, onDuplicate, onOrder, o
 }
 
 /** Cidade do card de clima: busca pelo nome (Open-Meteo) ou usa a localização do aparelho. */
+/** Escolher a imagem do card "Imagem" (as enviadas em Display → Imagens). */
+function PhotoField({ def, value, onChange }) {
+  const s = useStore();
+  const list = photoList(s.photos);
+  return (
+    <div class="field">
+      <span class="label">{def.label}</span>
+      {list.length ? (
+        <div class="photo-pick" role="radiogroup" aria-label={def.label}>
+          {list.map((p) => (
+            <button key={p.id} type="button" role="radio" aria-checked={p.id === value} class={p.id === value ? 'on' : ''} onClick={() => onChange(p.id)} title={p.name}>
+              <img src={p.image} alt="" />
+              <span>{p.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p class="muted small" style="margin:0">Nenhuma imagem enviada ainda.</p>
+      )}
+      <a class="btn btn-secondary btn-sm" href="#/display/imagens" style="justify-self:start">
+        <ImagePlus size={15} /> Enviar imagens
+      </a>
+    </div>
+  );
+}
+
 function PlaceField({ def, value, onChange }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
@@ -1083,6 +1129,8 @@ function OptionField({ def, value, onChange }) {
   switch (def.type) {
     case 'place':
       return <PlaceField def={def} value={value} onChange={onChange} />;
+    case 'photo':
+      return <PhotoField def={def} value={value} onChange={onChange} />;
     case 'toggle':
       return (
         <label class="switch">
@@ -1209,9 +1257,13 @@ export function DisplayScreen({ params }) {
   }, []);
   const { w, h } = screenSize(layout);
   const scale = exact ? 1 : Math.min(win.w / w, win.h / h);
-  // Para a foto: só se declara pronta depois que a previsão do tempo chegou (ou desistiu).
+  // Para a foto: só se declara pronta depois que a previsão do tempo chegou (ou desistiu)
+  // e as imagens foram desenhadas.
   const places = layout.cards.filter((c) => c.type === 'weather' && c.options?.place).map((c) => c.options.place);
-  const weatherReady = useForecastsReady(places);
+  const forecastsReady = useForecastsReady(places);
+  // Cards "Imagem" com foto: só fica pronto depois de desenhar o preto e branco.
+  const photosDrawn = usePhotosDrawn(layout.cards.filter((c) => c.type === 'photo' && c.options?.photoId).map((c) => c.id));
+  const weatherReady = forecastsReady && photosDrawn;
   const agendas = useExternalAgendas(params.publicar === '1');
   const publish =
     params.publicar === '1' && weatherReady

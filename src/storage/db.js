@@ -5,7 +5,7 @@
 const DB_NAME = 'panelai';
 /** Banco separado do modo de teste (dados de exemplo), para não misturar com dados reais. */
 export const DEMO_DB_NAME = 'panelai-demo';
-const DB_VERSION = 5; // v2: tarefas, modelos de tarefa e layouts do display; v3: crianças e registros Montessori; v4: calendário; v5: itens da casa
+const DB_VERSION = 6; // v2: tarefas, modelos de tarefa e layouts do display; v3: crianças e registros Montessori; v4: calendário; v5: itens da casa; v6: imagens do display
 
 export const STORES = {
   ingredients: 'id',
@@ -23,6 +23,7 @@ export const STORES = {
   montessoriLogs: 'id',
   events: 'id',
   items: 'id',
+  photos: 'id',
 };
 
 let dbPromise = null;

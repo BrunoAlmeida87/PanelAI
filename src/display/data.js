@@ -80,6 +80,7 @@ export const DISPLAY_STATE_KEYS = [
   'events',
   'externalEvents',
   'items',
+  'photos',
 ];
 
 /**
@@ -186,6 +187,8 @@ export function buildDisplayData(s, now = new Date(), updatedAt = now) {
     prep,
     summary,
     montessori: getMontessori,
+    /** Imagem enviada em Display → Imagens (card "Imagem"); null se não existe mais. */
+    photo: (id) => (id ? (s.photos?.[id] ?? null) : null),
     /**
      * Calendário entre `from` e `to` ('AAAA-MM-DD'): { dia: itens } com compromissos, aniversários,
      * tarefas da casa (com as fixas ainda não criadas) e eventos das agendas do Google

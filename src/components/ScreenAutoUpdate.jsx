@@ -6,7 +6,7 @@
 // em "Atualizar a tela agora".
 
 import { useEffect } from 'preact/hooks';
-import { onPersist, useStore } from '../storage/store.js';
+import { getState, onPersist, useStore } from '../storage/store.js';
 import { lastScreenRequest, requestScreenUpdate } from '../storage/displayActions.js';
 import { AUTO_MIN_GAP_MS, nextAutoRequest, touchesDisplay } from '../display/github.js';
 import { normalizeDisplayDevice } from '../display/schedule.js';
@@ -76,7 +76,7 @@ export function ScreenAutoUpdate() {
     }
 
     const off = onPersist((ops) => {
-      if (!touchesDisplay(ops)) return;
+      if (!touchesDisplay(ops, getState().displayLayouts)) return;
       lastChange = Date.now();
       writeChange(lastChange);
       schedule();

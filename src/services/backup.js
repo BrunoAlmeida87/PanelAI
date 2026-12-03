@@ -6,15 +6,16 @@ import { isUnit } from '../models/units.js';
 import { isValidISODate, weekStartOf } from '../utils/dates.js';
 import { AUTONOMY_LEVELS, INTEREST_LEVELS } from '../models/montessori.js';
 import { sanitizeMealTexts } from './mealTexts.js';
+import { isValidPhoto } from '../display/photo.js';
 
 export const BACKUP_APP = 'PanelAI';
 export const BACKUP_VERSION = 1;
 export const COLLECTIONS = ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'movements', 'purchases'];
 // Coleções novas: opcionais, para aceitar backups de versões anteriores.
-export const OPTIONAL_COLLECTIONS = ['tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items'];
+export const OPTIONAL_COLLECTIONS = ['tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items', 'photos'];
 // Coleções que ficam como estão quando o arquivo não as tem (backup de versão
 // anterior): importar um backup antigo não apaga o histórico da criança nem o calendário.
-export const KEEP_WHEN_MISSING = ['children', 'montessoriLogs', 'events', 'items'];
+export const KEEP_WHEN_MISSING = ['children', 'montessoriLogs', 'events', 'items', 'photos'];
 
 export function buildBackup(data, now = new Date()) {
   return {
@@ -38,6 +39,8 @@ export function buildBackup(data, now = new Date()) {
       events: Object.values(data.events ?? {}),
       // Itens da casa (estoque e lista de compras).
       items: Object.values(data.items ?? {}),
+      // Imagens do display (já em tons de cinza e diminuídas).
+      photos: Object.values(data.photos ?? {}),
       settings: data.settings ?? {},
       // Comidas escritas à mão (sugestões da aba "Escrever"). Opcional: backups antigos não têm.
       mealTexts: data.mealTexts ?? {},
@@ -246,10 +249,23 @@ export function validateBackup(raw) {
     });
   }
 
+  // Imagens do display: ausente no arquivo → undefined (as atuais são mantidas).
+  let photos;
+  if (d.photos) {
+    photos = {};
+    d.photos.forEach((p, idx) => {
+      if (!isValidPhoto(p)) {
+        errors.push(`Imagem #${idx + 1}: inválida ou grande demais.`);
+        return;
+      }
+      photos[p.id] = p;
+    });
+  }
+
   if (errors.length) return { ok: false, errors: errors.slice(0, 20) };
   return {
     ok: true,
     errors: [],
-    data: { ingredients, recipes, pantry, weeks, marmitas, movements, purchases, settings, tasks, taskTemplates, displayLayouts, children, montessoriLogs, events, items, mealTexts },
+    data: { ingredients, recipes, pantry, weeks, marmitas, movements, purchases, settings, tasks, taskTemplates, displayLayouts, children, montessoriLogs, events, items, photos, mealTexts },
   };
 }

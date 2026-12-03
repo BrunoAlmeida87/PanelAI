@@ -118,6 +118,7 @@ describe('display: dados dos cards', () => {
       summary: () => d.summary(),
       montessori: () => d.montessori(),
       calendar: () => d.calendar('2026-11-01', '2026-12-31'),
+      photo: () => d.photo('foto_1'),
     };
     for (const call of Object.values(calls)) call();
     // Dado novo de card? Inclua a chamada acima (só ficam de fora os ajudantes que não leem o estado).

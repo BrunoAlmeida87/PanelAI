@@ -11,7 +11,7 @@ const ROUTES = [
   ['ajustes', /^\/ajustes$/],
   ['tarefas', /^\/tarefas(?:\/(calendario))?$/],
   ['montessori', /^\/montessori$/],
-  ['display', /^\/display$/],
+  ['display', /^\/display(?:\/(imagens))?$/],
   ['display-tela', /^\/display\/tela$/],
 ];
 

@@ -99,6 +99,30 @@
   font-size: 0.85em;
   font-style: italic;
 }
+.eink-card[data-type='photo'] {
+  padding: 0;
+}
+.eink-card[data-type='photo'] .eink-title {
+  margin: 0;
+  padding: 0.3em 0.6em 0.25em;
+}
+.eink-card[data-type='photo'] .eink-empty {
+  padding: 0.45em 0.6em;
+}
+.eink-photo {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.eink-photo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.eink-card.invert .eink-photo canvas {
+  filter: invert(1);
+}
 .eink-note {
   margin: 0;
   height: 100%;
@@ -986,4 +1010,111 @@
 .eink-card.invert .eink-cal-day.today .eink-cal-n {
   background: #fff;
   color: #000;
+}
+
+/* ---------- Display → Imagens ---------- */
+.photo-drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 22px 16px;
+  margin-bottom: 16px;
+  text-align: center;
+  border: 2px dashed var(--border-strong);
+  cursor: pointer;
+  color: var(--text-2);
+}
+.photo-drop strong {
+  color: var(--text);
+}
+.photo-drop.over,
+.photo-drop:hover,
+.photo-drop:focus-within {
+  border-color: var(--green-dark);
+  background: var(--green-xlight);
+}
+.photo-drop:focus-within {
+  outline: 3px solid var(--green-dark);
+  outline-offset: 2px;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.photo-item {
+  margin: 0;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.photo-preview {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.photo-preview canvas {
+  max-width: 100%;
+  max-height: 100%;
+  image-rendering: pixelated;
+}
+.photo-item figcaption {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.photo-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.photo-actions .btn {
+  margin-right: auto;
+}
+/* Escolher a imagem nas opções do card */
+.photo-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.photo-pick button {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  min-height: 44px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.photo-pick button.on {
+  border-color: var(--green-dark);
+  color: var(--text);
+  font-weight: 600;
+}
+.photo-pick img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.photo-pick span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

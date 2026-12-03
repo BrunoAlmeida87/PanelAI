@@ -169,6 +169,17 @@ bateria aparecer no app.
 
 ## Dia a dia
 
+- **Fotos e desenhos na tela**: Display → aba **Imagens** → **Adicionar imagem** (no celular abre a
+  galeria ou a câmera; no computador dá para arrastar o arquivo). Pode mandar colorida: o PanelAI diminui
+  para no máximo 1000 pontos, guarda em tons de cinza (cerca de 100 a 300 KB por imagem, até 30 imagens)
+  e, na tela, desenha em **preto e branco com pontinhos** (pontilhado), que de longe parece cinza. A
+  prévia da aba já mostra como fica. **Pôr no display** coloca um card **Imagem** no layout do display; se
+  ele estiver cheio, oferece criar um layout novo só com a imagem (dá para pôr num botão KEY1/KEY2). No
+  card: **Encaixe** (preencher cortando as sobras, ou a imagem inteira), **Preto e branco** (pontilhado
+  para fotos, pontilhado forte, ou só preto e branco para desenhos e textos), **Clarear/escurecer** e
+  **Contraste**. A imagem fica nos dados da casa (nuvem e backup) e quem tiver o endereço secreto da tela
+  vê a imagem, como o resto da tela.
+
 - **Atualizar agora**: Configurações → Tela e-ink → **Atualizar a tela agora** (precisa da chave do
   passo 6). A imagem nova fica pronta em uns 3 minutos e a tela mostra na próxima conferência (até 10
   minutos depois, das 6h às 23h; fora desse horário, na primeira conferência a partir das 6h). Na
@@ -281,6 +292,7 @@ horas de uma vez (regras em `esphome/panelai_tela.h`, testadas no CI):
 | Senha da conta de tela | Só nos segredos do GitHub (cifrados; o GitHub esconde o valor nos logs). Não vai para o código nem para o aparelho. |
 | Endereço da imagem | Código aleatório de ~190 bits, guardado nas configurações da casa e na memória do aparelho. O script esconde o código dos logs do GitHub e o artefato com a imagem é apagado logo depois da publicação. |
 | Chave do GitHub | Só a permissão "Actions: Read and write", só no repositório PanelAI: roda e vê as execuções do GitHub Actions, sem acesso ao código, aos segredos nem aos dados da casa. Fica nos dados da casa (pessoas da casa e conta de tela leem), aparece só mascarada (`github_pat_…abcd`) e não vai para os backups. Vazou? Apague em GitHub → Settings → Developer settings → Personal access tokens e crie outra. |
+| Imagens | Ficam nos dados da casa (registro `photos`, só pessoas da casa e a conta de tela leem), já diminuídas e em tons de cinza. As regras do Firestore não mudaram: elas já aceitavam coleções novas com registros de até ~1 MB. |
 | Clima | O navegador que gera a imagem pede a previsão ao Open-Meteo só com a latitude/longitude da cidade escolhida (sem nome, e-mail ou dados da casa). |
 | Programa do aparelho | Público e sem segredos (Wi-Fi e endereço ficam só na memória do aparelho). Publicado pelo CI no branch `firmware`. |
 

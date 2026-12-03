@@ -388,6 +388,21 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   a tela cheia (`hasRoomFor` falso) abre "A tela está cheia" para escolher qual card substituir (ou pôr por
   cima). Tocar num card **não rola a página** (pedido do dono, 29/11/2026; antes rolava até o painel no celular —
   não voltar; o teste 14d confere).
+- **Imagens no display (1.10.0, 03/12/2026, pedido do dono):** aba **Display → Imagens** (`#/display/imagens`,
+  `src/pages/PhotosPage.jsx`; abas `DisplayTabs` "Layouts | Imagens"). Coleção nova **`photos`** (IndexedDB v6):
+  `{ id, name, image: data URL JPEG em tons de cinza, w, h, createdAt, createdBy }`. O navegador diminui para
+  ≤ 1000 px, tira a cor e comprime (`preparePhoto` em `src/display/photoCanvas.js`; ≤ 600 mil caracteres,
+  `MAX_PHOTO_CHARS`; até 30 imagens). **Regras do Firestore não mudaram** (a regra genérica já aceita coleção nova
+  e `v` < 1 MB). Entra no backup (opcional; antigo sem ela mantém as atuais) e fica em "começar do zero". Card
+  **`photo`** ("Imagem"; opções `photoId`, `fit` cover/contain, `style` dither/atkinson/threshold, `light`,
+  `contrast` de -5 a 5): desenha num canvas do **tamanho exato do card** em preto e branco puro (regras puras em
+  `src/display/photo.js`: Floyd–Steinberg, Atkinson, limiar; testes `tests/unit/photo.test.js`), por isso o limiar
+  do gerador não estraga o pontilhado; `image-rendering: pixelated`. Pontilhado encolhido embaralha: a prévia da aba
+  desenha no tamanho em que aparece; no editor (escala < 1) só a **Prévia fiel** é exata. `#panelai-publicacao` só
+  sai depois que os cards de imagem desenharam (`usePhotosDrawn`, até 15 s). "Pôr no display" põe um card no layout
+  ativo ou, cheio, cria um layout só com a imagem (`createPhotoLayout`) e abre `#/display?id=…`
+  (`DisplayPage` aceita `params.id`). Enviar/renomear imagem que não está em card nenhum **não** pede imagem nova ao
+  GitHub (`touchesDisplay(ops, layouts)` em github.js). Teste de tela 14g.
 - **Atalho "Atualizar a tela agora" no editor do Display** (`SendToScreen` em `DisplayPage.jsx`, barra de cima):
   mesmo pedido do botão de Ajustes → Tela e-ink (`requestScreenUpdate`). Só com a nuvem e sem `readOnly`. Sem
   a chave do GitHub, avisa e oferece abrir Ajustes. Se o layout aberto não é o do display, pergunta e o
