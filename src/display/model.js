@@ -6,6 +6,7 @@
 
 import { uid } from '../utils/id.js';
 import { itemGroups } from '../models/items.js';
+import { PHOTO_FITS, PHOTO_STYLES } from './photo.js';
 
 export const DISPLAY_MODELS = [
   { id: '7in5', label: '7,5" — 800 × 480 (kit TRMNL DIY, Waveshare, reTerminal E1001)', w: 800, h: 480 },
@@ -454,6 +455,20 @@ export const CARD_TYPES = [
       { key: 'align', label: 'Alinhamento', type: 'select', default: 'center', choices: [{ id: 'left', label: 'Esquerda' }, { id: 'center', label: 'Centro' }] },
     ],
   },
+  {
+    // Foto enviada em Display → Imagens, desenhada em preto e branco (regras em photo.js).
+    id: 'photo',
+    label: 'Imagem',
+    description: 'Uma foto ou desenho enviado em Display → Imagens, em preto e branco.',
+    size: { w: 4, h: 4 },
+    options: [
+      { key: 'photoId', label: 'Imagem', type: 'photo', default: null },
+      { key: 'fit', label: 'Encaixe', type: 'select', default: 'cover', choices: PHOTO_FITS },
+      { key: 'style', label: 'Preto e branco', type: 'select', default: 'dither', choices: PHOTO_STYLES },
+      { key: 'light', label: 'Clarear (+) ou escurecer (−)', type: 'number', default: 0, min: -5, max: 5 },
+      { key: 'contrast', label: 'Contraste', type: 'number', default: 0, min: -5, max: 5 },
+    ],
+  },
 ];
 export const cardType = (id) => CARD_TYPES.find((t) => t.id === id);
 
@@ -471,7 +486,7 @@ export function newCard(type, rect = {}) {
     w: rect.w ?? t.size.w,
     h: rect.h ?? t.size.h,
     title: '',
-    showTitle: type !== 'clock' && type !== 'note',
+    showTitle: type !== 'clock' && type !== 'note' && type !== 'photo',
     fontScale: 1,
     border: 'line',
     invert: false,

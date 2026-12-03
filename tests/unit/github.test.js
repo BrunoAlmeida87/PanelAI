@@ -86,4 +86,12 @@ describe('geração automática quando algo muda', () => {
     expect(touchesDisplay([{ store: 'children', type: 'put', value: { id: 'c' } }])).toBe(true);
     expect(touchesDisplay([{ store: 'movements', type: 'put', value: {} }])).toBe(false);
   });
+
+  it('imagem só pede imagem nova da tela se estiver num card "Imagem"', () => {
+    const layouts = { l1: { id: 'l1', cards: [{ id: 'k', type: 'photo', options: { photoId: 'foto_a' } }, { id: 'n', type: 'note', options: {} }] } };
+    expect(touchesDisplay([{ store: 'photos', type: 'put', value: { id: 'foto_b' } }], layouts)).toBe(false);
+    expect(touchesDisplay([{ store: 'photos', type: 'put', value: { id: 'foto_a' } }], layouts)).toBe(true);
+    expect(touchesDisplay([{ store: 'photos', type: 'delete', key: 'foto_a' }], layouts)).toBe(true);
+    expect(touchesDisplay([{ store: 'photos', type: 'put', value: { id: 'foto_a' } }])).toBe(false);
+  });
 });

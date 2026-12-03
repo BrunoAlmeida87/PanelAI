@@ -22,6 +22,7 @@ const StockPage = lazyPage(() => import('./pages/StockPage.jsx'), 'StockPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage.jsx'), 'SettingsPage');
 const TasksPage = lazyPage(() => import('./pages/TasksPage.jsx'), 'TasksSection');
 const DisplayPage = lazyPage(() => import('./pages/DisplayPage.jsx'), 'DisplayPage');
+const PhotosPage = lazyPage(() => import('./pages/PhotosPage.jsx'), 'PhotosPage');
 const MontessoriPage = lazyPage(() => import('./pages/MontessoriPage.jsx'), 'MontessoriPage');
 const DisplayScreen = lazyPage(() => import('./pages/DisplayPage.jsx'), 'DisplayScreen');
 const LoginGate = lazyPage(() => import('./pages/LoginGate.jsx'), 'LoginGate');
@@ -308,7 +309,7 @@ function Route({ route, weekId }) {
     case 'montessori':
       return <MontessoriPage params={route.params} />;
     case 'display':
-      return <DisplayPage />;
+      return route.arg === 'imagens' ? <PhotosPage /> : <DisplayPage params={route.params} />;
     default:
       return <MenuPage weekId={weekId} />;
   }

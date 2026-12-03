@@ -617,6 +617,65 @@ async function flows(browser, label, opts) {
     return `compromisso, aniversário e "${name}" no KEY2 por 5 min`;
   });
 
+  await step(`[${label}] 14g. imagens: enviar foto colorida, preto e branco no card`, async () => {
+    // Foto colorida de teste (degradê, sol e uma casa), feita no próprio navegador.
+    const jpg = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 900;
+      const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 0, 900);
+      g.addColorStop(0, '#4a90d9');
+      g.addColorStop(1, '#f6d27a');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 1200, 900);
+      x.fillStyle = '#c0392b';
+      x.fillRect(450, 500, 300, 250);
+      return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    });
+    await page.goto(`${BASE}#/display/imagens`);
+    await page.getByRole('tab', { name: 'Imagens' }).waitFor();
+    await page.getByLabel('Escolher imagens').setInputFiles({ name: 'Foto_da_casa.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg, 'base64') });
+    const item = page.getByRole('figure', { name: 'Foto da casa' });
+    await item.waitFor();
+    await shot('imagens');
+    // Layout do display cheio: oferece um layout novo só com a imagem.
+    await item.getByRole('button', { name: 'Pôr no display' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Criar layout com a imagem' }).click();
+    await page.getByRole('tab', { name: 'Layouts' }).waitFor();
+    const id = await page.evaluate(() => new URLSearchParams(location.hash.split('?')[1]).get('id'));
+    assert(id, 'não abriu o layout novo');
+    // A tela pronta (como o gerador vê): o card desenha só preto e branco.
+    await page.goto(`${BASE}#/display/tela?exato=1&id=${id}`);
+    await page.locator('.display-fullscreen[data-pronto="1"]').waitFor({ state: 'attached' });
+    const px = await page.evaluate(() => {
+      const c = document.querySelector('.eink-photo canvas');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let gray = 0;
+      let black = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] !== 0 && d[i] !== 255) gray++;
+        if (d[i] === 0) black++;
+      }
+      return { w: c.width, h: c.height, gray, black: black / (d.length / 4) };
+    });
+    assert(px.w > 700 && px.gray === 0 && px.black > 0.1 && px.black < 0.9, `imagem na tela: ${JSON.stringify(px)}`);
+    // Apagar a imagem: o card avisa; Desfazer traz de volta.
+    await page.goto(`${BASE}#/display/imagens`);
+    await page.getByRole('figure', { name: 'Foto da casa' }).getByText('Em 1 card').waitFor();
+    await page.getByRole('button', { name: 'Apagar Foto da casa' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Apagar imagem' }).click();
+    await page.getByRole('figure', { name: 'Foto da casa' }).waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Desfazer' }).last().click();
+    await page.getByRole('figure', { name: 'Foto da casa' }).waitFor();
+    // Limpa: tira o layout criado.
+    await page.goto(`${BASE}#/display?id=${id}`);
+    await page.getByRole('button', { name: 'Mais opções do layout' }).click();
+    await page.getByRole('menuitem', { name: 'Excluir layout' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+    return `${px.w}×${px.h} em preto e branco (${Math.round(px.black * 100)}% preto)`;
+  });
+
   await step(`[${label}] 14c. letras da tela: fonte, peso, aviso e prévia fiel`, async () => {
     await page.goto(`${BASE}#/display`);
     const insp = page.locator('.display-inspector');

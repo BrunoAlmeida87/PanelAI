@@ -4,6 +4,8 @@
 import { Sun, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudRainWind, CloudSnow, CloudLightning, CloudHail, Moon, CloudMoon, Umbrella, Droplets, Wind, Sunrise, Sunset } from 'lucide-preact';
 import { cardType, colorMode, screenSize, typographyVars } from './model.js';
 import './fonts.js';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { drawEink, markDrawn } from './photoCanvas.js';
 import { shoppingCheckedFor } from './data.js';
 import { forecastView, formatMm } from './weather.js';
 import { foodItems, foodLead, foodSentence, upperFirst } from './foods.js';
@@ -115,6 +117,8 @@ function CardBody({ card, data }) {
       return <Montessori o={o} data={data} />;
     case 'calendar':
       return <CalendarMonth o={o} data={data} />;
+    case 'photo':
+      return <Photo card={card} o={o} data={data} />;
     case 'note':
       return <p class="eink-note" style={{ textAlign: o.align ?? 'center' }}>{o.text}</p>;
     default:
@@ -655,6 +659,55 @@ function CalendarMonth({ o, data }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Card "Imagem": desenha a foto no tamanho exato do card, já em preto e branco puro
+ * (photo.js). O canvas tem 1 ponto por pixel da tela; no app ele aparece ampliado sem
+ * suavizar (image-rendering: pixelated), igual ao aparelho.
+ */
+function Photo({ card, o, data }) {
+  const photo = data.photo?.(o.photoId);
+  const box = useRef(null);
+  const canvas = useRef(null);
+  const [size, setSize] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // clientWidth/Height ignoram a escala do editor: medem em pixels da tela.
+    const measure = () => setSize((cur) => (cur?.w === el.clientWidth && cur?.h === el.clientHeight ? cur : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [photo]);
+  const src = photo?.image;
+  const { fit = 'cover', style = 'dither', light = 0, contrast = 0 } = o;
+  useEffect(() => {
+    if (!photo) {
+      markDrawn(card.id);
+      return;
+    }
+    // Ainda não desenhou nesta tela (apaga a marca de um desenho anterior com o mesmo card).
+    markDrawn(card.id, false);
+    if (!size?.w || !size?.h || !canvas.current) return;
+    let alive = true;
+    drawEink(canvas.current, src, size.w, size.h, { fit, style, light, contrast })
+      .then(() => alive && setFailed(false))
+      .catch(() => alive && setFailed(true))
+      .finally(() => alive && markDrawn(card.id));
+    return () => {
+      alive = false;
+    };
+  }, [card.id, photo, src, size, fit, style, light, contrast]);
+  if (!o.photoId) return <Empty>Escolha a imagem nas opções do card.</Empty>;
+  if (!photo) return <Empty>Imagem apagada. Escolha outra nas opções do card.</Empty>;
+  return (
+    <div class="eink-photo" ref={box}>
+      {failed ? <Empty>Não foi possível desenhar a imagem.</Empty> : <canvas ref={canvas} aria-label={photo.name} role="img" />}
     </div>
   );
 }

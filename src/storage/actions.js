@@ -181,8 +181,8 @@ export function exportData() {
   return buildBackup(getState());
 }
 
-/** Dados reais que ficam ao começar do zero: Montessori, comidas escritas e calendário. */
-const montessoriData = (s = getState()) => ({ children: s.children, montessoriLogs: s.montessoriLogs, mealTexts: s.mealTexts, events: s.events });
+/** Dados reais que ficam ao começar do zero: Montessori, comidas escritas, calendário e imagens do display. */
+const montessoriData = (s = getState()) => ({ children: s.children, montessoriLogs: s.montessoriLogs, mealTexts: s.mealTexts, events: s.events, photos: s.photos });
 
 export async function importData(data) {
   const s = getState();
@@ -195,6 +195,8 @@ export async function importData(data) {
     events: data.events ?? s.events,
     // Estoque e compras: backup antigo sem eles mantém os atuais.
     items: data.items ?? s.items,
+    // Imagens do display: backup antigo sem elas mantém as atuais.
+    photos: data.photos ?? s.photos,
     // Comidas escritas: junta as do backup com as que já existem.
     mealTexts: data.mealTexts ? mergeMealTexts(s.mealTexts, data.mealTexts) : s.mealTexts,
     settings: { ...DEFAULT_SETTINGS, ...data.settings },

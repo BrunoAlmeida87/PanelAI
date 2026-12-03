@@ -111,10 +111,25 @@ export const DISPLAY_STORES = new Set([
   'montessoriLogs',
   'events', // calendário do mês
   'items', // lista de compras
+  'photos', // card Imagem
   'meta',
 ]);
 
-/** Alguma operação de gravação mexe no que aparece na tela? (meta: só as configurações e as agendas do Google.) */
-export function touchesDisplay(ops) {
-  return ops.some((op) => DISPLAY_STORES.has(op.store) && (op.store !== 'meta' || ['settings', 'calendars'].includes(op.value?.key)));
+/**
+ * Alguma operação de gravação mexe no que aparece na tela? (meta: só as configurações e as agendas
+ * do Google; imagens: só as que estão num card "Imagem" de algum layout — enviar uma imagem que
+ * ainda não está na tela não pede imagem nova ao GitHub.)
+ */
+export function touchesDisplay(ops, layouts = {}) {
+  let used = null;
+  const inUse = (id) => {
+    used ??= new Set(Object.values(layouts ?? {}).flatMap((l) => (l.cards ?? []).filter((c) => c.type === 'photo').map((c) => c.options?.photoId)));
+    return used.has(id);
+  };
+  return ops.some((op) => {
+    if (!DISPLAY_STORES.has(op.store)) return false;
+    if (op.store === 'meta') return ['settings', 'calendars'].includes(op.value?.key);
+    if (op.store === 'photos') return inUse(op.value?.id ?? op.key);
+    return true;
+  });
 }
