@@ -190,6 +190,10 @@ describe('agenda da tela: próximas atualizações', () => {
     expect(nextPrepareTime({ times: [] }, NOW)).toBeNull();
     // Um horário só por dia, já perto: vai para o do dia seguinte.
     expect(iso(nextPrepareTime({ times: ['10:05'], timeZone: SP }, NOW))).toBe('2026-11-25T12:55:00.000Z');
+    // Vários horários colados, todos perto demais: procura além deles.
+    expect(nextPrepareTime({ times: ['10:01', '10:05', '10:10', '18:00'], timeZone: SP }, NOW)).toBe(at(17, 50));
+    const colados = ['10:01', '10:02', '10:03', '10:04', '10:05', '10:06', '10:07', '10:08'];
+    expect(iso(nextPrepareTime({ times: colados, timeZone: SP }, NOW))).toBe('2026-11-25T12:51:00.000Z');
   });
 
   it('monta o config.json do aparelho (contrato com esphome/panelai-tela.yaml)', () => {

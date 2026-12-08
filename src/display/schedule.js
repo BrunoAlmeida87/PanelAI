@@ -301,7 +301,8 @@ export const PREPARE_LEAD_MS = 10 * 60_000;
  * ele. null = sem horários (a tela só atualiza pelo botão).
  */
 export function nextPrepareTime(device, nowMs, { leadMs = PREPARE_LEAD_MS, marginMs = 60_000 } = {}) {
-  for (const slot of nextUpdateTimes(device, nowMs, { limit: 3 })) {
+  // Todos os próximos (até 24, uns 3 dias): vários horários colados podem estar todos perto demais.
+  for (const slot of nextUpdateTimes(device, nowMs)) {
     if (slot - leadMs > nowMs + marginMs) return slot - leadMs;
   }
   return null;

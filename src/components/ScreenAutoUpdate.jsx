@@ -5,9 +5,10 @@
 // nos horários, no botão ou em "Atualizar a tela agora".
 //
 // Cuidado com o celular: com o app fechado ou em segundo plano, o navegador
-// congela a página e nenhum relógio (setTimeout) roda. Por isso, ao esconder o
-// app com mudança pendente, o pedido sai na hora. E, se a mudança ainda não tinha
-// chegado à nuvem, ela continua pendente e o pedido se repete quando o app voltar.
+// congela a página e nenhum relógio (setTimeout) roda. Por isso, ao esconder ou
+// fechar o app com mudança pendente, o pedido sai na hora, sem esperar nada. E, se
+// a mudança ainda não tinha chegado à nuvem, ela continua pendente e o pedido se
+// repete quando o app voltar.
 // Mesmo sem nada disso, o despertador do GitHub refaz a imagem 10 minutos antes de
 // cada horário (.github/workflows/despertador.yml).
 
@@ -44,8 +45,6 @@ export function canAutoGenerate(s) {
 
 /** Sem conexão com a nuvem: espera isso antes de tentar de novo. */
 const OFFLINE_RETRY_MS = 60_000;
-/** Saindo do app: espera no máximo isso a gravação chegar à nuvem (a página pode ser congelada). */
-const LEAVING_WAIT_MS = 3_000;
 
 export function ScreenAutoUpdate() {
   const active = canAutoGenerate(useStore());
@@ -69,15 +68,19 @@ export function ScreenAutoUpdate() {
       writeChange(lastChange);
     };
 
-    /** `leaving`: o app está sendo fechado ou escondido (pedido com keepalive, sem esperar muito). */
+    /**
+     * `leaving`: o app está sendo fechado ou escondido. Aí o pedido sai na hora, sem nenhuma espera
+     * antes (a página pode acabar a qualquer momento e o `keepalive` só protege um pedido que já
+     * começou); o GitHub só lê os dados cerca de 1 minuto depois, tempo para a gravação chegar.
+     */
     const fire = async (leaving = false) => {
       if (firing || stopped) return;
       firing = true;
       clearTimeout(timer);
       timer = null;
       try {
-        // O GitHub lê os dados da nuvem: a mudança precisa chegar lá antes.
-        await cloudSaved(leaving ? LEAVING_WAIT_MS : 15_000);
+        // Com o app aberto: o GitHub lê os dados da nuvem, a mudança precisa chegar lá antes.
+        if (!leaving) await cloudSaved(15_000);
         const unsent = cloudPendingWrites() > 0;
         if (unsent && !leaving) {
           // Sem conexão: pedir agora geraria a imagem sem a mudança. Tenta de novo depois.
@@ -92,7 +95,8 @@ export function ScreenAutoUpdate() {
           toast(`A imagem da tela não foi refeita: ${r.message}`, { type: 'error', duration: 10_000 });
         }
         // Saiu do app antes de a mudança chegar à nuvem: a imagem pode ter saído sem ela.
-        // Continua pendente; o pedido se repete quando o app voltar.
+        // Continua pendente; o pedido se repete quando o app voltar. (Se a página acabar antes
+        // desta linha, a mudança também continua pendente: o pedido não chegou a ser lembrado.)
         if (unsent) markChanged();
       } finally {
         firing = false;
