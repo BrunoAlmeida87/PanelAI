@@ -435,6 +435,32 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 - **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).
   Teste de tela 14d2.
 
+## Emojis nos textos (1.12.0, 08/12/2026, pedido do dono: "um botão que abre os emojis")
+
+- **`EmojiField`** (`src/components/EmojiField.jsx`): campo (input ou `multiline` = textarea) com o botão **Pôr emoji**
+  (carinha no canto) e o painel logo abaixo (busca em português sem acento, abas por tipo, **Casa** com os mais úteis,
+  **Usados por último** em `localStorage` `panelai.emojis.recentes`). O emoji entra no cursor (`insertText`, respeita o
+  `maxLength`: "Não cabe mais nada"); o painel fica aberto para pôr vários; fecha com Esc (sem fechar o Modal em volta)
+  ou tocando fora. Com `label`, monta o `.field` inteiro com `<label for>` — **não** ponha o EmojiField dentro de um
+  `<label>`: o nome acessível do campo engoliria "Pôr emoji" e o painel. `onValue(texto)` no lugar de `onInput`;
+  `onEmoji` para campos que só gravam ao sair (EntryDetail). Está em Recados, Tarefas (título, observações, pendência,
+  motivo de adiar, recado), Calendário (título, observação), Cardápio (escrever, fora de casa, observação, detalhe),
+  Compras (item), Estoque (nome do item, grupo novo/renomear). As caixinhas "Adicionar…" de cada grupo do Estoque ficaram
+  sem o botão (muitas colunas: poluiria; o dono pediu menos poluição visual na 1.9).
+- **Lista** `src/data/emojis.json` (~130 KB, carregada só ao abrir o painel): gerada por **`npm run emojis`**
+  (`scripts/emojis.mjs`) do `emojibase-data` (pt, devDependency), até a versão 14 do Unicode Emoji (celulares antigos),
+  sem tons de pele, e **só o que a Noto Emoji desenha** (o script mede no Chromium; hoje fica fora só 👪). Regras puras em
+  `src/utils/emoji.js` (testes `tests/unit/emoji.test.js`).
+- **Na tela e-ink, preto e branco:** fonte **Noto Emoji** (`@fontsource-variable/noto-emoji`, importada em
+  `src/display/fonts.js`) depois da letra em todas as `DISPLAY_FONTS` (`EMOJI_FONT`). Achado importante: com o **U+FE0F**
+  (pedido de emoji colorido, que o teclado põe em ❤️ ☀️…) o Chromium **ignora a fonte da página** e usa a colorida do
+  sistema (vira borrão no 1 bit). Por isso `useMonoEmoji` (`src/display/monoEmoji.js`, MutationObserver no `.eink` do
+  `DisplayRender`) tira o U+FE0F de todo texto desenhado na tela; o `NoteBody` já desenha sem ele (o "ajustar ao card"
+  mede certo). Os dados guardados não mudam. Os 11 pedaços da fonte (~1,2 MB) ficam fora do precache do PWA e vão para o
+  cache `panelai-emojis` quando aparecem (`runtimeCaching` no `vite.config.js`). Cortes de texto sem partir emoji: `clip`
+  (usado em `models/notes.js`). Testes: tela 14i, nuvem (`run-display.mjs`: recado com ❤️🔥🌱; com
+  `PANELAI_CAPTURA=pasta` grava a `tela-publicada.png` para conferir).
+
 ## Recados (1.11.0, 08/12/2026, pedido do dono)
 
 O dono quis escrever e editar os recados fora do editor do display, ter a letra de cada recado e listas "tipo tarefas".

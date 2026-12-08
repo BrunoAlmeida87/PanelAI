@@ -1,7 +1,7 @@
 {
   "name": "panelai",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "PanelAI — planejamento de refeições, receitas, lista de compras e despensa.",
   "type": "module",
   "engines": {
@@ -18,12 +18,14 @@
     "test:cloud": "npx --yes firebase-tools@15.36.0 emulators:exec --only auth,firestore --project demo-panelai \"node tests/cloud/run-cloud.mjs && node tests/cloud/run-login.mjs && node tests/cloud/run-display.mjs\"",
     "lint": "eslint .",
     "icons": "node scripts/generate-icons.mjs",
+    "emojis": "node scripts/emojis.mjs",
     "display:png": "node scripts/display-png.mjs"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/lexend": "^5.3.0",
+    "@fontsource-variable/noto-emoji": "^5.3.3",
     "@fontsource-variable/nunito": "^5.3.0",
     "@fontsource-variable/roboto-condensed": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
@@ -34,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@preact/preset-vite": "^2.10.6",
+    "emojibase-data": "^18.0.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.8",

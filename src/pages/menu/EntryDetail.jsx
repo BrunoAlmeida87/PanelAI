@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { ArrowRightLeft, Check, Copy, RefreshCw, Trash2 } from 'lucide-preact';
 import { Modal, Chip, Segmented, toast } from '../../components/ui.jsx';
+import { EmojiField } from '../../components/EmojiField.jsx';
 import { useStore } from '../../storage/store.js';
 import {
   updateMeal,
@@ -114,33 +115,29 @@ export function EntryDetail({ weekId, date, slot, entryId, onClose, onReplace })
           </div>
 
           {(entry.kind === 'out' || entry.kind === 'text') && (
-            <label class="field">
-              <span class="label">{entry.kind === 'out' ? 'Onde' : 'Refeição'}</span>
-              <input
-                class="input"
-                value={text}
-                maxLength={120}
-                onInput={(e) => setText(e.currentTarget.value)}
-                onBlur={() => text !== entry.text && updateMeal(weekId, date, slot, entryId, { text: text.trim() })}
-              />
-            </label>
+            <EmojiField
+              label={entry.kind === 'out' ? 'Onde' : 'Refeição'}
+              value={text}
+              maxLength={120}
+              onValue={setText}
+              onEmoji={(v) => updateMeal(weekId, date, slot, entryId, { text: v.trim() })}
+              onBlur={() => text !== entry.text && updateMeal(weekId, date, slot, entryId, { text: text.trim() })}
+            />
           )}
 
           {entry.kind === 'text' && (
             <MealTags value={entry} hint={false} onChange={(t) => setMealTags(weekId, date, slot, entryId, t)} />
           )}
 
-          <label class="field">
-            <span class="label">Observação</span>
-            <input
-              class="input"
-              value={note}
-              maxLength={200}
-              placeholder="Ex.: sem pimenta, levar para o trabalho"
-              onInput={(e) => setNote(e.currentTarget.value)}
-              onBlur={() => note !== (entry.note ?? '') && updateMeal(weekId, date, slot, entryId, { note: note.trim() })}
-            />
-          </label>
+          <EmojiField
+            label="Observação"
+            value={note}
+            maxLength={200}
+            placeholder="Ex.: sem pimenta, levar para o trabalho"
+            onValue={setNote}
+            onEmoji={(v) => updateMeal(weekId, date, slot, entryId, { note: v.trim() })}
+            onBlur={() => note !== (entry.note ?? '') && updateMeal(weekId, date, slot, entryId, { note: note.trim() })}
+          />
 
           <div class="action-list" role="group" aria-label="Ações">
             <button type="button" onClick={() => onReplace()}>

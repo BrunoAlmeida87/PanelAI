@@ -25,7 +25,16 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         // Só os subconjuntos latinos da fonte (português) entram no cache offline.
-        globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
+        // Os emojis da tela (Noto Emoji, ~1,2 MB em 11 pedaços) ficam fora: cada pedaço é
+        // guardado na primeira vez que aparece um emoji dele (runtimeCaching abaixo).
+        globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2', '**/noto-emoji-*.woff2'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/noto-emoji-[^/]*\.woff2$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'panelai-emojis', expiration: { maxEntries: 30 } },
+          },
+        ],
         navigateFallback: `${base}index.html`,
         // Não são telas do app: imagem da tela e-ink (abre em nova aba) e instalador do aparelho.
         navigateFallbackDenylist: [/\/tela\//, /\/instalar-tela\.html$/],

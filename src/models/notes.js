@@ -15,6 +15,7 @@
 
 import { DISPLAY_FONTS, FONT_WEIGHTS } from '../display/model.js';
 import { uid } from '../utils/id.js';
+import { clip } from '../utils/emoji.js';
 
 export const MAX_NOTES = 30;
 export const MAX_NOTE_TITLE = 40;
@@ -65,15 +66,15 @@ export const DEFAULT_NOTE_STYLE = { font: 'layout', size: 'auto', weight: 'layou
 export const LEGACY_NOTE_STYLE = { ...DEFAULT_NOTE_STYLE, size: 1 };
 
 const pick = (list, v, fallback) => (list.some((x) => x.id === v) ? v : fallback);
-const str = (v, max) =>
-  String(v ?? '')
-    .replace(/\r\n?/g, '\n')
-    .slice(0, max);
+// Cortes sem partir um emoji ao meio (clip).
+const str = (v, max) => clip(String(v ?? '').replace(/\r\n?/g, '\n'), max);
 const line = (v, max) =>
-  String(v ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
+  clip(
+    String(v ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    max,
+  );
 
 export function normalizeNoteStyle(st) {
   const d = DEFAULT_NOTE_STYLE;
@@ -129,7 +130,7 @@ export function noteName(note) {
     .find(Boolean);
   const name = first ?? (note.format === 'items' ? note.items?.[0]?.text : null);
   if (!name) return 'Recado';
-  return name.length > MAX_NOTE_TITLE ? `${name.slice(0, MAX_NOTE_TITLE - 1).trimEnd()}…` : name;
+  return name.length > MAX_NOTE_TITLE ? `${clip(name, MAX_NOTE_TITLE - 1).trimEnd()}…` : name;
 }
 
 /** Recados para listar: os mudados por último primeiro. */

@@ -9,6 +9,7 @@ import { addCalendar, deleteEvent, removeCalendar, restoreEvent, saveEvent } fro
 import { EVENT_KINDS, MAX_SPAN_DAYS, calendarItems, itemText, monthGrid, monthLabel, monthOf, shiftMonth } from '../../models/calendar.js';
 import { MAX_CALENDARS, maskCalendarUrl } from '../../display/ical.js';
 import { Modal, Segmented, confirmDialog, toast } from '../../components/ui.jsx';
+import { EmojiField } from '../../components/EmojiField.jsx';
 import { formatDayMonth, todayISO, weekdayName, WEEKDAY_SHORT } from '../../utils/dates.js';
 
 /** Quantos itens cabem em cada dia da grade antes do "+N". */
@@ -213,17 +214,14 @@ function EventForm({ initial, onClose }) {
     >
       <form id="event-form" class="form-section" onSubmit={submit}>
         {!editing && <Segmented options={EVENT_KINDS} value={kind} onChange={setKind} label="Tipo" block />}
-        <label class="field">
-          <span class="label">{kind === 'birthday' ? 'De quem é o aniversário' : 'Compromisso'}</span>
-          <input
-            class="input"
-            value={title}
-            maxLength={80}
-            placeholder={kind === 'birthday' ? 'Ex.: Vó Maria' : 'Ex.: Pediatra da Ana, Reunião da escola'}
-            onInput={(e) => setTitle(e.currentTarget.value)}
-            autoFocus
-          />
-        </label>
+        <EmojiField
+          label={kind === 'birthday' ? 'De quem é o aniversário' : 'Compromisso'}
+          value={title}
+          maxLength={80}
+          placeholder={kind === 'birthday' ? 'Ex.: Vó Maria' : 'Ex.: Pediatra da Ana, Reunião da escola'}
+          onValue={setTitle}
+          autoFocus
+        />
         <div class="toolbar" style="align-items:flex-end">
           <label class="field">
             <span class="label">{kind === 'birthday' ? 'Data de nascimento' : multi ? 'Começa em' : 'Dia'}</span>
@@ -256,10 +254,7 @@ function EventForm({ initial, onClose }) {
             </span>
           </label>
         )}
-        <label class="field">
-          <span class="label">Observação (opcional)</span>
-          <input class="input" value={notes} maxLength={300} onInput={(e) => setNotes(e.currentTarget.value)} />
-        </label>
+        <EmojiField label="Observação (opcional)" value={notes} maxLength={300} onValue={setNotes} />
         {error && (
           <span class="error" role="alert">
             {error}

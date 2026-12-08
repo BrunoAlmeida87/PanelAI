@@ -211,6 +211,11 @@ bateria aparecer no app.
   texto e a letra"). Os recados que estavam escritos dentro do card (versões antigas) passam sozinhos para a
   aba Recados na primeira vez que ela é aberta, com a mesma aparência na tela.
 
+- **Emojis na tela**: nos recados, tarefas, compromissos, cardápio e compras, toque na **carinha** do campo
+  de texto (**Pôr emoji**) e escolha (ou busque: "bolo", "chuva", "coração"). Na tela e-ink os emojis saem em
+  **preto e branco** (fonte Noto Emoji, embutida no PanelAI), como na prévia do editor; os escritos pelo teclado
+  do celular também. O app continua mostrando os emojis coloridos.
+
 - **Atualizar agora**: Configurações → Tela e-ink → **Atualizar a tela agora** (precisa da chave do
   passo 6). A imagem nova fica pronta em uns 3 minutos e a tela mostra na próxima conferência (até 10
   minutos depois, das 6h às 23h; fora desse horário, na primeira conferência a partir das 6h). Na
@@ -368,6 +373,7 @@ Riscos que continuam existindo, e o que fazer:
 | Agenda (horários, fuso, próximas atualizações, `config.json`) | `src/display/schedule.js` (testes: `tests/unit/schedule.test.js`) |
 | Seção Configurações → Tela e-ink (botão "Atualizar a tela agora", chave do GitHub, bateria, tela do botão) | `src/pages/settings/DisplayDeviceSection.jsx` |
 | Calendário (compromissos, aniversários, grade do mês) | `src/models/calendar.js` (testes: `tests/unit/calendar.test.js`), aba em `src/pages/tasks/CalendarView.jsx`, ações em `src/storage/calendarActions.js`, card `calendar` em `src/display/DisplayRender.jsx` |
+| Emojis (botão "Pôr emoji", lista, busca; preto e branco na tela) | `src/components/EmojiField.jsx`, regras em `src/utils/emoji.js` (testes: `tests/unit/emoji.test.js`), lista em `src/data/emojis.json` (`npm run emojis` = `scripts/emojis.mjs`), na tela `src/display/monoEmoji.js` + `EMOJI_FONT` em `src/display/model.js` |
 | Recados (texto ou lista de itens, letra de cada recado, "ajustar ao card") | `src/models/notes.js` (testes: `tests/unit/notes.test.js`), ações em `src/storage/noteActions.js`, aba em `src/pages/tasks/NotesPage.jsx`, card `note` em `src/display/NoteRender.jsx`; "Pôr no display" em `src/pages/display/PlaceModal.jsx` + `src/storage/cardPlacement.js` |
 | Agendas do Google (endereço iCal, leitura do .ics com repetições e fusos) | `src/display/ical.js` (testes: `tests/unit/ical.test.js`); o gerador baixa (`loadAgendas` em `scripts/display-png.mjs`) e entrega à tela pronta (`window.__panelaiAgendas`, `useExternalAgendas` em `DisplayPage.jsx`) |
 | Bateria e versão mandadas pela tela (regras puras) | `src/display/status.js` (testes: `tests/unit/status.test.js`); leitura em `src/cloud/cloud.js` (`watchScreenStatus`); gravação permitida em `firestore.rules` (`telaStatus`) |

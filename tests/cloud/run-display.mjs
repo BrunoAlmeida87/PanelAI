@@ -150,7 +150,8 @@ seed.displayLayouts = { [layout.id]: layout, [key1Layout.id]: key1Layout, [key2L
 // Recado (coleção notes, aba Tarefas → Recados) no lugar do card "Pendências" da tela principal.
 const { newNote } = await import('../../src/models/notes.js');
 const note = newNote(
-  { title: 'Avisos teste', format: 'items', text: 'Antes de sair:', items: [{ id: 'i1', text: 'Fechar o gás' }, { id: 'i2', text: 'Regar as plantas', done: true }] },
+  // Com emojis como o teclado do celular escreve (❤️ = ❤ + pedido de cor U+FE0F).
+  { title: 'Avisos teste', format: 'items', text: 'Antes de sair ❤️:', items: [{ id: 'i1', text: 'Fechar o gás 🔥' }, { id: 'i2', text: 'Regar as plantas 🌱', done: true }] },
   { name: 'Dona' },
 );
 seed.notes = { [note.id]: note };
@@ -221,6 +222,9 @@ await step('conta de tela entra pela tela de entrar e só vê o display', async 
   const recado = page.locator('.display-fullscreen .eink-recado');
   await recado.getByText('Fechar o gás').waitFor({ timeout: 15000 });
   assert((await recado.locator('li.done').innerText()).includes('Regar as plantas'), 'o item marcado do recado deveria aparecer com ✓');
+  // Emojis em preto e branco: sem o pedido de cor e com a fonte Noto Emoji.
+  assert((await recado.locator('.recado-text').textContent()) === 'Antes de sair ❤:', 'o pedido de cor do emoji deveria sair na tela');
+  assert((await recado.evaluate((el) => getComputedStyle(el).fontFamily)).includes('Noto Emoji'), 'a tela deveria usar a fonte de emojis');
   const titles = await page.locator('.display-fullscreen .eink-title').allTextContents();
   assert(titles.includes('Avisos teste'), `o título do card deveria ser o nome do recado (${titles.join(' | ')})`);
   assert(!errors.length, errors[0]);
@@ -238,6 +242,7 @@ await step('publica tela.png, as imagens de cada horário, a tela do botão (1 b
   assert(!out.includes(CODE), 'o código secreto apareceu no log');
   const dir = path.join(tmp, 'tela', CODE);
   const png = await readFile(path.join(dir, 'tela.png'));
+  if (process.env.PANELAI_CAPTURA) await writeFile(path.join(process.env.PANELAI_CAPTURA, 'tela-publicada.png'), png);
   const size = pngSize(png);
   assert(size.width === 800 && size.height === 480, `tamanho ${size.width}×${size.height}`);
   assert(size.bitDepth === 1 && size.colorType === 0, `PNG deveria ser 1 bit em cinza (veio ${size.bitDepth}/${size.colorType})`);

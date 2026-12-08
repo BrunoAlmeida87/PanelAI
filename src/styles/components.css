@@ -958,3 +958,129 @@ code {
   background: var(--green-light) !important;
   box-shadow: inset 0 0 0 2px var(--green) !important;
 }
+
+/* ---------- Campo com emoji (src/components/EmojiField.jsx) ---------- */
+.emoji-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.emoji-field > .input,
+.emoji-field > .textarea {
+  padding-right: 44px;
+}
+.emoji-btn {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--r-sm, 8px);
+  background: transparent;
+  color: var(--text-2);
+}
+.emoji-field.multi .emoji-btn {
+  top: 2px;
+  transform: none;
+}
+.emoji-btn:hover,
+.emoji-btn[aria-expanded='true'] {
+  background: var(--muted-surface);
+  color: var(--text);
+}
+.emoji-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  width: min(360px, calc(100vw - 16px));
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.emoji-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.emoji-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.emoji-search svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-2);
+  pointer-events: none;
+}
+.emoji-search .input {
+  padding-left: 32px;
+}
+.emoji-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.emoji-tabs::-webkit-scrollbar {
+  display: none;
+}
+.emoji-tabs button {
+  flex: none;
+  width: 32px;
+  height: 36px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+}
+.emoji-tabs button[aria-pressed='true'] {
+  border-bottom-color: var(--green);
+  background: var(--green-light);
+}
+.emoji-tabs.off button {
+  opacity: 0.55;
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  max-height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.emoji-cell {
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+}
+.emoji-cell:hover,
+.emoji-cell:focus-visible {
+  background: var(--muted-surface);
+}
+.emoji-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.emoji-full {
+  color: var(--danger);
+}

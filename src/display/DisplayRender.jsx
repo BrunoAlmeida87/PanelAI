@@ -15,6 +15,7 @@ import { formatAge, montessoriCategory } from '../models/montessori.js';
 import { MONTH_NAMES, monthGrid, monthOf } from '../models/calendar.js';
 import { noteName } from '../models/notes.js';
 import { NoteCard } from './NoteRender.jsx';
+import { useMonoEmoji } from './monoEmoji.js';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -49,6 +50,8 @@ export function DisplayRender({ layout, data, scale = 1, overlay = null, classNa
   const mode = colorMode(layout.colorMode);
   const g = layout.grid;
   const base = baseSize ?? screenBase(layout);
+  const screen = useRef(null);
+  useMonoEmoji(screen);
   const gridStyle = {
     gridTemplateColumns: `repeat(${g.cols}, minmax(0, 1fr))`,
     gridTemplateRows: `repeat(${g.rows}, minmax(0, 1fr))`,
@@ -58,6 +61,7 @@ export function DisplayRender({ layout, data, scale = 1, overlay = null, classNa
   return (
     <div class={`eink-frame ${className}`} style={{ width: `${w * scale}px`, height: `${h * scale}px`, ...(filter ? { filter } : {}) }}>
       <div
+        ref={screen}
         class={`eink eink-${mode.id}`}
         style={{
           ...gridStyle,
