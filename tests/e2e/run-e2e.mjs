@@ -292,6 +292,20 @@ async function flows(browser, label, opts) {
     // Mudar o nome e apagar (o item vai para Outros), com Desfazer.
     await page.goto(`${BASE}#/estoque`);
     await page.getByRole('button', { name: 'Editar o grupo Pet E2E' }).click();
+    // Janela curta: o painel de emojis não pode ficar cortado pela área que rola (achado do Codex no PR #20).
+    await page.getByRole('dialog').getByRole('button', { name: 'Pôr emoji' }).click();
+    await page.locator('.emoji-cell').first().waitFor();
+    await page.waitForTimeout(150);
+    const cut = await page.evaluate(() => {
+      const body = document.querySelector('dialog[open] .dialog-body').getBoundingClientRect();
+      const panel = document.querySelector('.emoji-panel').getBoundingClientRect();
+      const input = document.querySelector('dialog[open] .emoji-field input').getBoundingClientRect();
+      return [panel.top < body.top - 1, panel.bottom > body.bottom + 1, input.top < body.top - 1].some(Boolean) && { body, panel, input };
+    });
+    assert(!cut, `painel de emojis cortado na janela: ${JSON.stringify(cut)}`);
+    await page.keyboard.press('Escape');
+    await page.locator('.emoji-panel').waitFor({ state: 'detached' });
+    assert((await page.locator('dialog[open] .dialog-body').evaluate((b) => b.style.paddingBottom)) === '', 'o espaço do painel ficou na janela');
     await page.getByRole('dialog').getByLabel('Nome do grupo').fill('Bichos E2E');
     await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
     await page.getByRole('button', { name: 'Editar o grupo Bichos E2E' }).click();

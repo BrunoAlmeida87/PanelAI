@@ -149,6 +149,29 @@ function EmojiPanel({ anchor, onPick, onClose, full }) {
     };
   }, [anchor, onClose]);
 
+  // Numa janela (Modal) só o corpo rola, e ele tem a altura do que está nele: o painel, por cima dos
+  // campos, ficaria cortado numa janela curta (ex.: "Nome do grupo"). Enquanto ele está aberto, o corpo
+  // ganha espaço embaixo do tamanho que falta, cresce e mostra o campo e o painel inteiros.
+  const room = useRef(null);
+  const makeRoom = () => {
+    const el = panel.current;
+    const body = el?.closest('.dialog-body');
+    if (!body) return;
+    if (!room.current) room.current = { body, pad: body.style.paddingBottom };
+    body.style.paddingBottom = room.current.pad;
+    const base = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    const flow = Math.max(...[...body.children].map((c) => c.getBoundingClientRect().bottom));
+    const need = el.getBoundingClientRect().bottom + 12 - flow;
+    if (need > base) body.style.paddingBottom = `${Math.ceil(need)}px`;
+  };
+  // Ao fechar, a janela volta ao tamanho normal na hora (o useEffect limparia só depois de desenhar).
+  useLayoutEffect(
+    () => () => {
+      if (room.current) room.current.body.style.paddingBottom = room.current.pad;
+    },
+    [],
+  );
+
   // Cabe na tela: alinhado à direita do campo, sem sair pelas beiradas.
   useLayoutEffect(() => {
     const box = anchor.current;
@@ -159,13 +182,17 @@ function EmojiPanel({ anchor, onPick, onClose, full }) {
     const left = Math.max(8, Math.min(r.right - width, window.innerWidth - 8 - width));
     el.style.width = `${width}px`;
     el.style.left = `${left - r.left}px`;
+    makeRoom();
     el.scrollIntoView?.({ block: 'nearest' });
   }, [anchor]);
 
-  // Depois que a lista chega o painel cresce: rola de novo para ele aparecer inteiro.
-  useEffect(() => {
-    if (groups) panel.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [groups]);
+  // Depois que a lista chega (ou aparece o aviso de que não cabe mais) o painel cresce: abre mais
+  // espaço e rola de novo para ele aparecer inteiro.
+  useLayoutEffect(() => {
+    if (!groups) return;
+    makeRoom();
+    panel.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [groups, full]);
 
   const choose = (e) => {
     if (!onPick(e)) return;

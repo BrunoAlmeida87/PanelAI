@@ -446,7 +446,11 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `onEmoji` para campos que só gravam ao sair (EntryDetail). Está em Recados, Tarefas (título, observações, pendência,
   motivo de adiar, recado), Calendário (título, observação), Cardápio (escrever, fora de casa, observação, detalhe),
   Compras (item), Estoque (nome do item, grupo novo/renomear). As caixinhas "Adicionar…" de cada grupo do Estoque ficaram
-  sem o botão (muitas colunas: poluiria; o dono pediu menos poluição visual na 1.9).
+  sem o botão (muitas colunas: poluiria; o dono pediu menos poluição visual na 1.9). O painel é `position: absolute`;
+  dentro de um Modal só o `.dialog-body` rola e ele tem a altura do conteúdo, então numa janela curta (ex.: "Nome do
+  grupo") o painel ficava cortado (achado do Codex no PR #20): enquanto está aberto, `makeRoom` põe no corpo o
+  `padding-bottom` que falta (volta ao fechar, num `useLayoutEffect`: no Preact 11 a limpeza do `useEffect` ao desmontar
+  só roda depois de desenhar). O teste de tela 5 confere.
 - **Lista** `src/data/emojis.json` (~130 KB, carregada só ao abrir o painel): gerada por **`npm run emojis`**
   (`scripts/emojis.mjs`) do `emojibase-data` (pt, devDependency), até a versão 14 do Unicode Emoji (celulares antigos),
   sem tons de pele, e **só o que a Noto Emoji desenha** (o script mede no Chromium; hoje fica fora só 👪). Regras puras em
