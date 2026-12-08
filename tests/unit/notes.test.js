@@ -85,6 +85,18 @@ describe('recados: lista de itens (como tarefas)', () => {
     expect(switchFormat(newNote({ text: 'Levar:' }, ana, t0, 'x'), 'items')).toMatchObject({ format: 'items', text: 'Levar:', items: [] });
   });
 
+  it('texto que não cabe em itens não é cortado ao virar lista', () => {
+    // Linha maior que um item (120 letras): o texto inteiro fica acima da lista.
+    const long = `${'a'.repeat(200)}\n${'b'.repeat(200)}`;
+    expect(switchFormat(newNote({ text: long }, ana, t0, 'x'), 'items')).toMatchObject({ format: 'items', text: long, items: [] });
+    // Mais linhas do que cabem numa lista (30): também fica como texto.
+    const many = Array.from({ length: 31 }, (_, i) => `L${i}`).join('\n');
+    expect(switchFormat(newNote({ text: many }, ana, t0, 'y'), 'items')).toMatchObject({ text: many, items: [] });
+    // No limite (30 linhas curtas) ainda vira lista.
+    const ok = Array.from({ length: 30 }, (_, i) => `I${i}`).join('\n');
+    expect(switchFormat(newNote({ text: ok }, ana, t0, 'z'), 'items').items).toHaveLength(30);
+  });
+
   it('adicionar, editar, mover, marcar e limpar', () => {
     let n = newNote({ format: 'items' }, ana, t0, 'r');
     n = addNoteItem(addNoteItem(addNoteItem(n, ' Leite '), 'Pão'), '   ');

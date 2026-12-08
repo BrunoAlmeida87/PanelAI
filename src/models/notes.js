@@ -155,16 +155,18 @@ export function editNote(note, patch, actor = {}, now = new Date()) {
 
 /**
  * Troca entre texto e lista. Texto com várias linhas → cada linha vira um item (lista vazia);
- * lista → texto com um item por linha (se o texto estava vazio). Nada se perde.
+ * lista → texto com um item por linha (se o texto estava vazio). Nada se perde: se alguma
+ * linha não cabe num item (ou são linhas demais), o texto fica como "texto acima da lista".
  */
 export function switchFormat(note, format) {
   if (format === note.format || !NOTE_FORMATS.some((f) => f.id === format)) return note;
   if (format === 'items' && !note.items.length) {
     const lines = note.text
       .split('\n')
-      .map((l) => line(l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, ''), MAX_ITEM_TEXT))
+      .map((l) => line(l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, ''), Infinity))
       .filter(Boolean);
-    if (lines.length >= 2) return { ...note, format, text: '', items: lines.slice(0, MAX_NOTE_ITEMS).map((text) => ({ id: uid('it'), text, done: false, doneAt: null })) };
+    const fits = lines.length >= 2 && lines.length <= MAX_NOTE_ITEMS && lines.every((l) => l.length <= MAX_ITEM_TEXT);
+    if (fits) return { ...note, format, text: '', items: lines.map((text) => ({ id: uid('it'), text, done: false, doneAt: null })) };
   }
   if (format === 'text' && !note.text.trim() && note.items.length) {
     return { ...note, format, text: str(note.items.map((i) => i.text).join('\n'), MAX_NOTE_TEXT) };
