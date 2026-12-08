@@ -355,3 +355,149 @@
     display: block;
   }
 }
+
+/* ---------- Recados (Tarefas → Recados; src/pages/tasks/NotesPage.jsx) ---------- */
+.note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.note-item {
+  margin: 0;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.note-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.note-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-item-head .small {
+  flex: none;
+}
+.note-item-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note-item .muted.small {
+  margin: 0;
+}
+.note-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.note-checklist li {
+  border-bottom: 1px dashed var(--border);
+}
+.note-checklist li:last-child {
+  border-bottom: 0;
+}
+.note-checklist li.done .buy-name {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+.note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.note-actions .icon-btn {
+  margin-left: auto;
+}
+/* Editor: prévia ao lado (computador) ou em cima (celular). */
+.note-editor {
+  display: grid;
+  gap: 16px;
+}
+.note-editor-preview {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  /* Fica à vista enquanto a pessoa rola até as opções de letra. */
+  position: sticky;
+  top: -1px;
+  z-index: 2;
+  padding-bottom: 6px;
+  background: var(--surface, #fff);
+}
+.note-overflow {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--danger);
+  text-align: center;
+}
+.note-editor-sub {
+  margin: 8px 0 0;
+  font-size: var(--fs-md, 1rem);
+}
+@media (min-width: 900px) {
+  .note-editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .note-editor-preview {
+    order: 2;
+    align-self: start;
+    top: 0;
+  }
+}
+.note-preview {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 10px;
+  background: var(--muted-surface);
+  border-radius: 8px;
+  min-width: 0;
+}
+.note-preview-stage {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.note-edit-items {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.note-edit-items li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.note-edit-items .input {
+  flex: 1;
+  min-width: 0;
+}
+.note-edit-check {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin-right: 4px;
+  accent-color: var(--green-dark);
+}
+.note-add {
+  display: flex;
+  gap: 6px;
+}
+.note-add .input {
+  flex: 1;
+  min-width: 0;
+}

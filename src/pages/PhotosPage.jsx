@@ -3,16 +3,15 @@
 // branco puro (regras em src/display/photo.js).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Loader2, MonitorUp, Pencil, Plus, Trash2, Upload } from 'lucide-preact';
+import { Loader2, MonitorUp, Pencil, Trash2, Upload } from 'lucide-preact';
 import { useStore } from '../storage/store.js';
-import { addPhoto, addPhotoCard, deletePhoto, photoUses, putPhotoInCard, renamePhoto, screenLayout } from '../storage/photoActions.js';
-import { hasRoomFor, screenSize } from '../display/model.js';
+import { addPhoto, addPhotoCard, deletePhoto, photoUses, putPhotoInCard, renamePhoto } from '../storage/photoActions.js';
 import { cardTitle } from '../display/DisplayRender.jsx';
 import { MAX_PHOTOS, MAX_PHOTO_NAME, photoList } from '../display/photo.js';
 import { drawEink } from '../display/photoCanvas.js';
 import { DisplayTabs } from './DisplayPage.jsx';
 import { Modal, confirmDialog, toast } from '../components/ui.jsx';
-import { navigate } from '../utils/router.js';
+import { PlaceModal } from './display/PlaceModal.jsx';
 
 export function PhotosPage() {
   const s = useStore();
@@ -97,7 +96,7 @@ export function PhotosPage() {
         <p class="muted" style="text-align:center;margin:24px 0">Nenhuma imagem ainda.</p>
       )}
       {editing && <RenameModal photo={editing} onClose={() => setEditing(null)} />}
-      {placing && <PlaceModal photo={placing} onClose={() => setPlacing(null)} />}
+      {placing && <PlacePhoto photo={placing} onClose={() => setPlacing(null)} />}
     </div>
   );
 }
@@ -173,56 +172,19 @@ function EinkPreview({ photo }) {
   );
 }
 
-/**
- * "Pôr no display": a pessoa escolhe ONDE a imagem aparece no layout do display — num card novo
- * (num espaço livre) ou no lugar de um card que já está lá (mesmo lugar e tamanho). Depois abre o
- * editor, onde o card "Imagem" se move e muda de tamanho como os outros; a imagem se ajusta ao card.
- */
-function PlaceModal({ photo, onClose }) {
+/** "Pôr no display" da imagem: card novo ou no lugar de um card do layout do display. */
+function PlacePhoto({ photo, onClose }) {
   const s = useStore();
-  const layout = screenLayout(s);
-  const cards = layout?.cards ?? [];
-  const room = !layout || hasRoomFor(cards, layout.grid, 'photo');
-  const done = (layoutId, msg) => {
-    onClose();
-    if (!layoutId) return;
-    toast(msg);
-    navigate(`/display?id=${layoutId}`);
-  };
-  const label = (c) =>
-    c.type === 'photo' ? (c.options?.photoId === photo.id ? 'Imagem (esta)' : `Imagem${s.photos?.[c.options?.photoId] ? ` · ${s.photos[c.options.photoId].name}` : ''}`) : cardTitle(c);
+  const labelFor = (c) => (c.type === 'photo' ? `Imagem${s.photos?.[c.options?.photoId] ? ` · ${s.photos[c.options.photoId].name}` : ''}` : cardTitle(c));
   return (
-    <Modal open onClose={onClose} title="Onde mostrar a imagem?" subtitle={layout ? `Layout do display: ${layout.name}` : undefined}>
-      <div class="form-section">
-        {room ? (
-          <button type="button" class="btn btn-secondary" onClick={() => done(addPhotoCard(photo.id), 'Card "Imagem" colocado. Mova e mude o tamanho no editor.')}>
-            <Plus size={16} /> Card novo num espaço livre
-          </button>
-        ) : (
-          <p class="muted small" style="margin:0">A tela está cheia. Toque num card para mostrar a imagem no lugar dele.</p>
-        )}
-        {cards.length > 0 && (
-          <>
-            {room && <p class="muted small" style="margin:0">Ou toque num card para mostrar a imagem no lugar dele (mesmo lugar e tamanho):</p>}
-            <div class="place-map" style={`aspect-ratio:${screenSize(layout).w} / ${screenSize(layout).h}`}>
-              {cards.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  class={c.type === 'photo' ? 'is-photo' : ''}
-                  style={`left:${(c.x / layout.grid.cols) * 100}%;top:${(c.y / layout.grid.rows) * 100}%;width:${(c.w / layout.grid.cols) * 100}%;height:${(c.h / layout.grid.rows) * 100}%`}
-                  aria-label={c.type === 'photo' ? `Mostrar no card ${label(c)}` : `Trocar ${cardTitle(c)} por esta imagem`}
-                  onClick={() => done(putPhotoInCard(layout.id, c.id, photo.id), c.type === 'photo' ? 'Imagem trocada no card' : `"${cardTitle(c)}" virou a imagem, no mesmo lugar e tamanho`)}
-                >
-                  <span>{label(c)}</span>
-                </button>
-              ))}
-            </div>
-            <p class="muted small" style="margin:0">Depois, no editor, você move o card e muda o tamanho: a imagem se ajusta sozinha.</p>
-          </>
-        )}
-      </div>
-    </Modal>
+    <PlaceModal
+      type="photo"
+      itemId={photo.id}
+      labelFor={labelFor}
+      onAdd={() => addPhotoCard(photo.id)}
+      onPut={(layoutId, cardId) => putPhotoInCard(layoutId, cardId, photo.id)}
+      onClose={onClose}
+    />
   );
 }
 

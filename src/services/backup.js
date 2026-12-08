@@ -7,15 +7,16 @@ import { isValidISODate, weekStartOf } from '../utils/dates.js';
 import { AUTONOMY_LEVELS, INTEREST_LEVELS } from '../models/montessori.js';
 import { sanitizeMealTexts } from './mealTexts.js';
 import { isValidPhoto } from '../display/photo.js';
+import { normalizeNote } from '../models/notes.js';
 
 export const BACKUP_APP = 'PanelAI';
 export const BACKUP_VERSION = 1;
 export const COLLECTIONS = ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'movements', 'purchases'];
 // Coleções novas: opcionais, para aceitar backups de versões anteriores.
-export const OPTIONAL_COLLECTIONS = ['tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items', 'photos'];
+export const OPTIONAL_COLLECTIONS = ['tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items', 'photos', 'notes'];
 // Coleções que ficam como estão quando o arquivo não as tem (backup de versão
 // anterior): importar um backup antigo não apaga o histórico da criança nem o calendário.
-export const KEEP_WHEN_MISSING = ['children', 'montessoriLogs', 'events', 'items', 'photos'];
+export const KEEP_WHEN_MISSING = ['children', 'montessoriLogs', 'events', 'items', 'photos', 'notes'];
 
 export function buildBackup(data, now = new Date()) {
   return {
@@ -41,6 +42,8 @@ export function buildBackup(data, now = new Date()) {
       items: Object.values(data.items ?? {}),
       // Imagens do display (já em tons de cinza e diminuídas).
       photos: Object.values(data.photos ?? {}),
+      // Recados do display (aba Tarefas → Recados).
+      notes: Object.values(data.notes ?? {}),
       settings: data.settings ?? {},
       // Comidas escritas à mão (sugestões da aba "Escrever"). Opcional: backups antigos não têm.
       mealTexts: data.mealTexts ?? {},
@@ -262,10 +265,24 @@ export function validateBackup(raw) {
     });
   }
 
+  // Recados: ausente no arquivo → undefined (os atuais são mantidos).
+  let notes;
+  if (d.notes) {
+    notes = {};
+    d.notes.forEach((n, idx) => {
+      const note = normalizeNote(n);
+      if (!note) {
+        errors.push(`Recado #${idx + 1}: sem id.`);
+        return;
+      }
+      notes[note.id] = note;
+    });
+  }
+
   if (errors.length) return { ok: false, errors: errors.slice(0, 20) };
   return {
     ok: true,
     errors: [],
-    data: { ingredients, recipes, pantry, weeks, marmitas, movements, purchases, settings, tasks, taskTemplates, displayLayouts, children, montessoriLogs, events, items, photos, mealTexts },
+    data: { ingredients, recipes, pantry, weeks, marmitas, movements, purchases, settings, tasks, taskTemplates, displayLayouts, children, montessoriLogs, events, items, photos, notes, mealTexts },
   };
 }

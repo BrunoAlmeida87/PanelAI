@@ -116,24 +116,29 @@ export const DISPLAY_STORES = new Set([
   'events', // calendário do mês
   'items', // lista de compras
   'photos', // card Imagem
+  'notes', // card Recado
   'meta',
 ]);
 
+/** Coleções que só aparecem na tela quando estão num card: coleção → [tipo do card, opção com o id]. */
+const CARD_CONTENT = { photos: ['photo', 'photoId'], notes: ['note', 'noteId'] };
+
 /**
  * Alguma operação de gravação mexe no que aparece na tela? (meta: só as configurações e as agendas
- * do Google; imagens: só as que estão num card "Imagem" de algum layout — enviar uma imagem que
- * ainda não está na tela não pede imagem nova ao GitHub.)
+ * do Google; imagens e recados: só os que estão num card de algum layout — enviar uma imagem ou
+ * escrever um recado que ainda não está na tela não pede imagem nova ao GitHub.)
  */
 export function touchesDisplay(ops, layouts = {}) {
-  let used = null;
-  const inUse = (id) => {
-    used ??= new Set(Object.values(layouts ?? {}).flatMap((l) => (l.cards ?? []).filter((c) => c.type === 'photo').map((c) => c.options?.photoId)));
-    return used.has(id);
+  const used = {};
+  const inUse = (store, id) => {
+    const [type, key] = CARD_CONTENT[store];
+    used[store] ??= new Set(Object.values(layouts ?? {}).flatMap((l) => (l.cards ?? []).filter((c) => c.type === type).map((c) => c.options?.[key])));
+    return used[store].has(id);
   };
   return ops.some((op) => {
     if (!DISPLAY_STORES.has(op.store)) return false;
     if (op.store === 'meta') return ['settings', 'calendars'].includes(op.value?.key);
-    if (op.store === 'photos') return inUse(op.value?.id ?? op.key);
+    if (CARD_CONTENT[op.store]) return inUse(op.store, op.value?.id ?? op.key);
     return true;
   });
 }

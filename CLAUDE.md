@@ -50,7 +50,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   da imagem ao GitHub e regras da geração automática). `src/components/ScreenAutoUpdate.jsx` pede a imagem sozinho
   depois de mudanças (montado no `App.jsx`).
 - `src/pages/` — telas; `settings/CloudSection.jsx` (login, pessoas e contas de tela),
-  `settings/DisplayDeviceSection.jsx` (Configurações → Tela e-ink).
+  `settings/DisplayDeviceSection.jsx` (Configurações → Tela e-ink), `tasks/NotesPage.jsx` (Tarefas → Recados),
+  `display/PlaceModal.jsx` ("Pôr no display" de imagens e recados).
 - `firestore.rules` — segurança. **Mudou? O dono precisa publicar no console do Firebase**
   (avise e documente em `docs/FIREBASE.md`, seção "Ao atualizar o PanelAI").
 - `scripts/display-png.mjs` + `scripts/lib/png.mjs` — gera a imagem do display (PNG 1 bit sem deps).
@@ -431,3 +432,36 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   mesmo pedido do botão de Ajustes → Tela e-ink (`requestScreenUpdate`). Só com a nuvem e sem `readOnly`. Sem
   a chave do GitHub, avisa e oferece abrir Ajustes. Se o layout aberto não é o do display, pergunta e o
   torna ativo antes de pedir. 1 minuto entre pedidos.
+- **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).
+  Teste de tela 14d2.
+
+## Recados (1.11.0, 08/12/2026, pedido do dono)
+
+O dono quis escrever e editar os recados fora do editor do display, ter a letra de cada recado e listas "tipo tarefas".
+
+- **Aba Tarefas → Recados** (`#/tarefas/recados`, `?id=` abre o editor daquele recado; `src/pages/tasks/NotesPage.jsx`;
+  a barra da semana não aparece nas abas de Tarefas com `route.arg`). Coleção nova **`notes`** (IndexedDB **v7**):
+  `{ id, title, format: 'text'|'items', text, items: [{ id, text, done, doneAt }], marker: box|bullet|number|none,
+  columns: 1–3, hideDone, style: { font, size, weight, italic, align, valign }, createdAt/By, updatedAt/By }`. Regras puras
+  em `src/models/notes.js` (testes `tests/unit/notes.test.js`; limites `MAX_NOTES` 30, texto 600, 30 itens de 120),
+  ações em `src/storage/noteActions.js`. Lista = texto opcional acima + itens que se marcam na própria aba (e na tela
+  aparecem com ✓, ou somem com `hideDone`). Trocar texto ↔ lista não perde nada (`switchFormat`: cada linha vira item).
+- **Letra de cada recado** (`style`): `font` (`'layout'` = a do layout, ou uma de `DISPLAY_FONTS`), `size` (`'auto'` =
+  **Ajustar ao card**, padrão, ou 0,85/1/1,3/1,7/2,3 = P/M/G/GG/XG; M = 1,15em, o tamanho do recado antigo), `weight`
+  (`'layout'` = destaque do texto do layout, ou 300–900 limitado ao que a fonte tem), `italic`, `align`, `valign`
+  (top/center/bottom). "Ajustar ao card" (`fitText` em `src/display/NoteRender.jsx`) é uma busca binária no tamanho da
+  letra medida no tamanho **real** do card (independe da escala do editor), refeita com ResizeObserver e quando as
+  fontes embutidas carregam (`document.fonts`); o gerador espera `fonts.ready` antes da foto.
+- **Card `note`** só guarda `options.noteId` (opção `type: 'note'` no editor = `NoteField` em `DisplayPage.jsx`: escolher
+  o recado, link "Editar o texto e a letra", "Escrever um recado novo"). Título do card = nome do recado
+  (`cardTitle(card, data.note)`). **Card antigo** (`options.text`/`align`) continua desenhando igual até a aba Recados
+  ser aberta: `adoptLegacyNotes` cria o recado `rec_<id do card>` (id fixo: dois aparelhos não duplicam) com
+  `LEGACY_NOTE_STYLE` (tamanho M, letra do layout) e troca o card para `noteId`. O layout sugerido "Minimalista" ainda
+  cria o card com texto (vira recado ao abrir a aba).
+- **Pôr no display:** `PlaceModal` (genérico para imagem e recado) + `src/storage/cardPlacement.js` (`addCardShowing`,
+  `showInCard`; `photoActions` usa o mesmo). Prévia no editor do recado com o tamanho do card que o usa (ou um card
+  médio, 384 × 108) e a letra base da tela (`cardPixelSize`, `screenBase` em model.js); avisa quando não cabe.
+- Marcar item/editar recado pede imagem nova ao GitHub só se o recado está num card (`CARD_CONTENT` em github.js, como
+  as imagens). `notes` está em `DISPLAY_STATE_KEYS`, no backup (opcional; antigo sem ela mantém os atuais) e fica em
+  "começar do zero". **Regras do Firestore não mudaram** (regra genérica). Testes: tela 14h, nuvem (`run-display.mjs`:
+  a conta de tela vê o recado com o item marcado).

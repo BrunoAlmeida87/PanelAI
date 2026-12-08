@@ -68,6 +68,11 @@ import { DisplayRender, cardTitle } from '../display/DisplayRender.jsx';
 import { searchPlaces, useForecastsReady } from '../display/useWeather.js';
 import { usePhotosDrawn } from '../display/photoCanvas.js';
 import { photoList } from '../display/photo.js';
+import { isLegacyNoteCard, legacyNoteId, noteList, noteName } from '../models/notes.js';
+import { createNote } from '../storage/noteActions.js';
+
+/** Recado pelo id (nome do card "Recado" nas listas do editor). */
+const noteOf = (id) => getState().notes?.[id] ?? null;
 import { Chip, Menu, Modal, Segmented, Stepper, confirmDialog, toast } from '../components/ui.jsx';
 import { addDays, formatDateTime, todayISO } from '../utils/dates.js';
 import { uid } from '../utils/id.js';
@@ -307,7 +312,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
       style={{ gridColumn: `${card.x + 1} / span ${card.w}`, gridRow: `${card.y + 1} / span ${card.h}` }}
       tabIndex={0}
       role="button"
-      aria-label={`${cardTitle(card)}: coluna ${card.x + 1}, linha ${card.y + 1}, ${card.w} por ${card.h}. Setas movem, Shift+setas redimensionam.`}
+      aria-label={`${cardTitle(card, noteOf)}: coluna ${card.x + 1}, linha ${card.y + 1}, ${card.w} por ${card.h}. Setas movem, Shift+setas redimensionam.`}
       aria-pressed={card.id === selectedId ? 'true' : 'false'}
       onPointerDown={(e) => startDrag(e, card, 'move')}
       onPointerMove={onMove}
@@ -319,7 +324,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
       {card.id === selectedId && (
         <>
           <span class="tag" style={{ transform: `scale(${1 / scale})`, transformOrigin: '0 0' }}>
-            {cardTitle(card)} · {card.w}×{card.h}
+            {cardTitle(card, noteOf)} · {card.w}×{card.h}
           </span>
           {['e', 's', 'se'].map((m) => (
             <span
@@ -535,7 +540,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
                 setSelectedId(c.id);
               }}
             >
-              <strong>No lugar de: {cardTitle(c)}</strong>
+              <strong>No lugar de: {cardTitle(c, noteOf)}</strong>
               <span>
                 {cardType(c.type)?.label} · coluna {c.x + 1}, linha {c.y + 1} · {c.w} × {c.h}
               </span>
@@ -642,17 +647,17 @@ function CardList({ cards, overlapping, onSelect, onRemove, onSwap, onAdd }) {
         {cards.map((c) => (
           <li key={c.id} class={overlapping.has(c.id) ? 'overlap' : ''}>
             <div class="cl-head">
-              <button type="button" class="cl-name" onClick={() => onSelect(c.id)} aria-label={`Editar ${cardTitle(c)}`}>
+              <button type="button" class="cl-name" onClick={() => onSelect(c.id)} aria-label={`Editar ${cardTitle(c, noteOf)}`}>
                 <Pencil size={14} aria-hidden="true" />
                 <span>
-                  <strong>{cardTitle(c)}</strong>
+                  <strong>{cardTitle(c, noteOf)}</strong>
                   <span class="hint">
                     {cardType(c.type)?.label} · {c.w} × {c.h}
                     {overlapping.has(c.id) ? ' · por cima de outro' : ''}
                   </span>
                 </span>
               </button>
-              <button type="button" class="icon-btn" aria-label={`Tirar ${cardTitle(c)} da tela`} title="Tirar da tela" onClick={() => onRemove(c.id)}>
+              <button type="button" class="icon-btn" aria-label={`Tirar ${cardTitle(c, noteOf)} da tela`} title="Tirar da tela" onClick={() => onRemove(c.id)}>
                 <Trash2 size={18} />
               </button>
             </div>
@@ -660,7 +665,7 @@ function CardList({ cards, overlapping, onSelect, onRemove, onSwap, onAdd }) {
               <span class="hint">Trocar por</span>
               <select
                 class="input"
-                aria-label={`Trocar ${cardTitle(c)} por`}
+                aria-label={`Trocar ${cardTitle(c, noteOf)} por`}
                 value=""
                 onChange={(e) => {
                   const v = e.currentTarget.value;
@@ -938,7 +943,7 @@ function CardInspector({ card, grid, onChange, onRemove, onDuplicate, onOrder, o
       <p class="small muted" style="margin:0">{type?.description}</p>
       <label class="field">
         <span class="label">Título</span>
-        <input class="input" value={card.title} placeholder={cardTitle({ ...card, title: '' })} maxLength={40} onChange={(e) => onChange({ title: e.currentTarget.value })} />
+        <input class="input" value={card.title} placeholder={cardTitle({ ...card, title: '' }, noteOf)} maxLength={40} onChange={(e) => onChange({ title: e.currentTarget.value })} />
       </label>
       <label class="switch">
         <input type="checkbox" checked={card.showTitle} onChange={(e) => onChange({ showTitle: e.currentTarget.checked })} />
@@ -980,7 +985,7 @@ function CardInspector({ card, grid, onChange, onRemove, onDuplicate, onOrder, o
 
       {type?.options?.length > 0 && <div class="divider" />}
       {type?.options?.map((o) => (
-        <OptionField key={o.key} def={o} value={card.options?.[o.key] ?? o.default} onChange={(v) => setOpt(o.key, v)} />
+        <OptionField key={o.key} def={o} value={card.options?.[o.key] ?? o.default} onChange={(v) => setOpt(o.key, v)} card={card} />
       ))}
 
       <div class="divider" />
@@ -999,6 +1004,61 @@ function CardInspector({ card, grid, onChange, onRemove, onDuplicate, onOrder, o
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * Escolher o recado do card "Recado". O texto, a lista e a letra se mudam na aba Tarefas → Recados
+ * (pedido do dono: escrever lá, não no editor do display).
+ */
+function NoteField({ def, value, onChange, card }) {
+  const s = useStore();
+  const list = noteList(s.notes);
+  const legacy = isLegacyNoteCard(card);
+  const current = value ? s.notes?.[value] : null;
+  const readOnly = !!s.cloud?.readOnly;
+  const write = () => {
+    try {
+      const note = createNote();
+      onChange(note.id);
+      navigate(`/tarefas/recados?id=${note.id}`);
+    } catch (err) {
+      toast(err.message, { type: 'error' });
+    }
+  };
+  return (
+    <div class="field">
+      <span class="label">{def.label}</span>
+      {legacy && (
+        <p class="muted small" style="margin:0">
+          Este recado ainda está escrito dentro do card. Ao abrir a aba Recados, ele passa para lá sozinho, com a mesma aparência.
+        </p>
+      )}
+      {value && !current && <p class="muted small" style="margin:0">O recado deste card foi apagado. Escolha outro.</p>}
+      {list.length > 0 ? (
+        <div class="note-pick" role="radiogroup" aria-label={def.label}>
+          {list.map((n) => (
+            <button key={n.id} type="button" role="radio" aria-checked={n.id === value} class={n.id === value ? 'on' : ''} onClick={() => onChange(n.id)}>
+              {noteName(n)}
+            </button>
+          ))}
+        </div>
+      ) : (
+        !legacy && <p class="muted small" style="margin:0">Nenhum recado escrito ainda.</p>
+      )}
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        {(current || legacy) && (
+          <a class="btn btn-secondary btn-sm" href={`#/tarefas/recados?id=${current ? current.id : legacyNoteId(card.id)}`}>
+            <Pencil size={15} /> Editar o texto e a letra
+          </a>
+        )}
+        {!readOnly && (
+          <button type="button" class="btn btn-ghost btn-sm" onClick={write}>
+            <Plus size={15} /> Escrever um recado novo
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -1125,8 +1185,10 @@ function PlaceField({ def, value, onChange }) {
   );
 }
 
-function OptionField({ def, value, onChange }) {
+function OptionField({ def, value, onChange, card }) {
   switch (def.type) {
+    case 'note':
+      return <NoteField def={def} value={value} onChange={onChange} card={card} />;
     case 'place':
       return <PlaceField def={def} value={value} onChange={onChange} />;
     case 'photo':
