@@ -8,6 +8,7 @@ import { useStore } from '../storage/store.js';
 import { buyAdd, clearBoughtItems, itemBought } from '../storage/itemActions.js';
 import { findItemByName, itemGroups, itemGroupLabel, shoppingBoard, shoppingText, toBuyCount } from '../models/items.js';
 import { Menu, toast } from '../components/ui.jsx';
+import { EmojiField } from '../components/EmojiField.jsx';
 import { copyText, whatsappUrl } from '../services/share.js';
 import { ItemModal } from './StockPage.jsx';
 
@@ -117,15 +118,13 @@ function AddToList({ items, groups }) {
   };
   return (
     <form class="card card-pad buy-add" onSubmit={add}>
-      <label class="field grow-input">
-        <span class="label">Item</span>
-        <input class="input" list="itens-da-casa" value={text} maxLength={60} placeholder="Ex.: Detergente, Banana" onInput={(e) => setText(e.currentTarget.value)} />
+      <EmojiField label="Item" fieldClass="grow-input" list="itens-da-casa" value={text} maxLength={60} placeholder="Ex.: Detergente, Banana" onValue={setText}>
         <datalist id="itens-da-casa">
           {Object.values(items ?? {}).map((i) => (
             <option key={i.id} value={i.name} />
           ))}
         </datalist>
-      </label>
+      </EmojiField>
       <label class="field group-select">
         <span class="label">Grupo</span>
         {known ? (

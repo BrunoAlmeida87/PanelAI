@@ -54,6 +54,7 @@ import {
   weekSummary,
 } from '../models/tasks.js';
 import { Chip, EmptyState, Menu, Modal, Progress, Segmented, confirmDialog, toast } from '../components/ui.jsx';
+import { EmojiField } from '../components/EmojiField.jsx';
 import { useIsPhone } from '../utils/hooks.js';
 import { useDragDrop } from '../utils/drag.js';
 import { addDays, formatDateTime, formatDayMonth, formatWeekRange, parseISODate, todayISO, weekDates, weekStartOf, weekdayIndex, weekdayName, weekdayShort, WEEKDAY_SHORT } from '../utils/dates.js';
@@ -474,18 +475,16 @@ function TaskForm({ task = null, template = null, dates: initialDates = [], week
       }
     >
       <form id="task-form" class="form-section" onSubmit={submit}>
-        <label class="field">
-          <span class="label">Tarefa</span>
-          <input
-            class="input"
-            list="task-titles"
-            value={title}
-            maxLength={120}
-            placeholder="Ex.: Tirar o lixo, Lavar roupa, Pagar conta de luz"
-            aria-invalid={errors.title ? 'true' : undefined}
-            onInput={(e) => pickTemplate(e.currentTarget.value)}
-            autoFocus
-          />
+        <EmojiField
+          label="Tarefa"
+          list="task-titles"
+          value={title}
+          maxLength={120}
+          placeholder="Ex.: Tirar o lixo, Lavar roupa, Pagar conta de luz"
+          aria-invalid={errors.title ? 'true' : undefined}
+          onValue={pickTemplate}
+          autoFocus
+        >
           <datalist id="task-titles">
             {templates.map((t) => (
               <option key={t.id} value={t.title} />
@@ -493,7 +492,7 @@ function TaskForm({ task = null, template = null, dates: initialDates = [], week
           </datalist>
           {errors.title && <span class="error">{errors.title}</span>}
           {!editing && templateId && <span class="hint">Usando a tarefa salva "{s.taskTemplates[templateId]?.title}".</span>}
-        </label>
+        </EmojiField>
 
         {!editing && (
           <div class="field">
@@ -531,10 +530,7 @@ function TaskForm({ task = null, template = null, dates: initialDates = [], week
           </label>
         </div>
 
-        <label class="field">
-          <span class="label">Observações</span>
-          <textarea class="input" rows={2} maxLength={500} value={notes} onInput={(e) => setNotes(e.currentTarget.value)} placeholder="Opcional" />
-        </label>
+        <EmojiField label="Observações" multiline rows={2} maxLength={500} value={notes} onValue={setNotes} placeholder="Opcional" />
 
         {!editing && (
           <div class="field">
@@ -702,10 +698,7 @@ function TaskDetail({ task: t, onClose, onEdit, onOpen }) {
               toast('Pendência registrada');
             }}
           >
-            <label class="field">
-              <span class="label">O que ficou pendente? (recado)</span>
-              <textarea class="input" rows={2} maxLength={500} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Ex.: faltou sabão, termino amanhã" autoFocus />
-            </label>
+            <EmojiField label="O que ficou pendente? (recado)" multiline rows={2} maxLength={500} value={text} onValue={setText} placeholder="Ex.: faltou sabão, termino amanhã" autoFocus />
             <div class="toolbar">
               <button type="submit" class="btn btn-primary">
                 Registrar pendência
@@ -728,10 +721,7 @@ function TaskDetail({ task: t, onClose, onEdit, onOpen }) {
               <span class="hint">Ou escolha a data</span>
               <input class="input" type="date" value={newDate} onInput={(e) => setNewDate(e.currentTarget.value)} style="max-width:200px" />
             </label>
-            <label class="field">
-              <span class="hint">Motivo (vira um recado)</span>
-              <input class="input" value={text} maxLength={200} onInput={(e) => setText(e.currentTarget.value)} placeholder="Opcional" />
-            </label>
+            <EmojiField label="Motivo (vira um recado)" labelClass="hint" value={text} maxLength={200} onValue={setText} placeholder="Opcional" />
             <div class="toolbar">
               <button type="button" class="btn btn-primary" onClick={doPostpone} disabled={!newDate || newDate === t.date}>
                 <CalendarClock size={16} /> Adiar para {newDate ? dayLabel(newDate) : '…'}
@@ -771,7 +761,7 @@ function TaskDetail({ task: t, onClose, onEdit, onOpen }) {
             setComment('');
           }}
         >
-          <input class="input" style="flex:1;min-width:0" value={comment} maxLength={500} placeholder="Deixar um recado" aria-label="Novo recado" onInput={(e) => setComment(e.currentTarget.value)} />
+          <EmojiField value={comment} maxLength={500} placeholder="Deixar um recado" aria-label="Novo recado" onValue={setComment} />
           <button type="submit" class="btn btn-secondary" disabled={!comment.trim()}>
             Enviar
           </button>

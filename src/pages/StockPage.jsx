@@ -8,6 +8,7 @@ import { useStore } from '../storage/store.js';
 import { emptyStockItems, groupAdd, groupRemove, groupRename, itemEdit, itemRanOut, itemRemove, itemRestore, restoreItems, stockAdd } from '../storage/itemActions.js';
 import { MAX_GROUP_NAME, itemGroupLabel, itemGroups, stockBoard } from '../models/items.js';
 import { Modal, confirmDialog, toast } from '../components/ui.jsx';
+import { EmojiField } from '../components/EmojiField.jsx';
 
 export function StockPage() {
   const s = useStore();
@@ -140,14 +141,7 @@ function NewGroup() {
       </h2>
       <p class="muted small">Crie um grupo seu, como Pet, Bebidas ou Bebê. Ele aparece aqui e na lista de compras.</p>
       <form class="stock-col-add" onSubmit={add}>
-        <input
-          class="input"
-          value={text}
-          maxLength={MAX_GROUP_NAME}
-          placeholder="Nome do grupo…"
-          aria-label="Nome do novo grupo"
-          onInput={(e) => setText(e.currentTarget.value)}
-        />
+        <EmojiField value={text} maxLength={MAX_GROUP_NAME} placeholder="Nome do grupo…" aria-label="Nome do novo grupo" onValue={setText} />
         <button type="submit" class="icon-btn" aria-label="Criar grupo" disabled={!text.trim()}>
           <Plus size={18} />
         </button>
@@ -198,10 +192,7 @@ function GroupModal({ group, onClose }) {
       }
     >
       <form class="form-section" onSubmit={save}>
-        <label class="field">
-          <span class="label">Nome do grupo</span>
-          <input class="input" value={name} maxLength={MAX_GROUP_NAME} onInput={(e) => setName(e.currentTarget.value)} autoFocus />
-        </label>
+        <EmojiField label="Nome do grupo" value={name} maxLength={MAX_GROUP_NAME} onValue={setName} autoFocus />
       </form>
     </Modal>
   );
@@ -242,10 +233,7 @@ export function ItemModal({ item, onClose, where = 'stock', groups = itemGroups(
       }
     >
       <form class="form-section" onSubmit={save}>
-        <label class="field">
-          <span class="label">Nome</span>
-          <input class="input" value={name} maxLength={60} onInput={(e) => setName(e.currentTarget.value)} autoFocus />
-        </label>
+        <EmojiField label="Nome" value={name} maxLength={60} onValue={setName} autoFocus />
         <label class="field">
           <span class="label">Grupo</span>
           <select class="input" value={group} onChange={(e) => setGroup(e.currentTarget.value)}>

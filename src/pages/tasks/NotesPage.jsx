@@ -35,6 +35,7 @@ import {
 import { cardPixelSize, newCard, newLayout, screenBase } from '../../display/model.js';
 import { DisplayRender, cardTitle } from '../../display/DisplayRender.jsx';
 import { Chip, EmptyState, Modal, Segmented, confirmDialog, toast } from '../../components/ui.jsx';
+import { EmojiField } from '../../components/EmojiField.jsx';
 import { PlaceModal } from '../display/PlaceModal.jsx';
 import { navigate } from '../../utils/router.js';
 
@@ -256,22 +257,17 @@ function NoteEditor({ note, onClose }) {
           <NotePreview note={draft} id={note.id} />
         </div>
         <div class="form-section note-editor-fields">
-          <label class="field">
-            <span class="label">Nome (opcional, para achar na lista)</span>
-            <input class="input" value={draft.title} maxLength={MAX_NOTE_TITLE} placeholder="Ex.: Recado da semana" onInput={(e) => set({ title: e.currentTarget.value })} />
-          </label>
+          <EmojiField label="Nome (opcional, para achar na lista)" value={draft.title} maxLength={MAX_NOTE_TITLE} placeholder="Ex.: Recado da semana" onValue={(title) => set({ title })} />
           <Segmented options={NOTE_FORMATS} value={draft.format} onChange={(f) => setDraft((d) => switchFormat(d, f))} label="Texto ou lista de itens" block />
-          <label class="field">
-            <span class="label">{isList ? 'Texto acima da lista (opcional)' : 'Texto'}</span>
-            <textarea
-              class="input"
-              rows={isList ? 2 : 5}
-              maxLength={MAX_NOTE_TEXT}
-              value={draft.text}
-              placeholder={isList ? 'Ex.: Levar amanhã:' : 'Ex.: Bom dia! Hoje tem reunião na escola às 18h.'}
-              onInput={(e) => set({ text: e.currentTarget.value })}
-            />
-          </label>
+          <EmojiField
+            label={isList ? 'Texto acima da lista (opcional)' : 'Texto'}
+            multiline
+            rows={isList ? 2 : 5}
+            maxLength={MAX_NOTE_TEXT}
+            value={draft.text}
+            placeholder={isList ? 'Ex.: Levar amanhã:' : 'Ex.: Bom dia! Hoje tem reunião na escola às 18h.'}
+            onValue={(text) => set({ text })}
+          />
 
           {isList && (
             <div class="field">
@@ -290,14 +286,12 @@ function NoteEditor({ note, onClose }) {
                           setDraft((d) => setNoteItemDone(d, it.id, on));
                         }}
                       />
-                      <input
-                        class="input"
+                      <EmojiField
                         value={it.text}
                         maxLength={MAX_ITEM_TEXT}
                         aria-label={`Item ${i + 1}`}
-                        onInput={(e) => {
+                        onValue={(v) => {
                           // Como está escrito; espaços sobrando e itens vazios saem ao salvar.
-                          const v = e.currentTarget.value;
                           setDraft((d) => ({ ...d, items: d.items.map((x) => (x.id === it.id ? { ...x, text: v } : x)) }));
                         }}
                       />
@@ -321,7 +315,7 @@ function NoteEditor({ note, onClose }) {
                 </ul>
               )}
               <form class="note-add" onSubmit={addItem}>
-                <input class="input" value={item} maxLength={MAX_ITEM_TEXT} placeholder="Novo item" aria-label="Novo item" onInput={(e) => setItem(e.currentTarget.value)} />
+                <EmojiField value={item} maxLength={MAX_ITEM_TEXT} placeholder="Novo item" aria-label="Novo item" onValue={setItem} />
                 <button type="submit" class="btn btn-secondary">
                   <Plus size={16} /> Adicionar
                 </button>

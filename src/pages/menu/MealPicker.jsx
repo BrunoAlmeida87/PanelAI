@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Check, MapPin, PencilLine, Trash2, History } from 'lucide-preact';
 import { Modal, Chip, Segmented, toast } from '../../components/ui.jsx';
+import { EmojiField } from '../../components/EmojiField.jsx';
 import { useStore } from '../../storage/store.js';
 import { addMeals, replaceMeal, forgetMealText, restoreMealText } from '../../storage/actions.js';
 import { cleanMealTags, knownMealTags, suggestMealTexts } from '../../services/mealTexts.js';
@@ -116,23 +117,20 @@ export function MealPicker({ weekId, date, slot, replaceEntryId = null, onClose 
 
       {tab === 'text' && (
         <div class="form-grid" style="margin-top:4px">
-          <label class="field">
-            <span class="label">O que vai ter?</span>
-            <input
-              class="input"
-              value={text}
-              maxLength={120}
-              autoFocus={!isPhone}
-              placeholder="Ex.: arroz, feijão e bife acebolado"
-              onInput={(e) => setText(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  confirm();
-                }
-              }}
-            />
-          </label>
+          <EmojiField
+            label="O que vai ter?"
+            value={text}
+            maxLength={120}
+            autoFocus={!isPhone}
+            placeholder="Ex.: arroz, feijão e bife acebolado"
+            onValue={setText}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                confirm();
+              }
+            }}
+          />
           {written.length > 0 && (
             <div class="field">
               <span class="label">{text.trim() ? 'Já escritas antes, parecidas' : 'Já escritas antes'}</span>
@@ -145,23 +143,14 @@ export function MealPicker({ weekId, date, slot, replaceEntryId = null, onClose 
             </div>
           )}
           <MealTags value={tags} onChange={setTagsChosen} />
-          <label class="field">
-            <span class="label">Observação (opcional)</span>
-            <input class="input" value={note} maxLength={200} onInput={(e) => setNote(e.currentTarget.value)} />
-          </label>
+          <EmojiField label="Observação (opcional)" value={note} maxLength={200} onValue={setNote} />
         </div>
       )}
 
       {tab === 'out' && (
         <div class="form-grid" style="margin-top:4px">
-          <label class="field">
-            <span class="label">Onde? (opcional)</span>
-            <input class="input" value={text} maxLength={120} placeholder="Ex.: restaurante, casa da vó" onInput={(e) => setText(e.currentTarget.value)} />
-          </label>
-          <label class="field">
-            <span class="label">Observação</span>
-            <input class="input" value={note} maxLength={200} onInput={(e) => setNote(e.currentTarget.value)} />
-          </label>
+          <EmojiField label="Onde? (opcional)" value={text} maxLength={120} placeholder="Ex.: restaurante, casa da vó" onValue={setText} />
+          <EmojiField label="Observação" value={note} maxLength={200} onValue={setNote} />
         </div>
       )}
     </Modal>

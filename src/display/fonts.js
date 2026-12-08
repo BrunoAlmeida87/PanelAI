@@ -7,3 +7,6 @@ import '@fontsource-variable/lexend/wght.css';
 import '@fontsource-variable/roboto-condensed/wght.css';
 import '@fontsource-variable/nunito/wght.css';
 import '@fontsource-variable/source-serif-4/index.css';
+// Emojis em preto e branco (a tela não tem cor): vem depois da letra escolhida em todas as
+// fontes da tela (DISPLAY_FONTS). Cada pedaço só é baixado quando aparece um emoji dele.
+import '@fontsource-variable/noto-emoji/wght.css';

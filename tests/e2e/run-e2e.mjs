@@ -292,6 +292,20 @@ async function flows(browser, label, opts) {
     // Mudar o nome e apagar (o item vai para Outros), com Desfazer.
     await page.goto(`${BASE}#/estoque`);
     await page.getByRole('button', { name: 'Editar o grupo Pet E2E' }).click();
+    // Janela curta: o painel de emojis não pode ficar cortado pela área que rola (achado do Codex no PR #20).
+    await page.getByRole('dialog').getByRole('button', { name: 'Pôr emoji' }).click();
+    await page.locator('.emoji-cell').first().waitFor();
+    await page.waitForTimeout(150);
+    const cut = await page.evaluate(() => {
+      const body = document.querySelector('dialog[open] .dialog-body').getBoundingClientRect();
+      const panel = document.querySelector('.emoji-panel').getBoundingClientRect();
+      const input = document.querySelector('dialog[open] .emoji-field input').getBoundingClientRect();
+      return [panel.top < body.top - 1, panel.bottom > body.bottom + 1, input.top < body.top - 1].some(Boolean) && { body, panel, input };
+    });
+    assert(!cut, `painel de emojis cortado na janela: ${JSON.stringify(cut)}`);
+    await page.keyboard.press('Escape');
+    await page.locator('.emoji-panel').waitFor({ state: 'detached' });
+    assert((await page.locator('dialog[open] .dialog-body').evaluate((b) => b.style.paddingBottom)) === '', 'o espaço do painel ficou na janela');
     await page.getByRole('dialog').getByLabel('Nome do grupo').fill('Bichos E2E');
     await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
     await page.getByRole('button', { name: 'Editar o grupo Bichos E2E' }).click();
@@ -798,6 +812,46 @@ async function flows(browser, label, opts) {
       await page.getByRole('article', { name }).waitFor({ state: 'detached' });
     }
     return `card antigo virou recado; lista com 3 itens (1 marcado) no lugar de "${before}"`;
+  });
+
+  await step(`[${label}] 14i. emojis: botão no campo, busca em português e preto e branco na prévia da tela`, async () => {
+    await page.goto(`${BASE}#/tarefas/recados`);
+    await page.getByRole('heading', { name: 'Recados', exact: true }).waitFor();
+    await page.getByRole('button', { name: /^(Novo recado|Escrever um recado)$/ }).first().click();
+    const dlg = page.getByRole('dialog', { name: 'Novo recado' });
+    const texto = dlg.getByLabel('Texto', { exact: true });
+    await texto.fill('Hoje tem bolo');
+    await texto.press('End');
+    await texto.locator('xpath=..').getByRole('button', { name: 'Pôr emoji' }).click();
+    const panel = dlg.getByRole('dialog', { name: 'Emojis' });
+    // Aba "Casa" com os mais úteis; busca sem acento.
+    await panel.getByRole('button', { name: 'sol', exact: true }).waitFor();
+    await panel.getByLabel('Buscar emoji').fill('coracao vermelho');
+    await panel.getByRole('button', { name: 'coração vermelho' }).click();
+    await panel.getByLabel('Buscar emoji').fill('bolo');
+    await panel.getByRole('button', { name: 'bolo de aniversário' }).click();
+    // O painel fica aberto (dá para pôr vários) e fecha com Esc sem fechar o recado.
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'detached' });
+    assert(await dlg.isVisible(), 'Esc no painel de emojis fechou o recado');
+    const value = await texto.inputValue();
+    assert(value === 'Hoje tem bolo❤️🎂', `texto: ${value}`);
+    // Prévia da tela: sem o pedido de cor (U+FE0F) e com a fonte preto e branco carregada.
+    const prev = dlg.locator('.note-preview .recado-text');
+    await page.waitForFunction(() => document.querySelector('.note-preview .recado-text')?.textContent === 'Hoje tem bolo❤🎂');
+    await page.waitForFunction(() => [...document.fonts].some((f) => f.family.includes('Noto Emoji') && f.status === 'loaded'));
+    assert((await prev.evaluate((el) => getComputedStyle(el).fontFamily)).includes('Noto Emoji'), 'a tela não usa a fonte de emojis');
+    // Usados por último: abrem primeiro na próxima vez.
+    await texto.locator('xpath=..').getByRole('button', { name: 'Pôr emoji' }).click();
+    const recentes = panel.getByRole('group', { name: 'Usados por último' });
+    await recentes.getByRole('button').first().waitFor();
+    const usados = (await recentes.getByRole('button').allTextContents()).slice(0, 2).join('');
+    assert(usados === '🎂❤️', `recentes fora de ordem: ${usados}`);
+    await shot('emojis');
+    await panel.getByRole('button', { name: 'Fechar emojis' }).click();
+    await dlg.getByRole('button', { name: 'Cancelar' }).click();
+    await dlg.waitFor({ state: 'detached' });
+    return 'texto com ❤️🎂; na tela sem o pedido de cor, fonte Noto Emoji';
   });
 
   await step(`[${label}] 14c. letras da tela: fonte, peso, aviso e prévia fiel`, async () => {

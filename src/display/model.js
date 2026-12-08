@@ -39,13 +39,15 @@ export const FONT_SCALES = [
 // ---------- Letras (fontes) ----------
 // Fontes embutidas no app (src/display/fonts.js): funcionam no gerador da imagem
 // (GitHub) mesmo sem fontes instaladas no computador. Todas são variáveis (qualquer peso).
+/** Emojis da tela: fonte preto e branco (a do sistema é colorida e vira borrão no 1 bit). */
+export const EMOJI_FONT = "'Noto Emoji Variable'";
 export const DISPLAY_FONTS = [
-  { id: 'inter', label: 'Inter (padrão)', css: "'Inter Variable', Inter, sans-serif", min: 100, max: 900, hint: 'Clara e neutra.' },
-  { id: 'atkinson', label: 'Atkinson Hyperlegible', css: "'Atkinson Hyperlegible Next Variable', sans-serif", min: 200, max: 800, hint: 'Feita para leitura fácil: letras parecidas (I, l, 1) bem diferentes.' },
-  { id: 'lexend', label: 'Lexend', css: "'Lexend Variable', sans-serif", min: 100, max: 900, hint: 'Larga e espaçada: boa de longe, ocupa mais espaço.' },
-  { id: 'roboto-condensed', label: 'Roboto Condensed', css: "'Roboto Condensed Variable', sans-serif", min: 100, max: 900, hint: 'Estreita: cabe mais texto por linha.' },
-  { id: 'nunito', label: 'Nunito', css: "'Nunito Variable', sans-serif", min: 200, max: 1000, hint: 'Arredondada e amigável.' },
-  { id: 'source-serif', label: 'Source Serif (com serifa)', css: "'Source Serif 4 Variable', serif", min: 200, max: 900, hint: 'Estilo de livro. Em tamanho pequeno, as serifas podem sumir.' },
+  { id: 'inter', label: 'Inter (padrão)', css: `'Inter Variable', Inter, ${EMOJI_FONT}, sans-serif`, min: 100, max: 900, hint: 'Clara e neutra.' },
+  { id: 'atkinson', label: 'Atkinson Hyperlegible', css: `'Atkinson Hyperlegible Next Variable', ${EMOJI_FONT}, sans-serif`, min: 200, max: 800, hint: 'Feita para leitura fácil: letras parecidas (I, l, 1) bem diferentes.' },
+  { id: 'lexend', label: 'Lexend', css: `'Lexend Variable', ${EMOJI_FONT}, sans-serif`, min: 100, max: 900, hint: 'Larga e espaçada: boa de longe, ocupa mais espaço.' },
+  { id: 'roboto-condensed', label: 'Roboto Condensed', css: `'Roboto Condensed Variable', ${EMOJI_FONT}, sans-serif`, min: 100, max: 900, hint: 'Estreita: cabe mais texto por linha.' },
+  { id: 'nunito', label: 'Nunito', css: `'Nunito Variable', ${EMOJI_FONT}, sans-serif`, min: 200, max: 1000, hint: 'Arredondada e amigável.' },
+  { id: 'source-serif', label: 'Source Serif (com serifa)', css: `'Source Serif 4 Variable', ${EMOJI_FONT}, serif`, min: 200, max: 900, hint: 'Estilo de livro. Em tamanho pequeno, as serifas podem sumir.' },
 ];
 export const displayFont = (id) => DISPLAY_FONTS.find((f) => f.id === id) ?? DISPLAY_FONTS[0];
 

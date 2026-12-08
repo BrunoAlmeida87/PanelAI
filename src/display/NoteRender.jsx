@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { displayFont } from './model.js';
 import { noteView } from '../models/notes.js';
+import { monoEmoji } from '../utils/emoji.js';
 
 /** Tamanho do recado antigo ("M"): 1,15 do texto do card. */
 const BASE_EM = 1.15;
@@ -80,7 +81,8 @@ export function NoteBody({ note }) {
   return (
     <div ref={box} class={`eink-recado v-${st.valign} a-${st.align} ${auto ? 'auto' : ''}`} style={style}>
       <div ref={inner} class="recado-content">
-        {v.text && <p class="recado-text">{v.text}</p>}
+        {/* Emojis sem o pedido de cor já aqui: o "ajustar ao card" mede com o desenho certo. */}
+        {v.text && <p class="recado-text">{monoEmoji(v.text)}</p>}
         {v.items.length > 0 && (
           <ul
             class={`recado-items m-${v.marker} ${v.columns > 1 ? 'cols' : ''}`}
@@ -95,7 +97,7 @@ export function NoteBody({ note }) {
                   </span>
                 )}
                 {v.marker === 'number' && <span class="recado-mark">{i + 1}.</span>}
-                <span class="recado-item-text">{it.text}</span>
+                <span class="recado-item-text">{monoEmoji(it.text)}</span>
               </li>
             ))}
           </ul>
