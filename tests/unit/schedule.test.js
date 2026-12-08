@@ -20,6 +20,8 @@ import {
   reportEndpoint,
   normalizeTime,
   normalizeTimes,
+  PREPARE_LEAD_MS,
+  nextPrepareTime,
   publishUrl,
   renderMoment,
   slotImageFile,
@@ -172,6 +174,26 @@ describe('agenda da tela: próximas atualizações', () => {
     // Longe do próximo horário: vale o relógio de agora.
     expect(renderMoment(midnight, NOW)).toBe(NOW);
     expect(renderMoment({ times: [] }, NOW)).toBe(NOW);
+  });
+
+  it('o despertador do GitHub refaz a imagem 10 minutos antes de cada horário', () => {
+    const at = (h, m = 0, s = 0) => Date.UTC(2026, 10, 24, h + 3, m, s); // hora de SP no dia 24
+    // 10:00 → próxima às 18:00: gerar às 17:50.
+    expect(nextPrepareTime(device, NOW)).toBe(at(17, 50));
+    expect(PREPARE_LEAD_MS).toBe(10 * 60_000);
+    // A geração das 17:50 terminou às 17:52: a de 18:00 já está pronta, a próxima é antes das 06:00.
+    expect(iso(nextPrepareTime(device, at(17, 52)))).toBe('2026-11-25T08:50:00.000Z');
+    // Faltando pouco para o "antes" (menos de 1 minuto): essa geração já serve.
+    expect(iso(nextPrepareTime(device, at(17, 49, 30)))).toBe('2026-11-25T08:50:00.000Z');
+    expect(nextPrepareTime(device, at(17, 48))).toBe(at(17, 50));
+    // Sem horários: nada a preparar.
+    expect(nextPrepareTime({ times: [] }, NOW)).toBeNull();
+    // Um horário só por dia, já perto: vai para o do dia seguinte.
+    expect(iso(nextPrepareTime({ times: ['10:05'], timeZone: SP }, NOW))).toBe('2026-11-25T12:55:00.000Z');
+    // Vários horários colados, todos perto demais: procura além deles.
+    expect(nextPrepareTime({ times: ['10:01', '10:05', '10:10', '18:00'], timeZone: SP }, NOW)).toBe(at(17, 50));
+    const colados = ['10:01', '10:02', '10:03', '10:04', '10:05', '10:06', '10:07', '10:08'];
+    expect(iso(nextPrepareTime({ times: colados, timeZone: SP }, NOW))).toBe('2026-11-25T12:51:00.000Z');
   });
 
   it('monta o config.json do aparelho (contrato com esphome/panelai-tela.yaml)', () => {

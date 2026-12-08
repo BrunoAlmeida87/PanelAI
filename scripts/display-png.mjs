@@ -7,7 +7,8 @@
 //
 //   node scripts/display-png.mjs --publicar dist
 //
-// Roda no workflow .github/workflows/display.yml a cada 30 minutos. Entra no
+// Roda no workflow .github/workflows/display.yml (pedido pelo site, antes de cada horário
+// pelo despertador e a cada 30 minutos como reserva). Entra no
 // site publicado com a CONTA DE TELA da casa (só leitura), tira a foto e grava,
 // para o aparelho baixar pela internet:
 //   dist/tela/<código>/tela.png      1 bit (preto e branco), no tamanho exato da tela
@@ -57,6 +58,7 @@ import {
   buildDeviceConfig,
   isValidPublishCode,
   isValidTimeZone,
+  nextPrepareTime,
   renderMoment,
   slotImageFile,
   zonedParts,
@@ -149,25 +151,37 @@ async function waitForScreen(page, timeout = 60_000) {
   await page.evaluate(() => document.fonts?.ready);
 }
 
+/** Quanto esperar os dados da casa serem confirmados pelo servidor da nuvem antes da foto. */
+const SYNC_WAIT_MS = 20_000;
+let warnedUnsynced = false;
+
 /**
  * Abre a tela com publicar=1 e lê o que o app expõe para a publicação:
- * { device, layout: { id, name, width, height, colorMode }, moment }.
- * Com `moment` (ms), espera a tela já mostrar os dados daquele instante.
+ * { device, layout: { id, name, width, height, colorMode }, moment, synced }.
+ * Com `moment` (ms), espera a tela já mostrar os dados daquele instante. Espera também
+ * (até SYNC_WAIT_MS) os dados serem confirmados pelo servidor (`synced`), para a foto não
+ * sair com a cópia guardada no navegador; versões antigas da página não dizem (vale como sim).
  */
 async function readScreenInfo(page, url, moment = null) {
   await page.goto(url);
   await waitForScreen(page);
   const handle = await page.waitForFunction(
-    ({ id, m }) => {
+    ({ id, m, until }) => {
       const raw = document.getElementById(id)?.dataset.json;
       if (!raw) return null;
       const info = JSON.parse(raw);
-      return m == null || info.moment === m ? info : null;
+      if (m != null && info.moment !== m) return null;
+      return info.synced !== false || Date.now() > until ? info : null;
     },
-    { id: INFO, m: moment },
-    { timeout: 30_000 },
+    { id: INFO, m: moment, until: Date.now() + SYNC_WAIT_MS },
+    { timeout: SYNC_WAIT_MS + 30_000 },
   );
-  return handle.jsonValue();
+  const info = await handle.jsonValue();
+  if (info.synced === false && !warnedUnsynced) {
+    warnedUnsynced = true;
+    console.warn(`Aviso: a nuvem não confirmou os dados em ${SYNC_WAIT_MS / 1000} s; a imagem saiu com os dados que a página tinha.`);
+  }
+  return info;
 }
 
 /** Foto da tela (PNG colorido), com filtro CSS e rotação opcionais. */
@@ -399,6 +413,10 @@ async function publish(outRoot) {
     });
     await writeAtomic(path.join(dir, CONFIG_FILE), `${JSON.stringify(config)}\n`);
     await setOutput('publicado', 'true');
+    // Despertador (.github/workflows/despertador.yml): a próxima geração sai um pouco antes do
+    // próximo horário, para a tela mostrar o que mudou até ali mesmo sem ninguém abrir o app.
+    const prepare = nextPrepareTime(device, Date.now());
+    if (prepare != null) await setOutput('despertar', Math.floor(prepare / 1000));
     console.log(
       `Imagem publicada: layout "${info.layout.name}", ${size.width}×${size.height}, ${png.length} bytes, ` +
         `feita para ${hhmm(refMs, device.timeZone)} (${device.timeZone}). Próximas atualizações: ` +
@@ -407,7 +425,8 @@ async function publish(outRoot) {
         (config.pedido ? ` Último "Atualizar a tela agora": ${hhmm(config.pedido * 1000, device.timeZone)}.` : '') +
         Object.entries(buttons).map(([k, name]) => ` KEY${k}: layout "${name}".`).join('') +
         (info.calendars?.length ? ` Agendas do Google: ${agendaEvents} eventos.` : '') +
-        (report ? '' : ' Sem endereço para a bateria (a tela não manda a bateria).'),
+        (report ? '' : ' Sem endereço para a bateria (a tela não manda a bateria).') +
+        (prepare != null ? ` Próxima geração automática: ${hhmm(prepare, device.timeZone)}.` : ''),
     );
     if (info.layout.colorMode !== 'bw') console.warn('Aviso: o layout não está em "Preto e branco"; cores e cinzas viram preto ou branco na tela.');
   } finally {

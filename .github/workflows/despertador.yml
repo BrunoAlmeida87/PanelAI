@@ -1,0 +1,85 @@
+name: Despertador da imagem
+
+# Pede ao GitHub uma imagem nova da tela e-ink um pouco ANTES de cada horário de
+# Configurações → Tela e-ink (10 minutos antes). Assim a tela sempre mostra o que
+# mudou até ali, mesmo que ninguém tenha aberto o PanelAI depois da mudança e mesmo
+# que o agendamento do GitHub ("a cada 30 minutos") atrase ou seja pulado (na prática
+# ele roda só umas 3 vezes por dia).
+#
+# Como funciona: ao terminar, cada geração da imagem (workflow "Imagem do display")
+# chama este workflow com o momento da próxima geração (campo "quando"). Ele espera
+# até lá e pede a imagem; essa geração, ao terminar, marca a seguinte, e assim por
+# diante: uma execução por horário da tela (com 7 horários, umas 8 por dia). Se já há
+# um despertador esperando para a mesma hora, nada muda (os pedidos do site no meio
+# do caminho não criam outro). Esperas longas (mais de 5h30) param no meio do caminho
+# e pedem uma imagem lá (o GitHub corta qualquer execução com 6 horas), que marca o
+# resto da espera.
+#
+# Custo: nenhum. A espera ocupa uma máquina do GitHub quase o dia todo, o que é
+# gratuito em repositório PÚBLICO. Em repositório privado ela gastaria os minutos
+# do plano em poucos dias, por isso aqui não roda se o repositório for privado.
+# Para desligar: Actions → Despertador da imagem → "…" → Disable workflow.
+# Um "cancelado" na lista (ao mudar os horários) é o despertador antigo sendo trocado pelo novo.
+
+run-name: 'Despertador: pedir a imagem em ${{ inputs.quando }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      quando:
+        description: 'Quando pedir a imagem (segundos UTC desde 1970). Vazio = agora.'
+        required: false
+        default: ''
+      tentativa:
+        description: 'Tentativas seguidas depois de falhas (uso interno). Deixe 0.'
+        required: false
+        default: '0'
+
+permissions:
+  # Pedir a geração da imagem (workflow_dispatch do "Imagem do display").
+  actions: write
+
+# Um despertador por vez: o novo substitui o que estava esperando.
+concurrency:
+  group: despertador-do-display
+  cancel-in-progress: true
+
+jobs:
+  esperar:
+    runs-on: ubuntu-latest
+    # Espera no máximo 5h30 (o GitHub corta qualquer execução com 6 horas).
+    timeout-minutes: 345
+    steps:
+      - name: Esperar a hora
+        id: espera
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUANDO: ${{ inputs.quando }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != false ]; then
+            echo "::notice::Repositório privado (ou não deu para conferir): o despertador não espera, para não gastar os minutos do plano."
+            exit 0
+          fi
+          agora=$(date +%s)
+          case "$QUANDO" in
+            '' | *[!0-9]*) alvo=$agora ;;
+            *) alvo=$QUANDO ;;
+          esac
+          limite=$((agora + 5 * 3600 + 30 * 60))
+          if [ "$alvo" -gt "$limite" ]; then
+            echo "Espera longa: a imagem sai no meio do caminho e a geração marca o resto."
+            alvo=$limite
+          fi
+          echo "Pedindo a imagem em $(date -u -d "@$alvo" '+%d/%m %H:%M') UTC ($(TZ=America/Sao_Paulo date -d "@$alvo" '+%H:%M') em Brasília)."
+          falta=$((alvo - agora))
+          if [ "$falta" -gt 0 ]; then sleep "$falta"; fi
+          echo "pedir=true" >> "$GITHUB_OUTPUT"
+
+      - name: Pedir a imagem
+        if: steps.espera.outputs.pedir == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TENTATIVA: ${{ inputs.tentativa }}
+        run: |
+          case "$TENTATIVA" in '' | *[!0-9]*) TENTATIVA=0 ;; esac
+          gh workflow run display.yml --repo "$GITHUB_REPOSITORY" --ref main -f tentativa="$TENTATIVA"

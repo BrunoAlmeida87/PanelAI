@@ -17,8 +17,12 @@ export const GITHUB_API = 'https://api.github.com';
 
 /** A geração automática espera a pessoa parar de mexer por este tempo… */
 export const AUTO_DEBOUNCE_MS = 60_000;
-/** …e não pede de novo antes deste intervalo (cada pedido republica o site). */
-export const AUTO_MIN_GAP_MS = 10 * 60_000;
+/**
+ * …e, com o app aberto, não pede de novo antes deste intervalo (cada pedido republica o site;
+ * pedidos seguidos o GitHub junta: no máximo uma geração rodando e uma esperando). Fechando o
+ * app com mudança pendente, o pedido sai na hora (src/components/ScreenAutoUpdate.jsx).
+ */
+export const AUTO_MIN_GAP_MS = 5 * 60_000;
 
 /** Repositório a partir do endereço do site (<dono>.github.io/<repositório>/), ou o padrão. */
 export function repoFromSite(hostname, basePath) {

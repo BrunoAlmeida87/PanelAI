@@ -8,11 +8,14 @@ name: Imagem do display
 # Como tudo funciona e o que configurar: docs/DISPLAY.md.
 #
 # Quando roda:
+#  - 10 minutos antes de cada horário da tela, pelo despertador (despertador.yml):
+#    cada geração, ao terminar, marca a próxima. Assim o que mudou até ali aparece
+#    no horário, mesmo que ninguém tenha aberto o PanelAI depois da mudança;
 #  - quando o PanelAI pede (workflow_dispatch com a chave do GitHub da casa):
 #    no botão "Atualizar a tela agora" e logo depois de mudanças no PanelAI;
 #  - logo depois de cada publicação do site, que substitui o site inteiro;
-#  - a cada 30 minutos, como reserva (o GitHub atrasa ou pula esse agendamento
-#    quando está cheio: não dá para depender dele);
+#  - a cada 30 minutos, como reserva (na prática o GitHub atrasa ou pula esse
+#    agendamento: roda umas 3 vezes por dia; serve para religar o despertador);
 #  - manualmente: Actions → Imagem do display → Run workflow.
 #
 # Segredos (Settings → Secrets and variables → Actions):
@@ -31,12 +34,18 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tentativa:
+        description: 'Tentativas seguidas depois de falhas (uso interno do despertador). Deixe 0.'
+        required: false
+        default: '0'
 
 permissions:
   contents: read
   pages: write
   id-token: write
-  # Ler as publicações do site, apagar o artefato com a imagem e manter o agendamento ativo.
+  # Ler as publicações do site, apagar o artefato com a imagem, manter o agendamento ativo
+  # e marcar o despertador.
   actions: write
 
 # Uma geração por vez. A que está rodando termina (nunca é cortada no meio);
@@ -58,6 +67,8 @@ jobs:
       TEM_CONTA: ${{ secrets.PANELAI_TELA_EMAIL != '' && secrets.PANELAI_TELA_SENHA != '' }}
     outputs:
       publicar: ${{ steps.pronto.outputs.publicar }}
+      # Quando gerar a próxima imagem (segundos UTC): 10 min antes do próximo horário.
+      despertar: ${{ steps.imagem.outputs.despertar }}
     steps:
       - name: Conta de tela configurada?
         if: env.TEM_CONTA != 'true'
@@ -191,3 +202,54 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
           done
+
+  despertador:
+    # Marca a próxima geração (despertador.yml): 10 minutos antes do próximo horário da tela.
+    # Se esta geração falhou, tenta de novo em 20 minutos (no máximo 3 vezes seguidas).
+    needs: [gerar, publicar]
+    if: always() && (needs.gerar.result == 'success' || needs.gerar.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Despertador desligado (Actions → Despertador da imagem → Disable) não é erro.
+    continue-on-error: true
+    steps:
+      - name: Marcar a próxima geração
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GERAR: ${{ needs.gerar.result }}
+          PUBLICAR: ${{ needs.publicar.result }}
+          DESPERTAR: ${{ needs.gerar.outputs.despertar }}
+          TENTATIVA: ${{ inputs.tentativa }}
+        run: |
+          # Repositório privado: a espera gastaria os minutos do plano (ver despertador.yml).
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != false ]; then
+            echo "Repositório privado (ou não deu para conferir): sem despertador."
+            exit 0
+          fi
+          agora=$(date +%s)
+          case "$TENTATIVA" in '' | *[!0-9]*) TENTATIVA=0 ;; esac
+          case "$DESPERTAR" in *[!0-9]*) DESPERTAR='' ;; esac
+          quando="$DESPERTAR"
+          tentativa=0
+          if [ "$GERAR" != success ] || [ "$PUBLICAR" = failure ]; then
+            if [ "$TENTATIVA" -ge 3 ]; then
+              echo "::warning::A imagem falhou 3 vezes seguidas; o despertador para até a próxima geração (pedido do site ou agendamento)."
+              exit 0
+            fi
+            tentativa=$((TENTATIVA + 1))
+            de_novo=$((agora + 20 * 60))
+            if [ -z "$quando" ] || [ "$quando" -gt "$de_novo" ]; then quando=$de_novo; fi
+          fi
+          if [ -z "$quando" ]; then
+            echo "Sem horários na tela (ou publicação desligada): nada a marcar."
+            exit 0
+          fi
+          titulo="Despertador: pedir a imagem em $quando"
+          marcado=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/despertador.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.status != \"completed\" and .display_title == \"$titulo\")] | length" || echo 0)
+          if [ "${marcado:-0}" -gt 0 ]; then
+            echo "O despertador já está marcado para essa hora."
+            exit 0
+          fi
+          gh workflow run despertador.yml --repo "$GITHUB_REPOSITORY" --ref main -f quando="$quando" -f tentativa="$tentativa"
+          echo "Próxima geração marcada para $(date -u -d "@$quando" '+%d/%m %H:%M') UTC."

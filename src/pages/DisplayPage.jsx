@@ -1282,6 +1282,9 @@ export function DisplayScreen({ params }) {
           // Agendas do Google: o gerador baixa cada uma e entrega o texto (window.__panelaiAgendas).
           calendars: (s.calendars ?? []).map((c) => ({ id: c.id, name: c.name, url: c.url })),
           agendas,
+          // Dados confirmados pelo servidor da nuvem (não só a cópia guardada no navegador):
+          // o gerador espera isso um pouco antes de tirar a foto.
+          synced: s.mode !== 'cloud' || !!s.cloud?.serverSynced,
         })
       : null;
   return (

@@ -85,13 +85,22 @@ export function updateDisplayDevice(patch) {
 
 const LAST_REQUEST_KEY = 'panelai.tela.ultimoPedido';
 
-/** Quando este aparelho pediu uma imagem nova pela última vez (ms; 0 = nunca). */
+/** Pedido em andamento neste aparelho (ms de quando começou; 0 = nenhum). */
+let requestInFlight = 0;
+
+/**
+ * Quando este aparelho pediu uma imagem nova pela última vez (ms; 0 = nunca). Um pedido
+ * em andamento já conta: a geração automática não repete o "Atualizar a tela agora" de
+ * quem toca no botão e sai do app em seguida.
+ */
 export function lastScreenRequest() {
+  let saved = 0;
   try {
-    return Number(localStorage.getItem(LAST_REQUEST_KEY)) || 0;
+    saved = Number(localStorage.getItem(LAST_REQUEST_KEY)) || 0;
   } catch {
-    return 0;
+    /* sem armazenamento */
   }
+  return Math.max(saved, requestInFlight);
 }
 
 function rememberScreenRequest(ms) {
@@ -113,11 +122,14 @@ export function setGithubToken(token) {
   return persist([{ store: 'meta', type: 'put', value: { key: 'github', value: { token: value } } }]);
 }
 
+/** Gravações deste aparelho que ainda não chegaram ao servidor da nuvem (0 fora da nuvem). */
+export const cloudPendingWrites = () => (getState().mode === 'cloud' ? getState().cloud?.pending || 0 : 0);
+
 /**
  * Espera as gravações deste aparelho chegarem ao servidor da nuvem (o app
  * grava primeiro no aparelho e envia em seguida). Desiste depois de `timeoutMs`.
  */
-async function cloudSaved(timeoutMs = 15_000) {
+export async function cloudSaved(timeoutMs = 15_000) {
   await flush();
   if (getState().mode !== 'cloud' || !getState().cloud?.pending) return;
   await new Promise((resolve) => {
@@ -146,13 +158,17 @@ const siteRepo = () => repoFromSite(globalThis.location?.hostname, import.meta.e
  * Resolve com { ok, status?, message? } (src/display/github.js).
  */
 export async function requestScreenUpdate({ auto = false, keepalive = false } = {}) {
-  const now = Date.now();
-  if (!auto) {
-    updateDisplayDevice({ requestedAt: now });
+  if (!auto) updateDisplayDevice({ requestedAt: Date.now() });
+  // Depois de gravar o pedido: essa gravação já vai junto com ele.
+  const started = Date.now();
+  requestInFlight = started;
+  try {
     // O pedido precisa estar no servidor antes de o GitHub ler as configurações.
-    await cloudSaved();
+    if (!auto) await cloudSaved();
+    const result = await requestImageGeneration({ token: getState().githubToken, repo: siteRepo(), keepalive });
+    if (result.ok) rememberScreenRequest(Date.now());
+    return result;
+  } finally {
+    if (requestInFlight === started) requestInFlight = 0;
   }
-  const result = await requestImageGeneration({ token: getState().githubToken, repo: siteRepo(), keepalive });
-  if (result.ok) rememberScreenRequest(Date.now());
-  return result;
 }
