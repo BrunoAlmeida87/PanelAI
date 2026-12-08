@@ -200,6 +200,17 @@ bateria aparecer no app.
   **Contraste**. A imagem fica nos dados da casa (nuvem e backup) e quem tiver o endereço secreto da tela
   vê a imagem, como o resto da tela.
 
+- **Recados na tela**: **Tarefas → Recados → Novo recado**. Escreva um **texto** (aviso, lembrete, frase do
+  dia) ou uma **lista de itens** que se marcam como tarefas (☐ fechar o gás, ☐ regar as plantas…; com
+  quadradinho, bolinha, número ou nada na frente, em 1 a 3 colunas, e opção de tirar da tela os marcados).
+  Cada recado tem a **sua letra**: fonte, tamanho (P a XG, ou **Ajustar ao card**, que usa a maior letra em
+  que tudo cabe), grossura, itálico, alinhamento e posição no card (em cima, no meio ou embaixo). A prévia
+  mostra no tamanho do card de verdade e avisa quando o texto não cabe. **Pôr no display** pergunta onde: num
+  card novo ou no lugar de um card que já está na tela. Marcar um item na aba Recados já entra na próxima
+  imagem. No editor do Display, o card **Recado** só escolhe qual recado mostrar (e tem o atalho "Editar o
+  texto e a letra"). Os recados que estavam escritos dentro do card (versões antigas) passam sozinhos para a
+  aba Recados na primeira vez que ela é aberta, com a mesma aparência na tela.
+
 - **Atualizar agora**: Configurações → Tela e-ink → **Atualizar a tela agora** (precisa da chave do
   passo 6). A imagem nova fica pronta em uns 3 minutos e a tela mostra na próxima conferência (até 10
   minutos depois, das 6h às 23h; fora desse horário, na primeira conferência a partir das 6h). Na
@@ -357,6 +368,7 @@ Riscos que continuam existindo, e o que fazer:
 | Agenda (horários, fuso, próximas atualizações, `config.json`) | `src/display/schedule.js` (testes: `tests/unit/schedule.test.js`) |
 | Seção Configurações → Tela e-ink (botão "Atualizar a tela agora", chave do GitHub, bateria, tela do botão) | `src/pages/settings/DisplayDeviceSection.jsx` |
 | Calendário (compromissos, aniversários, grade do mês) | `src/models/calendar.js` (testes: `tests/unit/calendar.test.js`), aba em `src/pages/tasks/CalendarView.jsx`, ações em `src/storage/calendarActions.js`, card `calendar` em `src/display/DisplayRender.jsx` |
+| Recados (texto ou lista de itens, letra de cada recado, "ajustar ao card") | `src/models/notes.js` (testes: `tests/unit/notes.test.js`), ações em `src/storage/noteActions.js`, aba em `src/pages/tasks/NotesPage.jsx`, card `note` em `src/display/NoteRender.jsx`; "Pôr no display" em `src/pages/display/PlaceModal.jsx` + `src/storage/cardPlacement.js` |
 | Agendas do Google (endereço iCal, leitura do .ics com repetições e fusos) | `src/display/ical.js` (testes: `tests/unit/ical.test.js`); o gerador baixa (`loadAgendas` em `scripts/display-png.mjs`) e entrega à tela pronta (`window.__panelaiAgendas`, `useExternalAgendas` em `DisplayPage.jsx`) |
 | Bateria e versão mandadas pela tela (regras puras) | `src/display/status.js` (testes: `tests/unit/status.test.js`); leitura em `src/cloud/cloud.js` (`watchScreenStatus`); gravação permitida em `firestore.rules` (`telaStatus`) |
 | Pedido ao GitHub, geração automática (regras puras) | `src/display/github.js` (testes: `tests/unit/github.test.js`) |

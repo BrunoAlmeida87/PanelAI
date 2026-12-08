@@ -147,6 +147,15 @@ const layout = newLayout({ name: 'Cozinha teste' }, { name: 'Dona' });
 const key1Layout = newLayout({ name: 'Semana teste', presetId: 'semana' }, { name: 'Dona' });
 const key2Layout = newLayout({ name: 'Calendário teste', presetId: 'calendario' }, { name: 'Dona' });
 seed.displayLayouts = { [layout.id]: layout, [key1Layout.id]: key1Layout, [key2Layout.id]: key2Layout };
+// Recado (coleção notes, aba Tarefas → Recados) no lugar do card "Pendências" da tela principal.
+const { newNote } = await import('../../src/models/notes.js');
+const note = newNote(
+  { title: 'Avisos teste', format: 'items', text: 'Antes de sair:', items: [{ id: 'i1', text: 'Fechar o gás' }, { id: 'i2', text: 'Regar as plantas', done: true }] },
+  { name: 'Dona' },
+);
+seed.notes = { [note.id]: note };
+const pendingCard = layout.cards.find((c) => c.type === 'pending');
+Object.assign(pendingCard, { type: 'note', options: { noteId: note.id } });
 // Calendário: um compromisso e um aniversário; e duas agendas "do Google" (uma quebrada).
 const { newEvent } = await import('../../src/models/calendar.js');
 const todayIso = new Date().toISOString().slice(0, 10);
@@ -208,6 +217,12 @@ await step('conta de tela entra pela tela de entrar e só vê o display', async 
   assert((await page.getByRole('heading', { name: 'Cardápio' }).count()) === 0, 'o cardápio não deveria aparecer para a conta de tela');
   await page.getByRole('link', { name: 'Ver a tela' }).click();
   await page.locator('.display-fullscreen .eink-frame').waitFor({ timeout: 30000 });
+  // O recado chega pela nuvem à conta de tela (coleção nova, regra genérica).
+  const recado = page.locator('.display-fullscreen .eink-recado');
+  await recado.getByText('Fechar o gás').waitFor({ timeout: 15000 });
+  assert((await recado.locator('li.done').innerText()).includes('Regar as plantas'), 'o item marcado do recado deveria aparecer com ✓');
+  const titles = await page.locator('.display-fullscreen .eink-title').allTextContents();
+  assert(titles.includes('Avisos teste'), `o título do card deveria ser o nome do recado (${titles.join(' | ')})`);
   assert(!errors.length, errors[0]);
   await page.close();
 });

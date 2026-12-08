@@ -9,7 +9,7 @@ const ROUTES = [
   // Endereço antigo do Mercado do mês (favoritos e atalhos de quem já usava).
   ['estoque', /^\/despensa(?:\/.*)?$/],
   ['ajustes', /^\/ajustes$/],
-  ['tarefas', /^\/tarefas(?:\/(calendario))?$/],
+  ['tarefas', /^\/tarefas(?:\/(calendario|recados))?$/],
   ['montessori', /^\/montessori$/],
   ['display', /^\/display(?:\/(imagens))?$/],
   ['display-tela', /^\/display\/tela$/],

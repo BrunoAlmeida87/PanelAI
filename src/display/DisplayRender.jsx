@@ -2,7 +2,7 @@
 // Usado no editor (com escala), nas miniaturas e na tela cheia (#/display/tela).
 
 import { Sun, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudRainWind, CloudSnow, CloudLightning, CloudHail, Moon, CloudMoon, Umbrella, Droplets, Wind, Sunrise, Sunset } from 'lucide-preact';
-import { cardType, colorMode, screenSize, typographyVars } from './model.js';
+import { cardType, colorMode, screenBase, screenSize, typographyVars } from './model.js';
 import './fonts.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { drawEink, markDrawn } from './photoCanvas.js';
@@ -13,11 +13,14 @@ import { useForecast } from './useWeather.js';
 import { formatDayMonth, weekdayName, weekdayShort, addDays, weekStartOf, formatWeekRange, parseISODate } from '../utils/dates.js';
 import { formatAge, montessoriCategory } from '../models/montessori.js';
 import { MONTH_NAMES, monthGrid, monthOf } from '../models/calendar.js';
+import { noteName } from '../models/notes.js';
+import { NoteCard } from './NoteRender.jsx';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = (n) => String(n).padStart(2, '0');
 
-export function cardTitle(card) {
+/** Título do card. `note`: (id) → recado, para o card Recado mostrar o nome do recado. */
+export function cardTitle(card, note = null) {
   if (card.title) return card.title;
   const day = card.options?.day === 'tomorrow' ? 'amanhã' : 'hoje';
   switch (card.type) {
@@ -31,16 +34,21 @@ export function cardTitle(card) {
       return card.options?.place?.name ? `Clima · ${card.options.place.name}` : 'Clima';
     case 'shopping':
       return 'Lista de compras';
+    case 'note': {
+      const n = card.options?.noteId && note ? note(card.options.noteId) : null;
+      return n ? noteName(n) : 'Recado';
+    }
     default:
       return cardType(card.type)?.label ?? card.type;
   }
 }
 
-export function DisplayRender({ layout, data, scale = 1, overlay = null, className = '', filter = null }) {
+/** `base`: tamanho base das letras (padrão: o da tela). A prévia de um card só usa o da tela inteira. */
+export function DisplayRender({ layout, data, scale = 1, overlay = null, className = '', filter = null, base: baseSize = null }) {
   const { w, h } = screenSize(layout);
   const mode = colorMode(layout.colorMode);
   const g = layout.grid;
-  const base = Math.max(10, Math.round(Math.min(w, h) / 30));
+  const base = baseSize ?? screenBase(layout);
   const gridStyle = {
     gridTemplateColumns: `repeat(${g.cols}, minmax(0, 1fr))`,
     gridTemplateRows: `repeat(${g.rows}, minmax(0, 1fr))`,
@@ -69,7 +77,7 @@ export function DisplayRender({ layout, data, scale = 1, overlay = null, classNa
             data-type={card.type}
             style={{ gridColumn: `${card.x + 1} / span ${card.w}`, gridRow: `${card.y + 1} / span ${card.h}`, fontSize: `calc(var(--base) * ${card.fontScale ?? 1})` }}
           >
-            {card.showTitle && <div class="eink-title">{cardTitle(card)}</div>}
+            {card.showTitle && <div class="eink-title">{cardTitle(card, data.note)}</div>}
             <div class="eink-body">
               <CardBody card={card} data={data} />
             </div>
@@ -120,7 +128,7 @@ function CardBody({ card, data }) {
     case 'photo':
       return <Photo card={card} o={o} data={data} />;
     case 'note':
-      return <p class="eink-note" style={{ textAlign: o.align ?? 'center' }}>{o.text}</p>;
+      return <NoteCard o={o} data={data} />;
     default:
       return <Empty>Card desconhecido</Empty>;
   }
@@ -193,7 +201,7 @@ function MenuDay({ o, data }) {
 
 function MenuWeek({ o, data }) {
   const first = o.start === 'monday' ? weekStartOf(data.today) : data.today;
-  const days = Array.from({ length: Math.max(2, Math.min(7, o.days ?? 7)) }, (_, i) => addDays(first, i));
+  const days = Array.from({ length: Math.max(1, Math.min(7, o.days ?? 7)) }, (_, i) => addDays(first, i));
   const style = o.foodStyle ?? 'plus';
   // Lista, etiquetas e destaque: o nome da refeição fica numa linha e as comidas embaixo.
   const stacked = ['list', 'tags', 'lead'].includes(style);

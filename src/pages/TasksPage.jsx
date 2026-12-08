@@ -61,6 +61,7 @@ import { normalizeText } from '../utils/id.js';
 import { copyText, whatsappUrl } from '../services/share.js';
 import { navigate } from '../utils/router.js';
 import { CalendarView } from './tasks/CalendarView.jsx';
+import { NotesPage } from './tasks/NotesPage.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'Todas' },
@@ -80,21 +81,23 @@ function matches(t, filter, person) {
 }
 
 const TABS = [
-  { id: 'semana', label: 'Tarefas da semana' },
+  { id: 'semana', label: 'Tarefas' },
   { id: 'calendario', label: 'Calendário' },
+  { id: 'recados', label: 'Recados' },
 ];
 
-/** Abas da página: tarefas da semana e calendário do mês. */
+/** Abas da página: tarefas da semana, calendário do mês e recados da tela e-ink. */
 function TasksTabs({ tab }) {
   return (
     <div class="pantry-tabs">
-      <Segmented options={TABS} value={tab} onChange={(id) => navigate(id === 'calendario' ? '/tarefas/calendario' : '/tarefas', { replace: true })} label="Tarefas ou calendário" block />
+      <Segmented options={TABS} value={tab} onChange={(id) => navigate(id === 'semana' ? '/tarefas' : `/tarefas/${id}`, { replace: true })} label="Tarefas, calendário ou recados" block />
     </div>
   );
 }
 
-/** Tarefas (#/tarefas) ou Calendário (#/tarefas/calendario). */
-export function TasksSection({ tab }) {
+/** Tarefas (#/tarefas), Calendário (#/tarefas/calendario) ou Recados (#/tarefas/recados). */
+export function TasksSection({ tab, params = {} }) {
+  if (tab === 'recados') return <NotesPage tabs={<TasksTabs tab="recados" />} openId={params.id} />;
   if (tab !== 'calendario') return <TasksPage tabs={<TasksTabs tab="semana" />} />;
   return (
     <div>

@@ -263,6 +263,7 @@ export async function createHouseholdFromThisDevice(name) {
     events: s.events,
     items: s.items,
     photos: s.photos,
+    notes: s.notes,
     settings: s.settings,
   });
   ops.push({ store: 'meta', type: 'put', value: { key: 'monthlySession', value: s.monthlySession ?? { id: null, checked: {}, qty: {} } } });

@@ -244,7 +244,7 @@ export const CARD_TYPES = [
     size: { w: 12, h: 4 },
     options: [
       { key: 'start', label: 'Começar em', type: 'select', default: 'today', choices: [{ id: 'today', label: 'Hoje' }, { id: 'monday', label: 'Segunda-feira' }] },
-      { key: 'days', label: 'Quantidade de dias', type: 'number', default: 7, min: 2, max: 7 },
+      { key: 'days', label: 'Quantidade de dias', type: 'number', default: 7, min: 1, max: 7 },
       { key: 'slots', label: 'Refeições', type: 'multi', default: ['almoco', 'jantar'], choices: SLOT_CHOICES },
       { key: 'layout', label: 'Disposição', type: 'select', default: 'columns', choices: [{ id: 'columns', label: 'Colunas (dias lado a lado)' }, { id: 'rows', label: 'Linhas (um dia por linha)' }] },
       { key: 'foodStyle', label: 'Como mostrar as comidas', type: 'select', default: 'plus', choices: FOOD_STYLES },
@@ -446,14 +446,14 @@ export const CARD_TYPES = [
     ],
   },
   {
+    // O texto (ou a lista) e a letra ficam no recado, escrito em Tarefas → Recados (src/models/notes.js).
+    // Cards antigos guardavam o texto aqui (options.text / options.align): continuam aparecendo até
+    // a aba Recados ser aberta, que leva o texto para lá (adoptCardNotes).
     id: 'note',
     label: 'Recado',
-    description: 'Texto livre fixo (aviso, lembrete, frase do dia).',
+    description: 'Texto ou lista de itens escritos em Tarefas → Recados (aviso, lembrete, frase do dia).',
     size: { w: 6, h: 2 },
-    options: [
-      { key: 'text', label: 'Texto', type: 'textarea', default: 'Bom dia! ☀' },
-      { key: 'align', label: 'Alinhamento', type: 'select', default: 'center', choices: [{ id: 'left', label: 'Esquerda' }, { id: 'center', label: 'Centro' }] },
-    ],
+    options: [{ key: 'noteId', label: 'Recado', type: 'note', default: null }],
   },
   {
     // Foto enviada em Display → Imagens, desenhada em preto e branco (regras em photo.js).
@@ -583,6 +583,21 @@ export function screenSize(layout) {
   return layout.orientation === 'portrait' ? { w: Math.min(w, h), h: Math.max(w, h) } : { w: Math.max(w, h), h: Math.min(w, h) };
 }
 
+/** Tamanho em pixels de um card na tela (grade com espaço entre os cards e margem). */
+export function cardPixelSize(layout, card) {
+  const { w, h } = screenSize(layout);
+  const g = layout.grid;
+  const cellW = (w - 2 * g.padding - (g.cols - 1) * g.gap) / g.cols;
+  const cellH = (h - 2 * g.padding - (g.rows - 1) * g.gap) / g.rows;
+  return { w: Math.round(card.w * cellW + (card.w - 1) * g.gap), h: Math.round(card.h * cellH + (card.h - 1) * g.gap) };
+}
+
+/** Tamanho base das letras da tela (o "M" de todos os cards): menor lado ÷ 30, no mínimo 10 px. */
+export const screenBase = (layout) => {
+  const { w, h } = screenSize(layout);
+  return Math.max(10, Math.round(Math.min(w, h) / 30));
+};
+
 export const defaultGrid = (orientation) => (orientation === 'portrait' ? { cols: 8, rows: 12, gap: 8, padding: 12 } : { cols: 12, rows: 8, gap: 8, padding: 12 });
 
 /**
@@ -643,7 +658,7 @@ export const LAYOUT_PRESETS = [
     name: 'Minimalista',
     description: 'Letras grandes: data, refeições de hoje e um recado.',
     base: { cols: 12, rows: 8 },
-    cards: [c('clock', 0, 0, 12, 2, { fontScale: 1.7 }), c('menuDay', 0, 2, 12, 4, { fontScale: 1.3, showTitle: false }), c('note', 0, 6, 12, 2)],
+    cards: [c('clock', 0, 0, 12, 2, { fontScale: 1.7 }), c('menuDay', 0, 2, 12, 4, { fontScale: 1.3, showTitle: false }), c('note', 0, 6, 12, 2, { options: { text: 'Bom dia! ☀', align: 'center' } })],
   },
   {
     id: 'cardapio-lista',

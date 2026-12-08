@@ -40,6 +40,8 @@ let state = {
   // Itens da casa: estoque e lista de compras (src/models/items.js).
   items: {},
   photos: {},
+  // Recados (aba Tarefas → Recados), mostrados no card "Recado" do display (src/models/notes.js).
+  notes: {},
   // Chave do GitHub da casa (meta/github) para pedir a imagem da tela agora.
   // Fica fora das configurações para não entrar nos backups (src/display/github.js).
   githubToken: null,
@@ -165,7 +167,7 @@ const byKey = (list, key) => Object.fromEntries(list.map((x) => [x[key], x]));
 
 export function seedOps(seed) {
   const ops = [];
-  for (const s of ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items', 'photos']) {
+  for (const s of ['ingredients', 'recipes', 'pantry', 'weeks', 'marmitas', 'tasks', 'taskTemplates', 'displayLayouts', 'children', 'montessoriLogs', 'events', 'items', 'photos', 'notes']) {
     ops.push({ store: s, type: 'clear' });
     for (const v of Object.values(seed[s] ?? {})) ops.push({ store: s, type: 'put', value: v });
   }
@@ -205,6 +207,7 @@ export function applyFullData(data) {
     events: data.events ?? {},
     items: data.items ?? {},
     photos: data.photos ?? {},
+    notes: data.notes ?? {},
   });
 }
 
@@ -270,6 +273,7 @@ export function loadFromChanges(initial) {
     events: {},
     items: {},
     photos: {},
+    notes: {},
     githubToken: null,
     calendars: [],
   };
@@ -362,6 +366,7 @@ export async function readLocalData() {
       events: byKey(all.events, 'id'),
       items: byKey(all.items, 'id'),
       photos: byKey(all.photos, 'id'),
+      notes: byKey(all.notes, 'id'),
       settings: { ...DEFAULT_SETTINGS, ...(meta.settings?.value ?? {}) },
       monthlySession: meta.monthlySession?.value ?? EMPTY_SESSION,
       countDraft: meta.countDraft?.value ?? {},
@@ -406,6 +411,7 @@ async function bootstrapLocal({ demo = false } = {}) {
         events: byKey(all.events, 'id'),
         items: byKey(all.items, 'id'),
         photos: byKey(all.photos, 'id'),
+        notes: byKey(all.notes, 'id'),
         githubToken: meta.github?.value?.token ?? null,
         calendars: Array.isArray(meta.calendars?.value?.list) ? meta.calendars.value.list : [],
       });

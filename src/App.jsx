@@ -65,9 +65,9 @@ export function App() {
       if (n >= 1 && n <= NAV.length) {
         navigate(NAV[n - 1].path);
         e.preventDefault();
-      } else if (e.key === 'ArrowLeft' && ['cardapio', 'tarefas'].includes(section) && route.arg !== 'calendario') {
+      } else if (e.key === 'ArrowLeft' && ['cardapio', 'tarefas'].includes(section) && !route.arg) {
         shiftWeek(-1);
-      } else if (e.key === 'ArrowRight' && ['cardapio', 'tarefas'].includes(section) && route.arg !== 'calendario') {
+      } else if (e.key === 'ArrowRight' && ['cardapio', 'tarefas'].includes(section) && !route.arg) {
         shiftWeek(1);
       } else if (e.key === 't' || e.key === 'h') {
         goToCurrentWeek();
@@ -90,8 +90,8 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, [route.name, route.arg]);
 
-  // O calendário (Tarefas → Calendário) anda por mês: sem a barra da semana.
-  const showWeek = ['cardapio', 'tarefas'].includes(route.name) && route.arg !== 'calendario';
+  // O calendário (Tarefas → Calendário) anda por mês e os recados não têm semana: sem a barra da semana.
+  const showWeek = ['cardapio', 'tarefas'].includes(route.name) && !route.arg;
 
   if (!state.ready) return <BootScreen waiting={state.cloud.waiting} online={online} />;
 
@@ -305,7 +305,7 @@ function Route({ route, weekId }) {
     case 'ajustes':
       return <SettingsPage />;
     case 'tarefas':
-      return <TasksPage tab={route.arg} />;
+      return <TasksPage tab={route.arg} params={route.params} />;
     case 'montessori':
       return <MontessoriPage params={route.params} />;
     case 'display':

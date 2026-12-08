@@ -538,6 +538,31 @@ async function flows(browser, label, opts) {
     return 'Montessori no lugar das tarefas, pendências tiradas, compras trocadas pelo card Estoque, sem rolar a página';
   });
 
+  await step(`[${label}] 14d2. cardápio da semana com um dia só`, async () => {
+    await page.goto(`${BASE}#/display`);
+    const insp = page.locator('.display-inspector');
+    const list = insp.getByRole('list', { name: 'Cards nesta tela' });
+    await list.waitFor();
+    await list.getByLabel('Trocar Lista de compras por').selectOption('menuWeek');
+    const days = page.locator('.display-stage .eink-card[data-type="menuWeek"] .day');
+    await days.first().waitFor();
+    await page.locator('.display-stage .edit-box[aria-label^="Cardápio da semana:"]').click();
+    const qty = insp.getByRole('group', { name: 'Quantidade de dias', exact: true });
+    await qty.getByRole('textbox').fill('1');
+    await qty.getByRole('textbox').press('Enter');
+    await page.waitForFunction(() => document.querySelectorAll('.display-stage .eink-card[data-type="menuWeek"] .day').length === 1);
+    assert(await days.first().evaluate((d) => d.classList.contains('today')), 'o dia que aparece não é hoje');
+    assert(await qty.getByRole('button', { name: 'Diminuir Quantidade de dias' }).isDisabled(), 'deixou ir abaixo de 1 dia');
+    await shot('cardapio-um-dia');
+    // Desfaz (o layout volta como estava para os próximos testes).
+    await insp.getByRole('button', { name: 'Tela', exact: true }).click();
+    for (let i = 0; i < 4 && (await page.locator('.display-stage .eink-card[data-type="menuWeek"]').count()); i++) {
+      await page.locator('.display-toolbar').getByRole('button', { name: 'Desfazer' }).click();
+    }
+    await page.locator('.display-stage .eink-card[data-type="shopping"]').waitFor();
+    return '1 dia (hoje) no card; o botão de diminuir para em 1';
+  });
+
   await step(`[${label}] 14e. calendário: compromisso, aniversário e o mês na tela do KEY2`, async () => {
     // Tarefas → Calendário: um compromisso com horário e um aniversário.
     await page.goto(`${BASE}#/tarefas`);
@@ -690,6 +715,89 @@ async function flows(browser, label, opts) {
     const opt = swap.locator('option', { hasText: before });
     if (await opt.count()) await swap.selectOption({ label: await opt.first().textContent() });
     return `no lugar de "${before}"; ${px.w}×${px.h} em preto e branco (${Math.round(px.black * 100)}% preto); largura no editor ${w0} → ${w1}`;
+  });
+
+  await step(`[${label}] 14h. recados: card antigo vem para a aba; lista como tarefas, letra própria e pôr no display`, async () => {
+    // Card de recado antigo (texto dentro do card), num layout novo, fora do display.
+    await page.goto(`${BASE}#/display`);
+    await page.getByRole('button', { name: 'Mais opções do layout' }).click();
+    await page.getByRole('menuitem', { name: 'Novo layout' }).click();
+    const layoutName = await page.getByLabel('Layout', { exact: true }).evaluate((s) => s.options[s.selectedIndex].text);
+    await page.getByRole('button', { name: 'Layouts sugeridos' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Minimalista/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Usar layout' }).click();
+    await page.locator('.display-stage .eink-card[data-type="note"]').getByText('Bom dia! ☀').waitFor();
+    // Aba Recados (dentro de Tarefas): o texto veio para cá, com a mesma aparência.
+    await page.goto(`${BASE}#/tarefas`);
+    await page.getByRole('tab', { name: 'Recados' }).click();
+    await page.getByRole('heading', { name: 'Recados', exact: true }).waitFor();
+    await page.getByText('O recado que estava escrito no display veio para cá').waitFor();
+    await page.getByRole('article', { name: 'Bom dia! ☀' }).getByText('Em 1 card').waitFor();
+    // O layout de teste sai (o recado fica, fora do display).
+    await page.goto(`${BASE}#/display`);
+    await page.getByLabel('Layout', { exact: true }).selectOption({ label: layoutName });
+    await page.locator('.display-stage .eink-card[data-type="note"]').getByText('Bom dia! ☀').waitFor();
+    await page.getByRole('button', { name: 'Mais opções do layout' }).click();
+    await page.getByRole('menuitem', { name: 'Excluir layout' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
+    await page.waitForFunction((n) => ![...document.querySelectorAll('select[aria-label="Layout"] option')].some((o) => o.text === n), layoutName);
+
+    // Recado novo como lista de itens, com letra própria.
+    await page.goto(`${BASE}#/tarefas/recados`);
+    await page.getByRole('article', { name: 'Bom dia! ☀' }).getByText('Fora do display').waitFor();
+    await page.getByRole('button', { name: 'Novo recado' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Novo recado' });
+    await dlg.getByLabel('Nome (opcional, para achar na lista)').fill('Escola E2E');
+    await dlg.getByRole('tab', { name: 'Lista de itens' }).click();
+    await dlg.getByLabel('Texto acima da lista (opcional)').fill('Levar:');
+    for (const t of ['Mochila', 'Lanche', 'Garrafa']) {
+      await dlg.getByLabel('Novo item').fill(t);
+      await dlg.getByLabel('Novo item').press('Enter');
+    }
+    await dlg.getByRole('button', { name: 'Subir Garrafa' }).click();
+    await dlg.getByLabel('Fonte').selectOption('atkinson');
+    await dlg.getByRole('group', { name: 'Tamanho' }).getByRole('button', { name: 'GG' }).click();
+    await dlg.getByRole('group', { name: 'Na frente de cada item' }).getByRole('button', { name: 'Número' }).click();
+    // A prévia mostra o card como na tela.
+    const prev = dlg.locator('.note-preview .eink-recado');
+    await prev.locator('li', { hasText: '2.Garrafa' }).waitFor();
+    assert((await prev.evaluate((el) => getComputedStyle(el).fontFamily)).includes('Atkinson'), 'a prévia não usa a fonte escolhida');
+    await shot('recado-editor');
+    await dlg.getByRole('button', { name: 'Salvar' }).click();
+    const item = page.getByRole('article', { name: 'Escola E2E' });
+    await item.getByText('Fora do display').waitFor();
+    // Marcar um item, como uma tarefa.
+    await item.getByLabel('Marcar Lanche').check();
+    await item.getByRole('button', { name: 'Tirar marcados (1)' }).waitFor();
+    await shot('recados');
+
+    // Pôr no display: no lugar de um card (mesmo lugar e tamanho).
+    await item.getByRole('button', { name: 'Pôr no display' }).click();
+    const place = page.getByRole('dialog', { name: 'Onde mostrar o recado?' });
+    const target = place.locator('.place-map button').last();
+    const before = (await target.getAttribute('aria-label')).replace(/^Trocar (.*) por este recado$/, '$1');
+    await target.click();
+    const card = page.locator('.display-stage .eink-card[data-type="note"]');
+    await card.locator('li', { hasText: 'Lanche' }).waitFor();
+    assert((await card.locator('li.done').count()) === 1, 'o item marcado não aparece riscado na tela');
+    // No editor do display, o card mostra qual recado e manda editar na aba.
+    await page.locator('.display-stage .edit-box[aria-label^="Escola E2E:"]').click();
+    const insp = page.locator('.display-inspector');
+    assert((await insp.getByRole('radio', { name: 'Escola E2E' }).getAttribute('aria-checked')) === 'true', 'recado não está escolhido no card');
+    await insp.getByRole('link', { name: 'Editar o texto e a letra' }).waitFor();
+    await shot('recado-no-display');
+    // Limpa: o card volta a ser o que era e os recados de teste saem.
+    await insp.getByRole('button', { name: 'Tela', exact: true }).click();
+    const swap = page.getByLabel('Trocar Escola E2E por');
+    const opt = swap.locator('option', { hasText: before });
+    if (await opt.count()) await swap.selectOption({ label: await opt.first().textContent() });
+    await page.goto(`${BASE}#/tarefas/recados`);
+    for (const name of ['Escola E2E', 'Bom dia! ☀']) {
+      await page.getByRole('button', { name: `Apagar ${name}` }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Apagar recado' }).click();
+      await page.getByRole('article', { name }).waitFor({ state: 'detached' });
+    }
+    return `card antigo virou recado; lista com 3 itens (1 marcado) no lugar de "${before}"`;
   });
 
   await step(`[${label}] 14c. letras da tela: fonte, peso, aviso e prévia fiel`, async () => {

@@ -17,6 +17,8 @@ import {
   presetCards,
   rescaleCards,
   screenSize,
+  cardPixelSize,
+  screenBase,
 } from '../../src/display/model.js';
 import { DISPLAY_STATE_KEYS, buildDisplayData, checkedStillVisible, doneStillVisible, shoppingCheckedFor } from '../../src/display/data.js';
 import { buildSeed } from '../../src/data/seed.js';
@@ -63,6 +65,16 @@ describe('display: grade', () => {
     expect(l.orientation).toBe('portrait');
     expect(screenSize(l)).toEqual({ w: 480, h: 800 });
     expect(l.createdBy).toBe('Bruno');
+  });
+
+  it('tamanho do card em pixels e letra base da tela (prévia dos recados)', () => {
+    const l = newLayout({ modelId: '7in5' }, { name: 'Bruno' });
+    // 800 × 480, grade 12 × 8, espaço 8, margem 12: célula de 57,3 × 50.
+    expect(screenSize(l)).toEqual({ w: 800, h: 480 });
+    expect(cardPixelSize(l, { w: 12, h: 8 })).toEqual({ w: 776, h: 456 });
+    expect(cardPixelSize(l, { w: 6, h: 2 })).toEqual({ w: 384, h: 108 });
+    expect(screenBase(l)).toBe(16);
+    expect(screenBase({ ...l, orientation: 'portrait' })).toBe(16);
   });
 });
 
@@ -119,6 +131,7 @@ describe('display: dados dos cards', () => {
       montessori: () => d.montessori(),
       calendar: () => d.calendar('2026-11-01', '2026-12-31'),
       photo: () => d.photo('foto_1'),
+      note: () => d.note('rec_1'),
     };
     for (const call of Object.values(calls)) call();
     // Dado novo de card? Inclua a chamada acima (só ficam de fora os ajudantes que não leem o estado).

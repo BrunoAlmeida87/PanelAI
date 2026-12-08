@@ -133,6 +133,78 @@
   font-weight: min(900, calc(var(--text-weight) + 250));
 }
 
+/* Recado (aba Tarefas → Recados): letra própria, texto e/ou lista de itens. src/display/NoteRender.jsx */
+.eink-recado {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  overflow: hidden;
+}
+.eink-recado.v-top {
+  justify-content: flex-start;
+}
+.eink-recado.v-bottom {
+  justify-content: safe flex-end;
+}
+.recado-content {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  min-width: 0;
+}
+.eink-recado.a-center .recado-content {
+  align-items: center;
+}
+.eink-recado.a-right .recado-content {
+  align-items: flex-end;
+}
+.recado-text {
+  margin: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+/* Ajustar ao card: palavra comprida faz a letra diminuir em vez de quebrar no meio. */
+.eink-recado:not(.auto) .recado-text,
+.eink-recado:not(.auto) .recado-item-text {
+  overflow-wrap: anywhere;
+}
+.recado-empty {
+  font-style: italic;
+  font-weight: 400;
+}
+.recado-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15em 0.8em;
+  max-width: 100%;
+  text-align: left;
+}
+.recado-items.cols {
+  width: 100%;
+  grid-auto-flow: column;
+}
+.recado-items li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35em;
+  min-width: 0;
+}
+.recado-items .eink-box {
+  border-width: max(2px, 0.09em);
+}
+.recado-mark {
+  flex: none;
+  min-width: 0.6em;
+}
+.recado-items:not(.m-box) li.done .recado-item-text {
+  text-decoration: line-through;
+  text-decoration-thickness: max(2px, 0.08em);
+}
+
 .eink-clock {
   height: 100%;
   display: flex;
@@ -1118,6 +1190,33 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Escolher o recado nas opções do card */
+.note-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.note-pick button {
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-pick button.on {
+  border-color: var(--green-dark);
+  color: var(--text);
+  font-weight: 600;
+}
 /* "Pôr no display": mapa do layout para tocar no card onde a imagem vai */
 .place-map {
   position: relative;
@@ -1146,7 +1245,7 @@
   border-color: var(--green-dark);
   z-index: 1;
 }
-.place-map button.is-photo {
+.place-map button.is-same {
   font-weight: 600;
 }
 .place-map span {
