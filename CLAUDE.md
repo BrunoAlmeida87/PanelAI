@@ -46,8 +46,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   (lida por `src/data/montessoriLibrary.js`); ações em `src/storage/montessoriActions.js`; tela em
   `src/pages/MontessoriPage.jsx` + `src/pages/montessori/`.
 - `src/display/` — `model.js` (telas, cards, layouts), `data.js` (dados dos cards), `DisplayRender.jsx`,
-  `schedule.js` (agenda da tela física e contrato do `config.json`), `github.js` (pedido da imagem ao
-  GitHub e regras da geração automática). `src/components/ScreenAutoUpdate.jsx` pede a imagem sozinho
+  `schedule.js` (agenda da tela física, contrato do `config.json` e hora do despertador), `github.js` (pedido
+  da imagem ao GitHub e regras da geração automática). `src/components/ScreenAutoUpdate.jsx` pede a imagem sozinho
   depois de mudanças (montado no `App.jsx`).
 - `src/pages/` — telas; `settings/CloudSection.jsx` (login, pessoas e contas de tela),
   `settings/DisplayDeviceSection.jsx` (Configurações → Tela e-ink).
@@ -102,8 +102,19 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   site (build da última publicação bem-sucedida da main; o build é determinístico, então o service
   worker não muda) com as imagens, e apaga o artefato da execução. Concorrência sem cancelar a que está
   rodando (só o pedido mais novo fica na fila).
+- **Despertador (1.10.2, 08/12/2026, queixa do dono: "altero algo e a tela não reflete no horário"):**
+  `.github/workflows/despertador.yml` espera (`sleep` numa máquina do GitHub, até 5h30 por vez; grátis só
+  porque o repositório é **público** — confere pela API e não espera se for privado) e dispara o `display.yml`
+  **10 min antes de cada horário** (`PREPARE_LEAD_MS`, regra pura `nextPrepareTime` em `schedule.js`). Cada
+  geração termina com o job `despertador` do `display.yml`, que lê a saída `despertar` do gerador e marca o
+  próximo (concorrência `despertador-do-display` com `cancel-in-progress`: o novo troca o antigo; não remarca se
+  já há um esperando com o mesmo `run-name`). Falhou a geração: tenta de novo em 20 min, até 3 vezes
+  (input `tentativa` passa entre os dois workflows). `workflow_dispatch` pelo `GITHUB_TOKEN` cria execução nova
+  (as outras ações com esse token não criam). Diagnóstico que motivou: em 07/12 o agendamento rodou às 06:03 e
+  depois só às 20:00 (~3 vezes por dia, até 13 h de intervalo), e o app deixava de pedir quando a pessoa
+  mudava algo < 10 min depois de outro pedido e fechava o app (o celular congela o `setTimeout`).
 - **Quando roda (1.7.0):** o agendamento do GitHub (`17,47 * * * *`) é **só reserva**: na prática ele
-  atrasa horas ou é pulado (em 24/11/2026 rodou 1 de ~34 vezes). O caminho principal é o **site pedir**
+  atrasa horas ou é pulado (em 24/11/2026 rodou 1 de ~34 vezes; em dez/2026, ~3 por dia). O caminho principal é o **site pedir**
   (`workflow_dispatch` via `POST /repos/{repo}/actions/workflows/display.yml/dispatches`, ref `main`)
   com a **chave do GitHub da casa** (token fine-grained, só "Actions: Read and write" no repositório),
   guardada em **`meta/github` (`{ token }`)**, fora de `settings` para não ir aos backups
@@ -112,8 +123,14 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
   espera a gravação chegar ao servidor (`cloudSaved`: `writeOps` não espera o servidor) e só então
   dispara; (2) **geração automática** (`src/components/ScreenAutoUpdate.jsx`, `onPersist` do store):
   depois de gravações deste aparelho que aparecem na tela (`touchesDisplay`), espera 60 s parado e no
-  mínimo 10 min entre pedidos (`nextAutoRequest`); ao esconder o app, pede já com `keepalive`. Regras
-  puras em `src/display/github.js`. Viewer/readOnly nunca pede. Link de criação da chave já
+  mínimo 5 min entre pedidos com o app aberto (`nextAutoRequest`, `AUTO_MIN_GAP_MS`; era 10 até a 1.10.1).
+  Ao esconder/fechar o app (`visibilitychange` e `pagehide`) com mudança pendente, pede **já**, sem o intervalo
+  mínimo, com `keepalive`, depois de esperar até 3 s a gravação chegar à nuvem; se ainda havia gravação pendente
+  (`cloudPendingWrites`), a mudança continua pendente e o pedido se repete quando o app voltar. Com o app aberto
+  e sem conexão com a nuvem, não pede (tenta de novo em 1 min). Pedido em andamento conta como feito
+  (`lastScreenRequest` em displayActions.js): "Atualizar a tela agora" + sair do app não pede em dobro. Regras
+  puras em `src/display/github.js`. Viewer/readOnly nunca pede. O gerador espera até 20 s os dados serem
+  confirmados pelo servidor (`synced` no `#panelai-publicacao`) antes da foto. Link de criação da chave já
   preenchido (`tokenCreationUrl`: `name`, `description`, `expires_in=none`, `actions=write`; o
   repositório não dá para preencher).
 - **Endereço secreto:** `settings.displayDevice.code` (32 caracteres, gerado no app). O script mascara
@@ -326,7 +343,10 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 ## Armadilhas conhecidas
 
 - **Agendamento do GitHub não é confiável** (atrasa horas ou pula): nada de importante pode depender
-  só do `schedule`. Use `workflow_dispatch` pedido pelo site.
+  só do `schedule`. Use `workflow_dispatch` (pedido pelo site ou pelo despertador).
+- **Celular congela o app fechado:** `setTimeout` não roda em segundo plano. O que precisa acontecer depois
+  de uma mudança tem de sair no `visibilitychange`/`pagehide` (com `keepalive`) ou ficar pendente no
+  `localStorage` para quando o app voltar.
 - `cloud.writeOps` resolve antes de o servidor confirmar (offline primeiro). Se outra coisa (ex.: o
   GitHub) vai ler a gravação logo depois, espere `cloud.pending` zerar (`cloudSaved` em
   `src/storage/displayActions.js`).

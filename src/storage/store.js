@@ -269,7 +269,7 @@ export function loadFromChanges(initial) {
     montessoriLogs: {},
     events: {},
     items: {},
-  photos: {},
+    photos: {},
     githubToken: null,
     calendars: [],
   };

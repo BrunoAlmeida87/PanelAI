@@ -288,6 +288,26 @@ export function renderMoment(device, nowMs, windowMs = 60 * 60_000) {
 }
 
 /**
+ * Antecedência com que o GitHub refaz a imagem antes de cada horário (workflow
+ * .github/workflows/despertador.yml): dá tempo de gerar e publicar (~3 min) com folga,
+ * e a imagem sai com tudo o que mudou até ali, mesmo que ninguém tenha aberto o app.
+ */
+export const PREPARE_LEAD_MS = 10 * 60_000;
+
+/**
+ * Quando o GitHub deve gerar a próxima imagem (ms), para o próximo horário da tela sair
+ * com os dados mais novos: PREPARE_LEAD_MS antes dele. Pula o horário cujo "antes" já
+ * passou (ou está a menos de `marginMs`): a geração que acabou de terminar já serve para
+ * ele. null = sem horários (a tela só atualiza pelo botão).
+ */
+export function nextPrepareTime(device, nowMs, { leadMs = PREPARE_LEAD_MS, marginMs = 60_000 } = {}) {
+  for (const slot of nextUpdateTimes(device, nowMs, { limit: 3 })) {
+    if (slot - leadMs > nowMs + marginMs) return slot - leadMs;
+  }
+  return null;
+}
+
+/**
  * Para onde o aparelho manda a bateria: o documento households/<casa>/telaStatus/<código>
  * no Firestore, gravado pela API REST (documents:commit), sem login. As regras
  * (firestore.rules) só aceitam bateria, tensão, versão e falhas, com a hora do servidor.

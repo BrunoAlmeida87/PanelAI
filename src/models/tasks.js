@@ -8,7 +8,7 @@
 // Modelos (taskTemplates) são as tarefas salvas para repetir depois. Um modelo
 // pode ter repetição automática (semanal ou mensal).
 
-import { addDays, diffDays, isValidISODate, parseISODate, weekStartOf, weekdayIndex } from '../utils/dates.js';
+import { addDays, diffDays, isValidISODate, parseISODate, todayISO, weekStartOf, weekdayIndex } from '../utils/dates.js';
 import { normalizeText, uid } from '../utils/id.js';
 
 export const TASK_CATEGORIES = [
@@ -98,12 +98,17 @@ export function validateTaskInput({ title, date }) {
   return errors;
 }
 
+/** Tamanho máximo dos textos da tarefa (os mesmos ao criar e ao editar). */
+const TASK_TEXT_LIMITS = { title: 120, assignee: 40, notes: 500 };
+
 export function editTask(task, patch, actor, now) {
   const fields = {};
   const changed = [];
   for (const k of ['title', 'category', 'assignee', 'notes']) {
-    if (patch[k] !== undefined && patch[k] !== task[k]) {
-      fields[k] = typeof patch[k] === 'string' ? patch[k].trim() : patch[k];
+    if (patch[k] === undefined) continue;
+    const value = typeof patch[k] === 'string' ? patch[k].trim().slice(0, TASK_TEXT_LIMITS[k] ?? Infinity) : patch[k];
+    if (value !== task[k]) {
+      fields[k] = value;
       changed.push(k);
     }
   }
@@ -206,7 +211,8 @@ export function newTemplate({ title, category = 'casa', assignee = '', notes = '
     assignee: String(assignee ?? '').trim().slice(0, 40),
     notes: String(notes ?? '').trim().slice(0, 500),
     repeat: normalizeRepeat(repeat),
-    startDate: startDate ?? t.slice(0, 10),
+    // Dia de hoje no relógio da casa (o `t` está em UTC: depois das 21h no Brasil já seria amanhã).
+    startDate: startDate ?? todayISO(now instanceof Date ? now : new Date(now ?? Date.now())),
     uses: 0,
     lastUsedAt: null,
     createdAt: t,

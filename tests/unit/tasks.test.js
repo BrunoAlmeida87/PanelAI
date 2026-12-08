@@ -46,6 +46,19 @@ describe('tarefas: histórico de quem fez', () => {
   it('edição sem mudança não gera evento', () => {
     const t = newTask({ title: 'A', date: '2026-11-16' }, bruno, t0);
     expect(editTask(t, { title: 'A' }, ana)).toBe(t);
+    // Só espaços a mais também não é mudança.
+    expect(editTask(t, { title: '  A ' }, ana)).toBe(t);
+  });
+
+  it('editar respeita os mesmos limites de tamanho de criar', () => {
+    const t = newTask({ title: 'A', date: '2026-11-16' }, bruno, t0);
+    const e = editTask(t, { title: 'x'.repeat(300), assignee: 'y'.repeat(100), notes: 'z'.repeat(900) }, ana, t0);
+    expect([e.title.length, e.assignee.length, e.notes.length]).toEqual([120, 40, 500]);
+  });
+
+  it('tarefa salva criada à noite começa hoje, no relógio da casa (não no dia seguinte do UTC)', () => {
+    const noite = new Date(2026, 10, 16, 23, 30); // 23:30 do dia 16 no fuso de quem roda
+    expect(newTemplate({ title: 'Lixo' }, bruno, noite).startDate).toBe('2026-11-16');
   });
 
   it('pendência guarda o recado e pode ser resolvida', () => {

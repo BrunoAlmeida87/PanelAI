@@ -216,7 +216,9 @@ let published = null; // config.json da primeira publicação
 
 await step('publica tela.png, as imagens de cada horário, a tela do botão (1 bit, 800 × 480) e config.json no endereço secreto', async () => {
   const before = Date.now();
-  const { code, out } = await publishScript(tmp);
+  // Saídas para o workflow (como no GitHub): "despertar" liga o despertador da próxima geração.
+  const outputs = path.join(tmp, 'saidas.txt');
+  const { code, out } = await publishScript(tmp, { GITHUB_OUTPUT: outputs });
   assert(code === 0, `o script falhou: ${out.trim().split('\n').pop()}`);
   assert(!out.includes(CODE), 'o código secreto apareceu no log');
   const dir = path.join(tmp, 'tela', CODE);
@@ -231,6 +233,12 @@ await step('publica tela.png, as imagens de cada horário, a tela do botão (1 b
   assert(cfg.gerado * 1000 >= before - 1000 && cfg.referencia >= cfg.gerado, 'momentos da imagem');
   assert(cfg.proximas.length >= 10 && cfg.proximas[0] > cfg.gerado, 'próximas atualizações');
   for (let i = 1; i < cfg.proximas.length; i++) assert(cfg.proximas[i] > cfg.proximas[i - 1], 'próximas em ordem');
+  // Despertador: 10 minutos antes do primeiro horário que ainda dá tempo de preparar.
+  const saidas = await readFile(outputs, 'utf8');
+  const despertar = Number(/^despertar=(\d+)$/m.exec(saidas)?.[1]);
+  assert(/^publicado=true$/m.test(saidas), `saídas do workflow: ${saidas}`);
+  assert(cfg.proximas.slice(0, 2).some((p) => despertar === p - 600) && despertar * 1000 > Date.now(), `despertar: ${despertar} (próximas ${cfg.proximas.slice(0, 2)})`);
+  assert(out.includes('Próxima geração automática:'), 'o log não diz quando é a próxima geração');
   // Pedido de "Atualizar a tela agora" e conferência a cada 15 min, das 6h às 23h.
   assert(cfg.pedido === Math.floor(REQUESTED / 1000), `pedido: ${cfg.pedido}`);
   // 8 dias de janelas (6h–23h); depois das 23h a de hoje já passou e ficam 7 (14 números).
@@ -412,6 +420,58 @@ await step('"Atualizar a tela agora": salva a chave do GitHub, pede a imagem e m
   assert(!errors.length, errors[0]);
   await page.close();
   seed.settings = settings.value; // as próximas verificações partem do que está na nuvem
+});
+
+await step('geração automática: sair do app com mudança pendente pede na hora; "Atualizar a tela agora" não pede em dobro', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const calls = [];
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type, accept, x-github-api-version',
+  };
+  await page.route('https://api.github.com/**', async (route) => {
+    if (route.request().method() !== 'OPTIONS') calls.push(Date.now());
+    await route.fulfill({ status: 204, headers: cors });
+  });
+  // Esconder / mostrar o app (como trocar de app no celular).
+  const setVisible = (visible) =>
+    page.evaluate((v) => {
+      Object.defineProperty(document, 'visibilityState', { value: v ? 'visible' : 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, visible);
+  const waitCalls = async (n, ms) => {
+    for (let i = 0; i < ms / 200 && calls.length < n; i++) await page.waitForTimeout(200);
+  };
+  await uiSignIn(page, OWNER);
+  await page.getByRole('heading', { name: 'Cardápio' }).first().waitFor({ timeout: 30000 });
+  await page.goto(`${BASE}#/ajustes`);
+  const tela = page.locator('section[aria-labelledby="tela-eink"]');
+  await tela.getByRole('button', { name: 'Atualizar a tela agora' }).waitFor({ timeout: 30000 });
+  // 1. Toca em "Atualizar a tela agora" e sai do app logo em seguida: um pedido só.
+  await tela.getByRole('button', { name: 'Atualizar a tela agora' }).click();
+  await setVisible(false);
+  await waitCalls(2, 6000);
+  assert(calls.length === 1, `"Atualizar a tela agora" e sair do app: ${calls.length} pedidos (esperado 1)`);
+  await setVisible(true);
+  // 2. Muda algo que aparece na tela e sai do app em seguida (poucos segundos depois do último
+  //    pedido, dentro do intervalo mínimo): o pedido sai na hora, sem esperar o app voltar.
+  await tela.getByRole('combobox', { name: 'A tela confere se houve pedido' }).selectOption('15');
+  await page.waitForTimeout(300);
+  await setVisible(false);
+  await waitCalls(2, 8000);
+  assert(calls.length === 2, `mudança e sair do app: ${calls.length} pedidos (esperado 2)`);
+  // Já pedido: esconder de novo não repete.
+  await setVisible(true);
+  await setVisible(false);
+  await page.waitForTimeout(2000);
+  assert(calls.length === 2, `esconder de novo sem mudança: ${calls.length} pedidos`);
+  assert((await readRecord('meta', 'settings'))?.value?.displayDevice?.checkMinutes === 15, 'mudança não chegou à nuvem');
+  assert(!errors.length, errors[0]);
+  await page.close();
+  seed.settings = (await readRecord('meta', 'settings')).value;
 });
 
 await step('bateria abaixo de 15%: aviso na frente de tudo para quem é da casa; "Entendi" fecha e não volta', async () => {

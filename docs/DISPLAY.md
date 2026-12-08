@@ -18,9 +18,9 @@ sozinha** quando sai uma versão nova do programa.
 
 ```
  PanelAI (GitHub Pages + Firebase)
-        │  o site pede (botão "Atualizar a tela agora" e logo depois de mudanças),
-        │  e a cada 30 min como reserva: o GitHub entra no site com a CONTA DE TELA (só leitura)
-        ▼
+        │  o site pede (botão "Atualizar a tela agora" e logo depois de mudanças) e o despertador
+        │  do GitHub pede 10 min antes de cada horário: o GitHub entra no site com a CONTA DE TELA
+        ▼  (só leitura)
  GitHub Actions ── tira a foto de #/display/tela ──► publica junto com o site, num endereço secreto:
                                                      <site>/tela/<código>/tela.png            (1 bit, 800 × 480)
                                                      <site>/tela/<código>/tela-<horário>.png  (uma por horário)
@@ -45,11 +45,30 @@ sozinha** quando sai uma versão nova do programa.
 - **Por que um endereço secreto?** O GitHub Pages não tem senha por arquivo. A imagem fica num
   endereço com um código aleatório de 32 letras e números, impossível de adivinhar. Quem tiver o
   endereço vê **só a imagem da tela**: não entra no sistema nem altera nada.
-- **Quando a imagem é refeita?** Quando o site pede ao GitHub, com a **chave do GitHub** da casa
-  (passo 6): no botão **Atualizar a tela agora** e, sozinho, cerca de 1 minuto depois de alguém mudar
-  algo no PanelAI (no máximo uma vez a cada 10 minutos por aparelho). Também a cada 30 minutos pelo
-  agendamento do GitHub, mas só como reserva: quando o GitHub está cheio, ele atrasa horas ou pula
-  esse agendamento.
+- **Quando a imagem é refeita?**
+  - **10 minutos antes de cada horário da tela**, pelo **despertador** do próprio GitHub
+    (`.github/workflows/despertador.yml`): cada geração, ao terminar, marca a próxima. Assim a tela
+    mostra no horário tudo o que mudou até ali, mesmo que ninguém tenha aberto o PanelAI depois da
+    mudança. Não precisa da chave do GitHub.
+  - Quando o site pede, com a **chave do GitHub** da casa (passo 6): no botão **Atualizar a tela
+    agora** e, sozinho, cerca de 1 minuto depois de alguém mudar algo no PanelAI (com o app aberto, no
+    máximo uma vez a cada 5 minutos por aparelho; **ao fechar ou trocar de app com mudança pendente, o
+    pedido sai na hora**). Se a mudança ainda não tinha chegado à nuvem (internet ruim), o pedido se
+    repete quando o app for aberto de novo.
+  - A cada 30 minutos pelo agendamento do GitHub, mas só como reserva: na prática ele roda umas 3 vezes
+    por dia (o GitHub atrasa ou pula). Serve para religar o despertador se algo o interromper.
+- **Por que o despertador?** Antes (até a versão 1.10.1) tudo dependia do app pedir a imagem. Com o
+  celular, o pedido às vezes não saía: quem mudava algo poucos minutos depois de outro pedido e fechava
+  o app ficava sem pedido (o celular congela o app fechado), e o agendamento do GitHub chegou a ficar
+  13 horas sem rodar. A tela trocava de imagem nos horários, mas com os dados velhos.
+- **Custo do despertador:** nenhum. Ele espera numa máquina do GitHub quase o dia todo, o que é
+  gratuito em repositório **público** (ocupa 1 das 20 máquinas que o GitHub libera ao mesmo tempo; os
+  testes e a publicação do site seguem normais). Se o repositório virar privado, ele não espera
+  (gastaria os minutos do plano em poucos dias). Roda uma vez por horário da tela (com 7 horários,
+  umas 8 vezes por dia, mais as gerações da imagem que ele pede); pedidos do site no meio do caminho
+  não criam outro. Um "Despertador" cancelado na lista (ao mudar os horários) é o antigo sendo trocado
+  pelo novo. Para desligar: **Actions → Despertador da imagem → … → Disable workflow** (a tela volta a
+  depender só dos pedidos do app e do agendamento de reserva).
 - **Uma imagem para cada horário.** Cada geração já deixa prontas as imagens dos próximos horários
   (`tela-<horário>.png`), cada uma com os dados do seu dia. Se a última geração foi ontem à noite, a
   tela das 6h mostra mesmo assim o cardápio de hoje. Perto de um horário, a imagem principal também já
@@ -328,6 +347,7 @@ Riscos que continuam existindo, e o que fazer:
 | Partes somem ou viram borrões pretos | Use as cores "Preto e branco" no layout. |
 | A página do aparelho mostra "Não foi possível baixar a imagem" | Endereço colado errado: segure o botão 5 s e cole de novo (Configurações → Tela e-ink → Copiar endereço). |
 | A tela não atualiza | Aperte o botão. Se não mudar, segure 5 s para ver as instruções e a situação (Wi-Fi, endereço). |
+| Mudei algo e a tela, no horário, não mostrou | Espere o "Salvo" no app. Mudanças feitas até 10 minutos antes do horário entram pelo despertador; depois disso, depende do pedido do app (com a chave do GitHub). Veja em **Actions** se a execução "Despertador da imagem" está esperando (amarela) e se a "Imagem do display" rodou uns 10 minutos antes do horário. |
 | O GitHub parou de gerar a imagem depois de meses | O GitHub desativa agendamentos de repositórios parados há 60 dias. O workflow tenta se manter ativo; se mesmo assim parar, reative em **Actions → Imagem do display → Enable workflow**. |
 
 ## Para desenvolvedores
@@ -346,7 +366,8 @@ Riscos que continuam existindo, e o que fazer:
 | Tarefas fixas aparecem no display sem gravar nada | `src/display/data.js` |
 | Conta de tela (só leitura) | `firestore.rules`, `src/cloud/cloud.js`, `src/cloud/session.js`, `src/pages/ViewerNotice.jsx` |
 | Gerador da imagem (PNG 1 bit sem dependências) | `scripts/display-png.mjs`, `scripts/lib/png.mjs` |
-| Publicação (pedidos do site e reserva a cada 30 min) | `.github/workflows/display.yml` |
+| Publicação (pedidos do site, despertador e reserva a cada 30 min) | `.github/workflows/display.yml` |
+| Despertador (gera 10 min antes de cada horário; regra pura `nextPrepareTime` em `schedule.js`) | `.github/workflows/despertador.yml` |
 | Programa do aparelho (ESPHome) | `esphome/panelai-tela.yaml` + regras em `esphome/panelai_tela.h` (testes: `esphome/testes/`) + botões KEY1/KEY2 em `esphome/panelai_hw.h` |
 | Compilação e publicação do firmware | `.github/workflows/esphome.yml` (branch `firmware`: `manifest.json` + `panelai-tela.factory.bin` para o instalador + `panelai-tela.ota.bin` para a atualização sozinha). **Mudou o firmware? Suba `version` no YAML**: o aparelho só se atualiza quando a versão do manifest é diferente da sua. |
 | Instalador pelo navegador (ESP Web Tools) | `public/instalar-tela.html` |

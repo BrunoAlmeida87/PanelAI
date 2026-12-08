@@ -568,7 +568,7 @@ function RequestOptions({ device, token }) {
       </h3>
       <p class="small muted" style="margin:0">
         Com a chave do GitHub salva, o PanelAI pede a imagem nova na hora: no botão <strong>Atualizar a tela agora</strong> e sozinho, logo depois que
-        algo muda. Sem a chave, a imagem só é refeita pelo agendamento do GitHub, que pode atrasar horas.
+        algo muda. Sem a chave, a imagem só é refeita pelo próprio GitHub, 10 minutos antes de cada horário.
       </p>
       <GithubKey token={token} />
       <label class="field">
@@ -765,7 +765,7 @@ function PublishedStatus({ status }) {
         <Clock size={18} />
         <span>
           Última imagem publicada: {describeUpdate(d.getTime(), Date.now(), localTimeZone()).replace(' às ', ', ')}. Ela é refeita quando algo muda
-          no PanelAI (com a chave do GitHub salva) e pelo agendamento do GitHub, que pode atrasar.
+          no PanelAI (com a chave do GitHub salva) e, sozinha, 10 minutos antes de cada horário da tela.
         </span>
       </div>
     );
