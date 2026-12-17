@@ -63,7 +63,8 @@ Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados
 ## Nuvem (Firebase)
 
 - `households/{casa}`: `name`, `ownerEmail`, `memberEmails[]` (pessoas: leem e gravam),
-  `viewerEmails[]` (**contas de tela: só leitura**, até 3), `createdAt`. Dados em
+  `viewerEmails[]` (**contas de tela: só leitura**, até 3), `agentEmails[]` (**assistente**, acesso limitado, até 2;
+  seção "Assistente" abaixo), `createdAt`. Dados em
   `households/{casa}/{coleção}/{id}` com `{ v: JSON, t, by }`. Detalhes em `src/cloud/layout.js`.
 - Login obrigatório quando a nuvem está configurada; e-mail precisa estar confirmado.
 - Criação de casas bloqueada nas regras (`allow create: if false`).
@@ -464,6 +465,31 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   cache `panelai-emojis` quando aparecem (`runtimeCaching` no `vite.config.js`). Cortes de texto sem partir emoji: `clip`
   (usado em `models/notes.js`). Testes: tela 14i, nuvem (`run-display.mjs`: recado com ❤️🔥🌱; com
   `PANELAI_CAPTURA=pasta` grava a `tela-publicada.png` para conferir).
+
+## Assistente (1.13.0, 17/12/2026, pedido do dono: "quero poder te mandar cardápio, tarefas, atualizar a tela")
+
+- **Conta só do assistente**, lista **`agentEmails`** na casa (até 2, fora de `memberEmails`/`viewerEmails`; só o
+  responsável muda, em Configurações → Nuvem → **Assistente (Claude)**, `AgentAccounts` em CloudSection.jsx,
+  `addAgent`/`removeAgent` em cloud.js e session.js). **Regras mudaram: o dono precisa publicar.** Funções
+  `agentReads`/`agentWrites`/`agentDeletes` em `firestore.rules`, espelhadas em `src/agent/agent.js`
+  (`AGENT_READ`, `AGENT_WRITE`, `agentMayWrite`: mudou uma, mude a outra). Lê: weeks(+Archive), tasks(+Archive),
+  taskTemplates, items, notes, events, marks, displayLayouts e meta/settings, mealTexts, github, agentScreen (um por
+  um; listar `meta` é recusado). Grava: weeks, tasks, taskTemplates, items, notes, events, meta/mealTexts,
+  meta/agentScreen e marcações `(weeks|meta)~chave~agente`. Apaga: tasks, items, notes, events. **Não** vê fotos,
+  crianças, Montessori nem `meta/calendars`; não muda settings, layouts nem a casa.
+- **Programa `scripts/agente.mjs`** (`node scripts/agente.mjs ajuda`): API REST do Firebase (sem SDK; Referer do site
+  por causa da chave restrita), lê o permitido para um `Mirror`, monta o estado com `loadFromChanges` e roda
+  **as mesmas ações dos botões** (`src/agent/commands.js`, comandos em português com JSON). Grava com
+  `currentDocument` (versão lida; conflito = refaz até 3 vezes), aparelho `agente`, nome "Claude" no histórico.
+  Credenciais só em variáveis de ambiente (`PANELAI_ASSISTENTE_EMAIL`/`_SENHA`, `PANELAI_CASA` opcional) no ambiente
+  das sessões do Claude Code: **nunca** no repositório nem no chat. Depois de gravar algo que aparece na tela, pede a
+  imagem ao GitHub (como o app); `--tela` ou `atualizar-tela` grava o pedido em **`meta/agentScreen`
+  (`{ requestedAt }`)**, que a publicação soma ao das pessoas (`deviceWithAgentRequest` em schedule.js,
+  `s.agentScreenAt` no store). `--simular` não grava.
+- Testes: `tests/unit/agent.test.js`; `tests/cloud/run-agent.mjs` (regras e programa nos emuladores) e um passo em
+  `run-display.mjs` (pedido do assistente vai para o `pedido` do config.json). Passo a passo do dono: `docs/ASSISTENTE.md`.
+- **Para usar numa sessão:** com as variáveis no ambiente, rode `node scripts/agente.mjs <comando> '<json>'`
+  (precisa de `npm ci` antes). Prefira `--simular` quando o pedido for ambíguo; mostre o resultado ao dono.
 
 ## Recados (1.11.0, 08/12/2026, pedido do dono)
 

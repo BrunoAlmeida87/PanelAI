@@ -529,6 +529,21 @@ await step('layout do KEY1 apagado: sem tela-botao1.png e botao1 = 0 (o KEY2 con
   await rm(dir2, { recursive: true, force: true });
 });
 
+await step('"atualizar a tela" do assistente (meta/agentScreen) vai para o pedido do config.json', async () => {
+  // O assistente não grava as configurações: o pedido dele fica em meta/agentScreen e vale o mais recente.
+  const AGENT_AT = Date.now() + 3_600_000;
+  cloud.startSync(hid, { onChanges() {}, onHousehold() {}, onPending() {}, onError() {} });
+  await cloud.writeOps([{ store: 'meta', type: 'put', value: { key: 'agentScreen', value: { requestedAt: AGENT_AT } } }]);
+  await new Promise((r) => setTimeout(r, 1000));
+  cloud.stopSync();
+  const dir2 = await mkdtemp(path.join(os.tmpdir(), 'panelai-display-assistente-'));
+  const { code, out } = await publishScript(dir2);
+  assert(code === 0, `o script falhou: ${out.trim().split('\n').pop()}`);
+  const cfg = JSON.parse(await readFile(path.join(dir2, 'tela', CODE, 'config.json'), 'utf8'));
+  assert(cfg.pedido === Math.floor(AGENT_AT / 1000), `pedido: ${cfg.pedido} (esperado ${Math.floor(AGENT_AT / 1000)})`);
+  await rm(dir2, { recursive: true, force: true });
+});
+
 await step('publicação desligada: não grava nada e termina sem erro', async () => {
   await setSettings({ displayDevice: { ...seed.settings.displayDevice, code: null } });
   const empty = await mkdtemp(path.join(os.tmpdir(), 'panelai-display-off-'));

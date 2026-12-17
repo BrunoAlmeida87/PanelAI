@@ -43,6 +43,7 @@ Funciona no computador e no celular (layouts diferentes para cada um), pode ser 
 - Dados estruturados em **IndexedDB**; preferências simples de interface em `localStorage`.
 - **Exportar:** Configurações → *Exportar (JSON)*. **Importar:** Configurações → *Importar*. O arquivo é validado antes de qualquer alteração; arquivos inválidos são recusados sem mexer nos dados.
 - **Sincronização na nuvem (opcional):** com o Firebase configurado em `src/cloud/firebase-config.js`, as pessoas da casa entram com Google ou e-mail e senha e compartilham os mesmos dados no Firestore, com atualização em tempo real e funcionamento offline (as alterações são enviadas quando a conexão volta). Regras de segurança em `firestore.rules`. Configuração completa em [docs/FIREBASE.md](docs/FIREBASE.md).
+- **Assistente (opcional):** uma conta só para o Claude lançar cardápio, tarefas, compras, estoque, recados e compromissos e pedir a atualização da tela, com permissão limitada pelas regras (`node scripts/agente.mjs`). Passo a passo e limites em [docs/ASSISTENTE.md](docs/ASSISTENTE.md).
   - Duas pessoas marcando a lista (ou contando a despensa, ou no mercado do mês) ao mesmo tempo não apagam as marcações uma da outra: cada item vale pela alteração mais recente.
   - Registros antigos (histórico, compras, tarefas concluídas, semanas passadas, registros Montessori) são agrupados por mês na nuvem, para a abertura do app não ficar mais cara com o tempo.
   - Num aparelho novo sem internet, o app espera os dados da casa em vez de abrir vazio.
@@ -142,7 +143,7 @@ PanelAI/
 ├── esphome/                  # programa da tela e-ink (ESPHome), regras em C++ (panelai_tela.h) e testes
 ├── .github/workflows/        # deploy.yml (testes e site), display.yml (imagem da tela), esphome.yml (firmware)
 ├── CLAUDE.md                 # contexto do projeto para sessões futuras com o Claude
-└── docs/                     # FIREBASE.md, DISPLAY.md e referências visuais (não publicadas)
+└── docs/                     # FIREBASE.md, DISPLAY.md, ASSISTENTE.md e referências visuais (não publicadas)
 ```
 
 ## Identidade visual

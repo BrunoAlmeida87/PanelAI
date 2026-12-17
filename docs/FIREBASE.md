@@ -92,6 +92,11 @@ por `allow create: if canCreateHousehold(casa);`, publique, crie a casa no app (
 > no app, mas a tela continua funcionando.
 > O **calendário** (Tarefas → Calendário) usa a coleção nova `events` e as agendas do Google ficam em
 > `meta/calendars`: as duas já são aceitas pelas regras gerais (a conta de tela só lê).
+>
+> **Versão 1.13 (assistente):** publique as regras de novo para ativar o **assistente** (ex.: Claude
+> lançando cardápio, tarefas, compras e recados com uma conta só dele, com permissão limitada). Sem
+> isso o resto continua igual; só "Adicionar assistente" mostra "Sem permissão no Firestore".
+> Passo a passo e o que ele pode e não pode fazer em [ASSISTENTE.md](ASSISTENTE.md).
 
 ### 6. Colocar a configuração no PanelAI
 

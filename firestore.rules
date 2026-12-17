@@ -17,6 +17,11 @@ rules_version = '2';
 //    adiciona ou remove contas de tela.
 //  - A tela e-ink só atualiza a própria situação (bateria) em telaStatus/{código},
 //    num registro criado antes por uma pessoa da casa.
+//  - Assistente (agentEmails, ex.: a conta que o Claude usa para lançar o cardápio):
+//    lê e grava SÓ cardápio, tarefas, compras/estoque, recados e calendário, e pede
+//    a atualização da tela. Não vê fotos, crianças, Montessori nem as agendas do
+//    Google, não muda as configurações, os layouts nem as pessoas da casa.
+//    Só o responsável adiciona ou remove o assistente. Detalhes em docs/ASSISTENTE.md.
 //  - Ninguém de fora das listas vê nada.
 
 service cloud.firestore {
@@ -37,6 +42,35 @@ service cloud.firestore {
         && myEmail() in get(/databases/$(database)/documents/households/$(casa)).data.memberEmails;
     }
 
+    // Assistente (ex.: Claude): acesso limitado, veja agentReads/agentWrites.
+    function isAgent(casa) {
+      return signedIn()
+        && myEmail() in get(/databases/$(database)/documents/households/$(casa)).data.get('agentEmails', []);
+    }
+
+    // O que o assistente lê: cardápio (e semanas arquivadas), tarefas (e arquivo),
+    // tarefas salvas, itens (compras/estoque), recados, calendário, marcações e os
+    // layouts (só para saber se um recado está na tela). Em meta: as configurações
+    // (só leitura: fuso, grupos do estoque), as comidas já escritas, a chave do
+    // GitHub (só tem permissão de Actions) e o pedido de atualização da tela.
+    function agentReads(colecao, id) {
+      return colecao in ['weeks', 'weeksArchive', 'tasks', 'tasksArchive', 'taskTemplates',
+                         'items', 'notes', 'events', 'marks', 'displayLayouts']
+        || (colecao == 'meta' && id in ['settings', 'mealTexts', 'github', 'agentScreen']);
+    }
+
+    // O que o assistente grava. Marcações: só as dele (aparelho "agente").
+    function agentWrites(colecao, id) {
+      return colecao in ['weeks', 'tasks', 'taskTemplates', 'items', 'notes', 'events']
+        || (colecao == 'meta' && id in ['mealTexts', 'agentScreen'])
+        || (colecao == 'marks' && id.matches('^(weeks|meta)~[^~]+~agente$'));
+    }
+
+    // O que o assistente apaga (cardápio e tarefas salvas não se apagam por ele).
+    function agentDeletes(colecao) {
+      return colecao in ['tasks', 'items', 'notes', 'events'];
+    }
+
     // Pessoa da casa ou conta de tela (só leitura).
     function canRead(casa) {
       let d = get(/databases/$(database)/documents/households/$(casa)).data;
@@ -49,12 +83,16 @@ service cloud.firestore {
     }
 
     function validHousehold(d) {
-      return d.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'viewerEmails', 'createdAt'])
+      return d.keys().hasOnly(['name', 'ownerEmail', 'memberEmails', 'viewerEmails', 'agentEmails', 'createdAt'])
         && d.name is string && d.name.size() <= 60
         && d.memberEmails is list && d.memberEmails.size() <= 10
         && d.ownerEmail in d.memberEmails
         && d.get('viewerEmails', []) is list && d.get('viewerEmails', []).size() <= 3
-        && !(d.ownerEmail in d.get('viewerEmails', []));
+        && !(d.ownerEmail in d.get('viewerEmails', []))
+        // Assistente: até 2, e-mail só dele (não pode ser pessoa da casa nem conta de tela).
+        && d.get('agentEmails', []) is list && d.get('agentEmails', []).size() <= 2
+        && d.get('agentEmails', []).toSet().intersection(d.memberEmails.toSet()).size() == 0
+        && d.get('agentEmails', []).toSet().intersection(d.get('viewerEmails', []).toSet()).size() == 0;
     }
 
     function canCreateHousehold(casa) {
@@ -67,14 +105,16 @@ service cloud.firestore {
 
     match /households/{casa} {
       allow read: if signedIn()
-        && (myEmail() in resource.data.memberEmails || myEmail() in resource.data.get('viewerEmails', []));
+        && (myEmail() in resource.data.memberEmails
+            || myEmail() in resource.data.get('viewerEmails', [])
+            || myEmail() in resource.data.get('agentEmails', []));
 
       // Criar casas novas está BLOQUEADO (a casa já existe; ninguém de fora cria
       // nada no banco). Na primeira configuração de um projeto novo, troque
       // "if false" por "if canCreateHousehold(casa)" e publique; depois volte para "if false".
       allow create: if false;
 
-      // Responsável: renomeia, adiciona e remove pessoas e contas de tela.
+      // Responsável: renomeia, adiciona e remove pessoas, contas de tela e o assistente.
       allow update: if signedIn()
         && resource.data.ownerEmail == myEmail()
         && request.resource.data.ownerEmail == resource.data.ownerEmail
@@ -124,6 +164,17 @@ service cloud.firestore {
 
         allow create, update: if isMember(casa)
           && validCollection(colecao)
+          && request.resource.data.keys().hasOnly(['v', 't', 'by'])
+          && request.resource.data.v is string
+          && request.resource.data.v.size() < 1000000
+          && request.resource.data.by == myEmail()
+          && request.resource.data.t == request.time;
+
+        // Assistente: só as coleções acima, no mesmo formato.
+        allow read: if isAgent(casa) && agentReads(colecao, id);
+        allow delete: if isAgent(casa) && agentDeletes(colecao);
+        allow create, update: if isAgent(casa)
+          && agentWrites(colecao, id)
           && request.resource.data.keys().hasOnly(['v', 't', 'by'])
           && request.resource.data.v is string
           && request.resource.data.v.size() < 1000000

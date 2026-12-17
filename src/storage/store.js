@@ -47,6 +47,9 @@ let state = {
   githubToken: null,
   // Agendas do Google ligadas ao calendário (meta/calendars, fora dos backups: os endereços são secretos).
   calendars: [],
+  // Último "atualizar a tela" pedido pelo assistente (meta/agentScreen, ms; 0 = nunca). Ele não
+  // grava as configurações, então o pedido fica à parte (deviceWithAgentRequest em schedule.js).
+  agentScreenAt: 0,
   // Eventos das agendas do Google entregues pelo gerador da imagem (só na tela pronta; não é gravado).
   externalEvents: [],
   // 'local' | 'cloud' | 'gate' (nuvem configurada, sem login: só a tela de entrar)
@@ -226,6 +229,7 @@ function reduceChanges(s, store, changes) {
       else if (c.key === 'mealTexts') patch.mealTexts = v ?? {};
       else if (c.key === 'github') patch.githubToken = v?.token ?? null;
       else if (c.key === 'calendars') patch.calendars = Array.isArray(v?.list) ? v.list : [];
+      else if (c.key === 'agentScreen') patch.agentScreenAt = Number(v?.requestedAt) || 0;
     }
     return patch;
   }
@@ -276,6 +280,7 @@ export function loadFromChanges(initial) {
     notes: {},
     githubToken: null,
     calendars: [],
+    agentScreenAt: 0,
   };
   for (const [store, changes] of Object.entries(initial)) s = { ...s, ...reduceChanges(s, store, changes) };
   setState(s);

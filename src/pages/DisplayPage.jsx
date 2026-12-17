@@ -62,7 +62,7 @@ import {
   screenSize,
 } from '../display/model.js';
 import { DISPLAY_STATE_KEYS, buildDisplayData } from '../display/data.js';
-import { SCREEN_KEYS, formatTimes, keyLayoutField, normalizeDisplayDevice, reportEndpoint } from '../display/schedule.js';
+import { SCREEN_KEYS, deviceWithAgentRequest, formatTimes, keyLayoutField, normalizeDisplayDevice, reportEndpoint } from '../display/schedule.js';
 import { emulatorHost, firebaseConfig } from '../cloud/firebase-config.js';
 import { DisplayRender, cardTitle } from '../display/DisplayRender.jsx';
 import { searchPlaces, useForecastsReady } from '../display/useWeather.js';
@@ -1330,7 +1330,8 @@ export function DisplayScreen({ params }) {
   const publish =
     params.publicar === '1' && weatherReady
       ? JSON.stringify({
-          device: normalizeDisplayDevice(s.settings.displayDevice),
+          // Com o pedido "atualizar a tela" do assistente, se for o mais recente.
+          device: deviceWithAgentRequest(s.settings.displayDevice, s.agentScreenAt),
           // threshold: espessura escolhida em Letras (limiar do preto e branco no gerador).
           layout: { id: layout.id, name: layout.name, width: w, height: h, colorMode: layout.colorMode, threshold: inkThreshold(normalizeTypography(layout.typography).ink) },
           moment: data.now.getTime(),

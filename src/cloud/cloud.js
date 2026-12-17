@@ -7,6 +7,7 @@
 //   households/{casa}                    { name, ownerEmail, memberEmails[], viewerEmails[]?, createdAt }
 //     memberEmails: pessoas da casa (leem e alteram);
 //     viewerEmails: contas de tela, só leitura (ex.: a que gera a imagem do display).
+//     agentEmails: assistente (ex.: Claude), lê e grava só parte dos dados (firestore.rules, docs/ASSISTENTE.md).
 //   households/{casa}/{coleção}/{id}     { v: JSON, t: data do servidor, by: e-mail }
 // As coleções são as mesmas do IndexedDB (src/storage/db.js), mais as de
 // marcações, arquivo mensal e imagens. Como os registros do app viram
@@ -58,6 +59,7 @@ const HOUSEHOLDS = 'households';
 const BATCH_SIZE = 400; // limite do Firestore: 500 gravações por lote
 export const MAX_MEMBERS = 10;
 export const MAX_VIEWERS = 3;
+export const MAX_AGENTS = 2;
 
 let app = null;
 let auth = null;
@@ -194,7 +196,7 @@ export async function signOutAndClear() {
 
 const householdFromSnap = (snap) => {
   const d = snap.data();
-  return { id: snap.id, name: d.name ?? 'Casa', ownerEmail: d.ownerEmail, memberEmails: d.memberEmails ?? [], viewerEmails: d.viewerEmails ?? [] };
+  return { id: snap.id, name: d.name ?? 'Casa', ownerEmail: d.ownerEmail, memberEmails: d.memberEmails ?? [], viewerEmails: d.viewerEmails ?? [], agentEmails: d.agentEmails ?? [] };
 };
 
 /** Papel de um e-mail na casa: 'member' (lê e altera), 'viewer' (tela, só lê) ou null. */
@@ -261,6 +263,17 @@ export async function addViewer(householdId, email) {
 export async function removeViewer(householdId, email) {
   init();
   await updateDoc(doc(db, HOUSEHOLDS, householdId), { viewerEmails: arrayRemove(normalizeEmail(email)) });
+}
+
+/** Assistente (ex.: Claude): lê e grava só parte dos dados. Só o responsável adiciona e remove. */
+export async function addAgent(householdId, email) {
+  init();
+  await updateDoc(doc(db, HOUSEHOLDS, householdId), { agentEmails: arrayUnion(normalizeEmail(email)) });
+}
+
+export async function removeAgent(householdId, email) {
+  init();
+  await updateDoc(doc(db, HOUSEHOLDS, householdId), { agentEmails: arrayRemove(normalizeEmail(email)) });
 }
 
 /** Pessoa (que não é a responsável) sai da casa. */

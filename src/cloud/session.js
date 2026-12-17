@@ -279,6 +279,7 @@ export async function addMember(email) {
   const e = cloud.normalizeEmail(email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('E-mail inválido.');
   if (h.memberEmails.includes(e)) throw new Error('Esse e-mail já faz parte da casa.');
+  if ((h.agentEmails ?? []).includes(e)) throw new Error('Esse e-mail é do assistente. Remova o assistente antes.');
   if (h.memberEmails.length >= cloud.MAX_MEMBERS) throw new Error(`Limite de ${cloud.MAX_MEMBERS} pessoas.`);
   await cloud.addMember(h.id, e);
 }
@@ -295,6 +296,7 @@ export async function addViewer(email) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('E-mail inválido.');
   if (h.memberEmails.includes(e)) throw new Error('Esse e-mail é de uma pessoa da casa. A conta da tela precisa ser um e-mail só para ela.');
   if ((h.viewerEmails ?? []).includes(e)) throw new Error('Essa conta de tela já está cadastrada.');
+  if ((h.agentEmails ?? []).includes(e)) throw new Error('Esse e-mail é do assistente. Remova o assistente antes.');
   if ((h.viewerEmails ?? []).length >= cloud.MAX_VIEWERS) throw new Error(`Limite de ${cloud.MAX_VIEWERS} contas de tela.`);
   await cloud.addViewer(h.id, e);
 }
@@ -302,6 +304,23 @@ export async function addViewer(email) {
 export async function removeViewer(email) {
   const h = getState().cloud.household;
   await cloud.removeViewer(h.id, email);
+}
+
+/** Assistente (ex.: Claude, docs/ASSISTENTE.md): e-mail só dele, fora das pessoas e das contas de tela. */
+export async function addAgent(email) {
+  const h = getState().cloud.household;
+  const e = cloud.normalizeEmail(email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error('E-mail inválido.');
+  if (h.memberEmails.includes(e)) throw new Error('Esse e-mail é de uma pessoa da casa. O assistente precisa de um e-mail só para ele.');
+  if ((h.viewerEmails ?? []).includes(e)) throw new Error('Esse e-mail é de uma conta de tela. O assistente precisa de um e-mail só para ele.');
+  if ((h.agentEmails ?? []).includes(e)) throw new Error('Esse assistente já está cadastrado.');
+  if ((h.agentEmails ?? []).length >= cloud.MAX_AGENTS) throw new Error(`Limite de ${cloud.MAX_AGENTS} assistentes.`);
+  await cloud.addAgent(h.id, e);
+}
+
+export async function removeAgent(email) {
+  const h = getState().cloud.household;
+  await cloud.removeAgent(h.id, email);
 }
 
 /** Sai da casa (quem não é responsável): este aparelho volta aos próprios dados. */

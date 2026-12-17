@@ -114,6 +114,17 @@ export function isValidTimeZone(tz) {
 
 const validLayoutId = (id) => (typeof id === 'string' && LAYOUT_ID_RE.test(id) ? id : null);
 
+/**
+ * Configuração da tela com o pedido "atualizar a tela" do assistente (meta/agentScreen,
+ * docs/ASSISTENTE.md): vale o pedido mais recente entre o das pessoas (displayDevice.requestedAt)
+ * e o do assistente, que não grava as configurações da casa.
+ */
+export function deviceWithAgentRequest(device, agentRequestedAt) {
+  const d = normalizeDisplayDevice(device);
+  const a = Number(agentRequestedAt);
+  return Number.isFinite(a) && a > d.requestedAt ? { ...d, requestedAt: Math.floor(a) } : d;
+}
+
 export const isValidPublishCode = (code) => typeof code === 'string' && CODE_RE.test(code);
 
 /** Configuração da tela sempre num formato válido (dados antigos ou incompletos viram o padrão). */
