@@ -32,7 +32,7 @@ import { addNoteItem, noteList, noteName } from '../models/notes.js';
 import { eventOccurrences } from '../models/calendar.js';
 import { addDays, formatDayMonth, todayISO, weekDates, weekStartOf, weekdayName } from '../utils/dates.js';
 import { normalizeText } from '../utils/id.js';
-import { foodsText, parseDay, parseTime, slotFrom } from './agent.js';
+import { foodItems, parseDay, parseTime, slotFrom } from './agent.js';
 
 export class CommandError extends Error {}
 
@@ -73,7 +73,7 @@ function verCardapio(a) {
 }
 
 /**
- * { data, refeicoes: { "café": "bolinho + mamão", "almoço": ["arroz", "feijão"], "jantar": "almoço" },
+ * { data, refeicoes: { "café": ["bolinho", "mamão"], "almoço": ["arroz", "feijão"], "jantar": "almoço" },
  *   modo: "substituir" (padrão) | "acrescentar", fora: false, observacao }
  * Uma refeição com o nome de outra ("jantar": "almoço") copia o que foi escrito nela.
  */
@@ -100,17 +100,19 @@ function cardapio(a) {
   const done = [];
   for (const slot of MEAL_SLOT_IDS) {
     if (!(slot in texts)) continue;
-    const text = foodsText(texts[slot]);
-    if (!text && !a.fora) fail(`Escreva o que vai ter no ${slotLabel(slot).toLowerCase()}.`);
+    const foods = foodItems(texts[slot]);
+    if (!foods.length && !a.fora) fail(`Escreva o que vai ter no ${slotLabel(slot).toLowerCase()}.`);
     if (mode === 'substituir') for (const e of weekOf(date).meals?.[date]?.[slot] ?? []) removeMeal(weekId, date, slot, e.id);
-    let data;
-    if (a.fora) data = { kind: 'out', text, note: String(a.observacao ?? '').trim() };
+    const note = String(a.observacao ?? '').trim();
+    // Fora de casa é um item só (o texto diz onde); escrita = um item por comida, cada um com as suas categorias.
+    if (a.fora) addMeals(weekId, [{ date, slot }], { kind: 'out', text: foods.join(' + '), note });
     else {
-      const s = getState();
-      const tags = knownMealTags({ stored: s.mealTexts, weeks: s.weeks, text });
-      data = { kind: 'text', text, note: String(a.observacao ?? '').trim(), composition: tags?.composition ?? [], protein: tags?.protein ?? null };
+      foods.forEach((text, i) => {
+        const s = getState();
+        const tags = knownMealTags({ stored: s.mealTexts, weeks: s.weeks, text });
+        addMeals(weekId, [{ date, slot }], { kind: 'text', text, note: i === 0 ? note : '', composition: tags?.composition ?? [], protein: tags?.protein ?? null });
+      });
     }
-    addMeals(weekId, [{ date, slot }], data);
     done.push(slotLabel(slot));
   }
   return { text: `Cardápio gravado (${done.join(', ')}):\n${mealsText(date)}`, changed: true };

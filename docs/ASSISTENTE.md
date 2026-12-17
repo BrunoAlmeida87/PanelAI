@@ -107,7 +107,7 @@ node scripts/agente.mjs <comando> '<dados em JSON>' [--simular] [--tela]
 | Comando | Exemplo de dados |
 |---|---|
 | `ver-cardapio` | `{"data":"hoje"}` ou `{"semana":true}` |
-| `cardapio` | `{"data":"hoje","refeicoes":{"café":"bolinho + mamão","almoço":["arroz","feijão","frango"],"lanche":"fruta","jantar":"almoço"}}` — `"jantar":"almoço"` copia o almoço; `"modo":"acrescentar"` junta com o que já estava (o padrão é substituir); `"fora":true` = fora de casa |
+| `cardapio` | `{"data":"hoje","refeicoes":{"café":["bolinho","mamão"],"almoço":["arroz","feijão","frango"],"lanche":"fruta","jantar":"almoço"}}` — cada comida vira um item da refeição, como no app (texto com "+" também se separa); `"jantar":"almoço"` copia o almoço; `"modo":"acrescentar"` junta com o que já estava (o padrão é substituir); `"fora":true` = fora de casa |
 | `cardapio-limpar` | `{"data":"hoje","refeicao":"jantar"}` (sem refeição = o dia todo) |
 | `ver-tarefas` | `{"data":"amanhã"}` ou `{"semana":true}` |
 | `tarefa` | `{"titulo":"Lavar roupa","data":"sábado","categoria":"Roupas","responsavel":"Ana"}` |

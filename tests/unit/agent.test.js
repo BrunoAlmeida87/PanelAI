@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AGENT_DEVICE, agentMayWrite, foodsText, parseDay, parseTime, slotFrom } from '../../src/agent/agent.js';
+import { AGENT_DEVICE, agentMayWrite, foodItems, parseDay, parseTime, slotFrom } from '../../src/agent/agent.js';
 import { CommandError, runCommand } from '../../src/agent/commands.js';
 import { flush, getState, loadFromChanges, setState, setWriter } from '../../src/storage/store.js';
 import { Mirror, stable } from '../../src/cloud/layout.js';
@@ -46,9 +46,11 @@ describe('assistente: datas, refeições e comidas', () => {
     expect(slotFrom('ceia')).toBeNull();
   });
 
-  it('junta as comidas com "+" (o display separa)', () => {
-    expect(foodsText(['batata', ' feijão  vermelho ', ''])).toBe('batata + feijão vermelho');
-    expect(foodsText('bolinho + mamão')).toBe('bolinho + mamão');
+  it('separa uma comida por item (como no app)', () => {
+    expect(foodItems(['batata', ' feijão  vermelho ', ''])).toEqual(['Batata', 'Feijão vermelho']);
+    expect(foodItems('bolinho + mamão com aveia')).toEqual(['Bolinho', 'Mamão com aveia']);
+    expect(foodItems('- arroz\n- \u2060feijão; salada')).toEqual(['Arroz', 'Feijão', 'Salada']);
+    expect(foodItems('arroz+feijão')).toEqual(['Arroz+feijão']);
   });
 });
 
@@ -113,24 +115,25 @@ describe('comandos do assistente', () => {
     });
     expect(r.changed).toBe(true);
     const d = day();
-    expect(d.lanche_manha.map((e) => e.text)).toEqual(['bolinho + mamão com aveia']);
-    expect(d.almoco[0]).toMatchObject({ kind: 'text', text: 'batata inglesa corada na air fryer + feijão vermelho (danda) + muffin de legumes + frango (danda)', composition: [], protein: null });
-    expect(d.jantar[0].text).toBe(d.almoco[0].text);
+    expect(d.lanche_manha.map((e) => e.text)).toEqual(['Bolinho', 'Mamão com aveia']);
+    expect(d.almoco.map((e) => e.text)).toEqual(['Batata inglesa corada na air fryer', 'Feijão vermelho (danda)', 'Muffin de legumes', 'Frango (danda)']);
+    expect(d.almoco[0]).toMatchObject({ kind: 'text', composition: [], protein: null });
+    expect(d.jantar.map((e) => e.text)).toEqual(d.almoco.map((e) => e.text));
     expect(d.jantar[0].id).not.toBe(d.almoco[0].id);
-    expect(d.lanche_tarde[0].text).toBe('bolinho + laranja cortadinha');
+    expect(d.lanche_tarde.map((e) => e.text)).toEqual(['Bolinho', 'Laranja cortadinha']);
     // Gravou a semana e o histórico de comidas (sugestões do app).
     await flush();
     expect(written.some((o) => o.store === 'weeks')).toBe(true);
-    expect(Object.values(getState().mealTexts).map((m) => m.text)).toContain('bolinho + laranja cortadinha');
+    expect(Object.values(getState().mealTexts).map((m) => m.text)).toContain('Laranja cortadinha');
     expect(r.text).toContain('Quinta');
   });
 
   it('substitui o que já estava (ou acrescenta, se pedir)', () => {
     runCommand('cardapio', { refeicoes: { almoço: 'arroz' } });
     runCommand('cardapio', { refeicoes: { almoço: 'macarrão' } });
-    expect(day().almoco.map((e) => e.text)).toEqual(['macarrão']);
+    expect(day().almoco.map((e) => e.text)).toEqual(['Macarrão']);
     runCommand('cardapio', { refeicoes: { almoço: 'salada' }, modo: 'acrescentar' });
-    expect(day().almoco.map((e) => e.text)).toEqual(['macarrão', 'salada']);
+    expect(day().almoco.map((e) => e.text)).toEqual(['Macarrão', 'Salada']);
     runCommand('cardapio-limpar', { refeicao: 'almoço' });
     expect(day().almoco).toEqual([]);
   });
