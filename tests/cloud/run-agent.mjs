@@ -151,8 +151,9 @@ await step('lança o cardápio de hoje (jantar = almoço)', async () => {
   const weeks = await adminList('weeks');
   assert(weeks.length === 1 && weeks[0].by === AGENT, `semanas: ${JSON.stringify(weeks.map((w) => [w.id, w.by]))}`);
   const day = weeks[0].v.meals[today];
-  assert(day.almoco[0].text === 'batata + feijão' && day.jantar[0].text === 'batata + feijão', JSON.stringify(day));
-  assert(day.lanche_manha[0].text === 'bolinho + mamão com aveia', JSON.stringify(day));
+  const texts = (slot) => day[slot].map((e) => e.text).join('|');
+  assert(texts('almoco') === 'Batata|Feijão' && texts('jantar') === 'Batata|Feijão', JSON.stringify(day));
+  assert(texts('lanche_manha') === 'Bolinho|Mamão com aveia', JSON.stringify(day));
   const meta = await adminGet(`households/${CASA}/meta/mealTexts`);
   assert(meta, 'não gravou o histórico de comidas');
   return 'gravado pela conta do assistente';
@@ -162,8 +163,8 @@ await step('trocar o cardápio do dia substitui (e grava por cima da versão que
   const r = await agente('cardapio', { refeicoes: { almoço: 'sopa' } });
   assert(r.ok, r.out);
   const [w] = await adminList('weeks');
-  assert(w.v.meals[today].almoco.map((e) => e.text).join() === 'sopa', JSON.stringify(w.v.meals[today].almoco));
-  assert(w.v.meals[today].jantar[0].text === 'batata + feijão', 'mexeu no jantar');
+  assert(w.v.meals[today].almoco.map((e) => e.text).join() === 'Sopa', JSON.stringify(w.v.meals[today].almoco));
+  assert(w.v.meals[today].jantar.map((e) => e.text).join('|') === 'Batata|Feijão', 'mexeu no jantar');
 });
 
 await step('tarefa, compras e compromisso', async () => {

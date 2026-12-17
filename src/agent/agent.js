@@ -58,13 +58,18 @@ export function slotFrom(text) {
   return null;
 }
 
-/** Comidas: lista ou texto. Lista vira "a + b + c" (o display separa no "+"). */
-export function foodsText(foods) {
+/**
+ * Comidas: lista ou texto → uma comida por item, como a casa escreve no app (cada comida é um item da
+ * refeição: "Lentilha", "Batata"…). Texto com "+", ";" ou uma por linha também se separa; "mamão com
+ * aveia" continua um item só. A primeira letra fica maiúscula (como no app).
+ */
+export function foodItems(foods) {
   const list = Array.isArray(foods) ? foods : [foods];
   return list
-    .map((f) => String(f ?? '').replace(/\s+/g, ' ').trim())
+    .flatMap((f) => String(f ?? '').split(/\s+\+\s+|\s*[;\n]\s*/))
+    .map((f) => f.replace(/^[\s\-•*\u2060]+/, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean)
-    .join(' + ');
+    .map((f) => f[0].toUpperCase() + f.slice(1));
 }
 
 // ---------- Datas ----------
