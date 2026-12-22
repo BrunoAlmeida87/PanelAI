@@ -1,8 +1,8 @@
 # CLAUDE.md — contexto do PanelAI para sessões futuras
 
 PanelAI é o app de organização da casa do dono do repositório: cardápio da semana (escrito à mão), lista de
-compras e estoque (só nomes, por grupo), tarefas da casa e calendário, guia **Montessori** (atividades para a criança de 0 a 3 anos) e um
-**display e-ink** (tela física na cozinha).
+compras e estoque (só nomes, por grupo), tarefas da casa e calendário, guia **Montessori** (atividades para a criança de 0 a 3 anos;
+**desligado desde a 1.14**, ver abaixo) e um **display e-ink** (tela física na cozinha).
 Publicado em https://brunoalmeida87.github.io/PanelAI/ (GitHub Pages), com dados na nuvem
 (Firebase Auth + Firestore, projeto `house-management-2c5a9`). Repositório **público**.
 
@@ -264,7 +264,7 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   Desfazer. **Compras** (`#/compras`, `ShoppingListPage.jsx`): uma lista só (não é mais por semana; a barra da
   semana só aparece em Cardápio e Tarefas), escrever (item conhecido usa o grupo dele), **Comprei** → volta ao
   estoque e fica riscado até **Limpar comprados**, WhatsApp/copiar. Menu com **5 módulos**: Cardápio, Compras,
-  Estoque, Tarefas, Montessori. Card `shopping` do display lê a lista nova (`data.shopping()` sem dia; opções
+  Estoque, Tarefas, Montessori (**4 desde a 1.14**: a Montessori ficou desligada). Card `shopping` do display lê a lista nova (`data.shopping()` sem dia; opções
   `day`/`showQty` saíram); cards `pantryLow`, `marmitas` e `prep` ficaram `retired` (não aparecem para adicionar,
   layouts antigos ainda abrem). Card **`stock`** ("Estoque", 29/11/2026): o que tem em casa por grupo (`data.stock(groups)`;
   opções `groups` = grupos marcados, vazio = todos; `style` `inline` = "Grupo: a, b" ou `list` = um por linha; `columns`, `max`). Layout sugerido "Mercado" = compras + tarefas de hoje.
@@ -310,6 +310,16 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   por causa dos dados salvos), `fruta`, `carboidrato`, `leguminosa`, `massa`.
 
 ## Montessori (decisões já tomadas)
+
+- **Desligada desde a 1.14.0 (22/12/2026, pedido do dono: "simplifique retirando a parte do Montessori; não quero que
+  delete, apenas deixe inativo")**. Interruptor **Configurações → Preferências → Mostrar a aba Montessori**
+  (`settings.montessori`, padrão `false`, vale para a casa toda; `montessoriOn` em `src/models/constants.js`). Desligada:
+  some do menu (4 módulos; atalhos 1–4), `#/montessori` abre o Cardápio (`effectiveRoute` no `App.jsx`), o card
+  "Montessori hoje" sai do Cardápio, e o editor do display não oferece o card `montessori` (`needs: 'montessori'`,
+  `offeredCardTypes`) nem o layout sugerido "Família" (`offeredPresets`). **Nada foi apagado**: código, testes, coleções
+  `children`/`montessoriLogs`, sincronização, arquivo mensal e backup continuam iguais; um card Montessori que já esteja
+  num layout continua desenhando (como os cards `retired`). Os testes de tela ligam a aba para testá-la (11a–11f) e
+  conferem que desligada ela some (14d1). Não religar sem o dono pedir.
 
 - **Livro de referência** (Maria Stampfer, *Montessori – O guia para bebês e crianças de 0 a 3 anos*,
   Caminho Suave, 2024): o conteúdo não estava acessível. **Nenhuma atividade, idade ou página é
@@ -370,8 +380,9 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 - Em JSX/Preact, hooks antes de qualquer `return` condicional (há um caso em `DisplayScreen`).
 - O service worker do PWA não pode tratar `/tela/…` e `/instalar-tela.html` como telas do app
   (`navigateFallbackDenylist` no `vite.config.js`), senão o link da imagem abre o app.
-- Menu superior com 5 módulos desde a 1.9 (só ícones de 900 a 1023 px, nomes curtos até 1279 px, `layout.css`). Ao criar
-  outro módulo, confira o teste de responsividade (960, 1024 e 1200 px).
+- Menu superior com 5 módulos desde a 1.9, 4 com a Montessori desligada (1.14) (só ícones de 900 a 1023 px, nomes curtos
+  até 1279 px, `layout.css`; a barra de baixo tem uma coluna por módulo, `grid-auto-flow: column`). Ao criar outro
+  módulo, confira o teste de responsividade (960, 1024 e 1200 px).
 - `__APP_VERSION__` vem do `package.json` (definido no `vite.config.js`); ao lançar versão, suba o
   `version` do `package.json` (e do `package-lock.json`).
 - **Tarefas feitas na tela (1.8):** cards `tasksDay`/`tasksWeek` têm `doneFor` (`'24'` padrão, `'6'`,

@@ -91,6 +91,17 @@ async function newPage(browser, opts) {
 
 const RECIPE = 'Frango teste E2E';
 
+/** Links do menu (de cima e de baixo) para a aba Montessori. */
+const montessoriLinks = (page) => page.locator('nav[aria-label="Módulos"] a[href="#/montessori"]');
+
+/** Liga ou desliga a aba Montessori em Configurações → Preferências (desligada desde a 1.14). */
+async function setMontessori(page, on) {
+  await page.goto(`${BASE}#/ajustes`);
+  const box = page.getByRole('checkbox', { name: /Mostrar a aba Montessori/ });
+  await box.setChecked(on);
+  await page.waitForFunction((n) => document.querySelectorAll('nav[aria-label="Módulos"] a[href="#/montessori"]').length === n, on ? 2 : 0);
+}
+
 async function flows(browser, label, opts) {
   const mobile = label === 'mobile';
   const { ctx, page } = await newPage(browser, opts);
@@ -323,6 +334,18 @@ async function flows(browser, label, opts) {
     return 'escrito em Limpeza, acabou → compras, comprei → estoque, limpar comprados, zerar e desfazer, grupo novo (criar, renomear, apagar)';
   });
 
+  await step(`[${label}] 11a. Montessori vem desligada (fora do menu; o endereço abre o Cardápio) e liga em Configurações`, async () => {
+    await page.goto(`${BASE}#/cardapio`);
+    await page.getByRole('heading', { name: 'Cardápio' }).waitFor();
+    assert((await montessoriLinks(page).count()) === 0, 'Montessori ainda no menu');
+    assert((await page.locator('nav[aria-label="Módulos"]').first().locator('a').count()) === 4, 'o menu deveria ter 4 módulos');
+    await page.goto(`${BASE}#/montessori`);
+    await page.getByRole('heading', { name: 'Cardápio' }).waitFor();
+    assert((await page.getByRole('heading', { name: 'Montessori', level: 1 }).count()) === 0, 'a aba Montessori abriu desligada');
+    await setMontessori(page, true);
+    return 'menu com 4 módulos; ligada, a aba volta ao menu';
+  });
+
   await step(`[${label}] 11b. Montessori: cadastrar criança e ver as sugestões do dia`, async () => {
     await page.goto(`${BASE}#/montessori`);
     await page.getByRole('heading', { name: 'Montessori', level: 1 }).waitFor();
@@ -550,6 +573,33 @@ async function flows(browser, label, opts) {
     for (let i = 0; i < 3; i++) await page.locator('.display-toolbar').getByRole('button', { name: 'Desfazer' }).click();
     await page.locator('.display-stage .eink-card[data-type="tasksDay"]').waitFor();
     return 'Montessori no lugar das tarefas, pendências tiradas, compras trocadas pelo card Estoque, sem rolar a página';
+  });
+
+  await step(`[${label}] 14d1. desligar a Montessori: some do menu, do Cardápio e do editor; a criança continua guardada`, async () => {
+    await setMontessori(page, false);
+    await page.goto(`${BASE}#/cardapio`);
+    await page.getByText('Equilíbrio alimentar').first().waitFor();
+    assert((await page.locator('.mt-home').count()) === 0, 'card Montessori ainda no Cardápio');
+    // Editor do display: nem o card nem o layout Família.
+    await page.goto(`${BASE}#/display`);
+    await page.locator('.display-toolbar').getByRole('button', { name: 'Adicionar card' }).click();
+    const add = page.getByRole('dialog', { name: 'Adicionar card' });
+    await add.getByRole('button', { name: /^Cardápio do dia/ }).waitFor();
+    assert((await add.getByRole('button', { name: /^Montessori de hoje/ }).count()) === 0, 'card Montessori oferecido desligado');
+    await add.getByRole('button', { name: 'Fechar' }).click();
+    const swap = await page.locator('.display-inspector').getByLabel('Trocar Lista de compras por').locator('option').allInnerTexts();
+    assert(!swap.some((t) => t.includes('Montessori')), `"Trocar por" oferece: ${swap.join(', ')}`);
+    await page.getByRole('button', { name: 'Layouts sugeridos' }).click();
+    const presets = page.getByRole('dialog', { name: 'Layouts sugeridos' });
+    await presets.getByText('Cozinha', { exact: true }).waitFor();
+    assert((await presets.getByText('Família', { exact: true }).count()) === 0, 'layout Família oferecido desligado');
+    await presets.getByRole('button', { name: 'Fechar' }).click();
+    // Ligando de novo, a criança e o histórico estão lá; depois fica desligada (como vem).
+    await setMontessori(page, true);
+    await page.goto(`${BASE}#/montessori`);
+    await page.getByRole('group', { name: 'Criança' }).getByRole('button', { name: /Ana/ }).waitFor();
+    await setMontessori(page, false);
+    return 'desligada: sem menu, sem card no Cardápio, sem card nem layout no editor; religada: Ana continua';
   });
 
   await step(`[${label}] 14d2. cardápio da semana com um dia só`, async () => {
@@ -947,13 +997,18 @@ async function flows(browser, label, opts) {
       await page.locator('body').click({ position: { x: 5, y: 300 } });
       await page.keyboard.press('2');
       await page.getByRole('heading', { name: 'Compras', level: 1 }).waitFor();
+      // Com a Montessori desligada são 4 módulos: o 4 vai para Tarefas e o 5 não faz nada.
+      await page.keyboard.press('4');
+      await page.getByRole('heading', { name: 'Tarefas', level: 1 }).waitFor();
+      await page.locator('body').click({ position: { x: 5, y: 300 } });
       await page.keyboard.press('5');
-      await page.getByRole('heading', { name: 'Montessori', level: 1 }).waitFor();
+      await page.waitForTimeout(200);
+      assert((await page.getByRole('heading', { name: 'Montessori', level: 1 }).count()) === 0, 'o 5 abriu a Montessori desligada');
       await page.keyboard.press('3');
       await page.getByRole('heading', { name: 'Estoque', level: 1 }).waitFor();
       await page.locator('body').click({ position: { x: 5, y: 300 } });
       await page.keyboard.press('?');
-      await page.getByRole('dialog', { name: 'Atalhos de teclado' }).waitFor();
+      await page.getByRole('dialog', { name: 'Atalhos de teclado' }).getByText('Ir para Cardápio, Compras, Estoque e Tarefas').waitFor();
       await page.keyboard.press('Escape');
       await page.getByRole('dialog').waitFor({ state: 'detached' });
     });
@@ -973,7 +1028,7 @@ async function flows(browser, label, opts) {
 
 async function responsive(browser) {
   const widths = [360, 390, 430, 768, 960, 1024, 1200, 1440];
-  const routes = ['cardapio', 'compras', 'estoque', 'tarefas', 'tarefas/calendario', 'ajustes', 'montessori'];
+  const routes = ['cardapio', 'compras', 'estoque', 'tarefas', 'tarefas/calendario', 'ajustes'];
   for (const w of widths) {
     const touch = w < 900;
     const ctx = await browser.newContext({ viewport: { width: w, height: w < 600 ? 800 : 900 }, hasTouch: touch, isMobile: w < 600 });
@@ -984,7 +1039,7 @@ async function responsive(browser) {
       await page.waitForTimeout(350);
       const ov = await overflowX(page);
       if (ov > 0) bad.push(`${r}:+${ov}px`);
-      if (['cardapio', 'compras', 'estoque', 'montessori'].includes(r)) {
+      if (['cardapio', 'compras', 'estoque'].includes(r)) {
         await page.screenshot({ path: path.join(outDir, `w${w}-${r.replace('/', '-')}.png`) });
       }
     }

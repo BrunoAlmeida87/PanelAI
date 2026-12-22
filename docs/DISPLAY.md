@@ -265,8 +265,9 @@ bateria aparecer no app.
 - **Estoque na tela**: **Adicionar card → Estoque** mostra o que tem em casa (aba Estoque), por grupo. Nas
   opções do card dá para escolher quais grupos aparecem (ex.: só os de comida, para montar o cardápio) e se
   fica "Grupo: item, item" na mesma linha ou um item por linha.
-- **Atividades Montessori do dia**: na aba Display, **Adicionar card → Montessori de hoje** (ou o layout
-  sugerido **Família**). Mostra o nome e a idade da criança e as atividades do dia, com as já
+- **Atividades Montessori do dia** (só com a aba Montessori ligada em Configurações → Preferências; desde a
+  1.14 ela vem desligada e o card e o layout Família não aparecem): na aba Display, **Adicionar card →
+  Montessori de hoje** (ou o layout sugerido **Família**). Mostra o nome e a idade da criança e as atividades do dia, com as já
   registradas marcadas. A lista é a mesma da aba Montessori: muda quando alguém toca em
   "Novas sugestões", "Trocar" ou "Incluir", e as marcações aparecem na próxima atualização da tela.
 - **Conferência de pedidos e bateria**: Configurações → Tela e-ink → **A tela confere se houve

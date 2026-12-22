@@ -153,9 +153,16 @@ export const DEFAULT_SETTINGS = {
   shoppingFromMenu: true,
   // Se os lanches contam como pendência quando estão vazios.
   trackSnacks: false,
+  // Aba Montessori ligada. Desligada desde a 1.14 (pedido do dono: "deixe inativo, mais simples"):
+  // some do menu, do Cardápio e do editor do display, mas o código, a criança e o histórico ficam
+  // guardados. Liga de novo em Configurações → Preferências.
+  montessori: false,
   // Layout do display e-ink em uso.
   displayLayoutId: null,
   // Tela física (kit TRMNL 7,5" DIY): horários de atualização, fuso e código do
   // endereço da imagem. Formato e regras em src/display/schedule.js.
   displayDevice: DEFAULT_DISPLAY_DEVICE,
 };
+
+/** A aba Montessori está ligada? (desligada por padrão; ver `montessori` em DEFAULT_SETTINGS) */
+export const montessoriOn = (settings) => settings?.montessori === true;

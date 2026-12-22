@@ -30,7 +30,7 @@ import {
   restoreWeek,
   setWeekFavorite,
 } from '../storage/actions.js';
-import { MEAL_SLOTS, PROTEINS, COMPOSITION } from '../models/constants.js';
+import { MEAL_SLOTS, PROTEINS, COMPOSITION, montessoriOn } from '../models/constants.js';
 import { balanceStats } from '../services/indicators.js';
 import { menuToText, whatsappUrl, copyText, entryLabel } from '../services/share.js';
 import { countEntries } from '../services/planning.js';
@@ -266,11 +266,14 @@ export function MenuPage({ weekId }) {
   );
 }
 
-/** Sugestões Montessori do dia (se houver criança cadastrada e o card não foi escondido na aba Montessori). */
+/**
+ * Sugestões Montessori do dia: só com a aba Montessori ligada (Configurações; desligada desde a 1.14),
+ * criança cadastrada e o card não escondido na aba Montessori.
+ */
 function MontessoriSlot() {
   const s = useStore();
   const [show] = usePref('montessoriHomeCard', true);
-  if (!show || !Object.keys(s.children).length) return null;
+  if (!montessoriOn(s.settings) || !show || !Object.keys(s.children).length) return null;
   return (
     <Suspense fallback={null}>
       <MontessoriTodayCard />
