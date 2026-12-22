@@ -33,7 +33,6 @@ import { createLayout, deleteLayout, duplicateLayout, requestScreenUpdate, saveL
 import { isValidGithubToken } from '../display/github.js';
 import {
   BORDERS,
-  CARD_TYPES,
   COLOR_MODES,
   DEFAULT_TYPOGRAPHY,
   DISPLAY_FONTS,
@@ -47,7 +46,6 @@ import {
   inkThreshold,
   normalizeTypography,
   typographyCheck,
-  LAYOUT_PRESETS,
   cardType,
   changeCardType,
   clampCard,
@@ -55,6 +53,8 @@ import {
   defaultGrid,
   newCard,
   newLayout,
+  offeredCardTypes,
+  offeredPresets,
   overlappingIds,
   placeNewCard,
   presetCards,
@@ -152,6 +152,9 @@ const keyOf = (keyIds, id) => SCREEN_KEYS.find((k) => keyIds[k] === id) ?? 0;
 
 function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
   const data = useDisplayData();
+  // Cards e layouts sugeridos que dá para escolher (sem os de abas desligadas, como a Montessori).
+  const settings = useStore().settings;
+  const offered = useMemo(() => offeredCardTypes(settings), [settings]);
   const [draft, setDraft] = useState(null); // durante arrastar/redimensionar
   const [selectedId, setSelectedId] = useState(null);
   const [showGrid, setShowGrid] = useState(true);
@@ -498,7 +501,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
             />
           ) : (
             <>
-              <CardList cards={layout.cards} overlapping={overlapping} onSelect={selectCard} onRemove={removeCard} onSwap={swapCard} onAdd={() => setAdding(true)} />
+              <CardList cards={layout.cards} types={offered} overlapping={overlapping} onSelect={selectCard} onRemove={removeCard} onSwap={swapCard} onAdd={() => setAdding(true)} />
               <div class="divider" />
               <ScreenInspector layout={layout} isActive={isActive} onChange={(next) => commit(next)} />
             </>
@@ -508,7 +511,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Adicionar card" subtitle="Escolha o que mostrar. Depois ajuste posição, tamanho e opções.">
         <div class="card-type-list">
-          {CARD_TYPES.filter((t) => !t.retired).map((t) => {
+          {offered.map((t) => {
             const n = layout.cards.filter((c) => c.type === t.id).length;
             return (
               <button key={t.id} type="button" onClick={() => addCard(t.id)}>
@@ -555,7 +558,7 @@ function Editor({ layout: stored, layouts, activeId, keyIds, onSwitch }) {
 
       <Modal open={presets} onClose={() => setPresets(false)} title="Layouts sugeridos" subtitle="Ponto de partida — depois você ajusta tudo." size="lg">
         <div class="preset-grid">
-          {LAYOUT_PRESETS.map((p) => {
+          {offeredPresets(settings).map((p) => {
             const orientation = p.orientation ?? layout.orientation;
             const grid = orientation === layout.orientation ? layout.grid : defaultGrid(orientation);
             const preview = { ...layout, orientation, grid, cards: presetCards(p, grid) };
@@ -634,14 +637,14 @@ function ButtonLayoutNotice({ keyNumber, layout, active }) {
 }
 
 /** Lista dos cards da tela: editar, trocar por outro tipo e tirar. */
-function CardList({ cards, overlapping, onSelect, onRemove, onSwap, onAdd }) {
+function CardList({ cards, types, overlapping, onSelect, onRemove, onSwap, onAdd }) {
   return (
     <>
       <h2 class="section-title" style="margin:0;display:flex;gap:8px;align-items:center">
         <ListChecks size={18} /> Cards nesta tela
       </h2>
       <p class="small muted" style="margin:0">
-        Para tirar um card, toque na lixeira. Para pôr outro no mesmo lugar (ex.: Montessori no lugar das tarefas), use "Trocar por".
+        Para tirar um card, toque na lixeira. Para pôr outro no mesmo lugar (ex.: o Estoque no lugar das compras), use "Trocar por".
       </p>
       <ul class="card-list" aria-label="Cards nesta tela">
         {cards.map((c) => (
@@ -674,7 +677,7 @@ function CardList({ cards, overlapping, onSelect, onRemove, onSwap, onAdd }) {
                 }}
               >
                 <option value="">Escolher…</option>
-                {CARD_TYPES.filter((t) => t.id !== c.type && !t.retired).map((t) => (
+                {types.filter((t) => t.id !== c.type).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
                   </option>

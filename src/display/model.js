@@ -414,6 +414,8 @@ export const CARD_TYPES = [
   },
   {
     id: 'montessori',
+    // Só é oferecido com a aba Montessori ligada (Configurações). Card já num layout continua desenhando.
+    needs: 'montessori',
     label: 'Montessori de hoje',
     description: 'Atividades do dia para a criança (aba Montessori), com as já feitas marcadas.',
     size: { w: 6, h: 3 },
@@ -473,6 +475,12 @@ export const CARD_TYPES = [
   },
 ];
 export const cardType = (id) => CARD_TYPES.find((t) => t.id === id);
+
+/**
+ * Cards que o editor oferece para pôr na tela: sem os aposentados (`retired`) e sem os de
+ * uma aba desligada (`needs`, ex.: Montessori; ver `montessoriOn` em models/constants.js).
+ */
+export const offeredCardTypes = (settings) => CARD_TYPES.filter((t) => !t.retired && (!t.needs || settings?.[t.needs] === true));
 
 export function defaultOptions(type) {
   return Object.fromEntries((cardType(type)?.options ?? []).map((o) => [o.key, structuredClone(o.default)]));
@@ -702,6 +710,12 @@ export const LAYOUT_PRESETS = [
     ],
   },
 ];
+
+/** Layouts sugeridos que o editor mostra: só os que usam cards oferecidos (ver `offeredCardTypes`). */
+export function offeredPresets(settings) {
+  const ok = new Set(offeredCardTypes(settings).map((t) => t.id));
+  return LAYOUT_PRESETS.filter((p) => p.cards.every((c) => ok.has(c.type)));
+}
 
 /** Cards de um layout sugerido, na grade informada. */
 export function presetCards(preset, grid) {

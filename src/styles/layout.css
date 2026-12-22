@@ -223,7 +223,9 @@
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* Uma coluna por módulo, quantos houver (4 com a Montessori desligada, 5 ligada). */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   height: calc(var(--bottom-nav-h) + var(--safe-bottom));
   padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: rgba(255, 255, 255, 0.96);
@@ -255,7 +257,7 @@
 .bottom-nav a[aria-current='page'] {
   color: var(--green-dark);
 }
-/* Seis módulos: em telas estreitas a legenda encolhe um pouco para caber. */
+/* Telas estreitas: a legenda encolhe um pouco para caber. */
 @media (max-width: 389px) {
   .bottom-nav a {
     font-size: 0.625rem;

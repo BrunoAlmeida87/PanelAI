@@ -19,7 +19,10 @@ import {
   screenSize,
   cardPixelSize,
   screenBase,
+  offeredCardTypes,
+  offeredPresets,
 } from '../../src/display/model.js';
+import { DEFAULT_SETTINGS, montessoriOn } from '../../src/models/constants.js';
 import { DISPLAY_STATE_KEYS, buildDisplayData, checkedStillVisible, doneStillVisible, shoppingCheckedFor } from '../../src/display/data.js';
 import { buildSeed } from '../../src/data/seed.js';
 
@@ -175,6 +178,26 @@ describe('display: dados dos cards', () => {
     expect(d.today).toBe('2026-11-17'); // a imagem já mostra o dia novo
     expect(d.updatedAt).toBe(real);
     expect(buildDisplayData(seed, real).updatedAt).toBe(real); // sem horário agendado: o mesmo instante
+  });
+});
+
+describe('display: aba Montessori desligada (1.14)', () => {
+  it('vem desligada e só liga com true', () => {
+    expect(montessoriOn(DEFAULT_SETTINGS)).toBe(false);
+    expect(montessoriOn({ ...DEFAULT_SETTINGS, montessori: true })).toBe(true);
+    expect(montessoriOn(undefined)).toBe(false);
+  });
+
+  it('desligada, o editor não oferece o card nem o layout Família; ligada, oferece', () => {
+    const off = offeredCardTypes(DEFAULT_SETTINGS).map((t) => t.id);
+    expect(off).not.toContain('montessori');
+    for (const t of CARD_TYPES.filter((x) => x.retired)) expect(off).not.toContain(t.id);
+    expect(off).toContain('menuDay');
+    expect(offeredPresets(DEFAULT_SETTINGS).map((p) => p.id)).not.toContain('familia');
+    expect(offeredPresets(DEFAULT_SETTINGS).length).toBe(LAYOUT_PRESETS.length - 1);
+    const on = { ...DEFAULT_SETTINGS, montessori: true };
+    expect(offeredCardTypes(on).map((t) => t.id)).toContain('montessori');
+    expect(offeredPresets(on)).toEqual(LAYOUT_PRESETS);
   });
 });
 

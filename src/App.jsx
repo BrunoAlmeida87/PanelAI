@@ -15,6 +15,7 @@ import { WeekSelector } from './components/WeekSelector.jsx';
 import { MenuPage } from './pages/MenuPage.jsx';
 import { ShoppingListPage } from './pages/ShoppingListPage.jsx';
 import { toBuyCount } from './models/items.js';
+import { montessoriOn } from './models/constants.js';
 
 // Telas usadas com menos frequência: baixadas só quando abertas
 // (ficam no cache do aplicativo e continuam funcionando offline).
@@ -36,8 +37,15 @@ const NAV = [
   { id: 'montessori', path: '/montessori', long: 'Montessori', short: 'Montessori', icon: Sprout },
 ];
 
-function navSection(routeName) {
-  return routeName;
+/** Módulos do menu: a Montessori só aparece ligada (Configurações → Preferências; desligada desde a 1.14). */
+const NAV_WITHOUT_MONTESSORI = NAV.filter((n) => n.id !== 'montessori');
+export function navItems(settings) {
+  return montessoriOn(settings) ? NAV : NAV_WITHOUT_MONTESSORI;
+}
+
+/** Rota que vale de fato: com a Montessori desligada, #/montessori abre o Cardápio (como #/receitas). */
+function effectiveRoute(route, settings) {
+  return route.name === 'montessori' && !montessoriOn(settings) ? { ...route, name: 'cardapio' } : route;
 }
 
 const isTyping = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
@@ -51,19 +59,20 @@ const PageLoading = () => (
 
 export function App() {
   const state = useStore();
-  const route = useRoute();
+  const route = effectiveRoute(useRoute(), state.settings);
+  const nav = navItems(state.settings);
   const weekId = useWeekId();
   const online = useOnline();
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const section = navSection(route.name);
+  const section = route.name;
 
   // Atalhos de teclado (desktop)
   useEffect(() => {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || document.querySelector('dialog[open]')) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= NAV.length) {
-        navigate(NAV[n - 1].path);
+      if (n >= 1 && n <= nav.length) {
+        navigate(nav[n - 1].path);
         e.preventDefault();
       } else if (e.key === 'ArrowLeft' && ['cardapio', 'tarefas'].includes(section) && !route.arg) {
         shiftWeek(-1);
@@ -83,7 +92,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [section, route.arg]);
+  }, [section, route.arg, nav]);
 
   // Leva o foco ao topo ao trocar de tela (acessibilidade)
   useEffect(() => {
@@ -147,7 +156,7 @@ export function App() {
             </span>
           </a>
           <nav class="top-nav" aria-label="Módulos">
-            {NAV.map((n) => (
+            {nav.map((n) => (
               <a key={n.id} href={`#${n.path}`} aria-current={section === n.id ? 'page' : undefined} title={n.long}>
                 <n.icon size={18} />
                 <span class="nav-long">{n.long}</span>
@@ -204,7 +213,7 @@ export function App() {
       </main>
 
       <nav class="bottom-nav" aria-label="Módulos">
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <a key={n.id} href={`#${n.path}`} aria-current={section === n.id ? 'page' : undefined}>
             <span class="pill">
               <n.icon size={21} strokeWidth={section === n.id ? 2.2 : 1.8} />

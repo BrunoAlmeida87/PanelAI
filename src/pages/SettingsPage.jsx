@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Download, Upload, Keyboard, Eraser, Smartphone, HardDrive, Info, MonitorSmartphone } from 'lucide-preact';
 import { currentActor, setDeviceName, useDeviceName } from '../storage/actor.js';
 import { useStore } from '../storage/store.js';
-import { clearOldData, exportData, importData, startFresh } from '../storage/actions.js';
+import { clearOldData, exportData, importData, startFresh, updateSettings } from '../storage/actions.js';
+import { montessoriOn } from '../models/constants.js';
 import { hasOldData } from '../services/cleanup.js';
 import { validateBackup } from '../services/backup.js';
 import { todayISO } from '../utils/dates.js';
@@ -27,6 +28,7 @@ export function SettingsPage() {
   const deviceName = useDeviceName();
   const shared = s.mode === 'cloud';
   const whose = shared ? 'da casa (para todas as pessoas)' : 'deste aparelho';
+  const montessori = montessoriOn(s.settings);
   // Na nuvem, só o responsável pela casa pode substituir ou apagar tudo.
   const isOwner = !shared || (s.cloud.household && s.cloud.user && s.cloud.household.ownerEmail === s.cloud.user.email);
 
@@ -112,6 +114,17 @@ export function SettingsPage() {
             label="Visualização padrão no celular"
           />
         </div>
+        {/* Montessori desligada desde a 1.14 (pedido do dono): nada foi apagado, liga de novo aqui. */}
+        <label class="switch">
+          <input type="checkbox" checked={montessori} onChange={(e) => updateSettings({ montessori: e.currentTarget.checked })} />
+          <span>
+            Mostrar a aba Montessori
+            <span class="xsmall muted" style="display:block">
+              Atividades para a criança de 0 a 3 anos. Desligada, ela some do menu, do Cardápio e do editor do display; a criança cadastrada e o
+              histórico continuam guardados{shared ? '. Vale para toda a casa.' : '.'}
+            </span>
+          </span>
+        </label>
       </section>
 
       <CloudSection />
@@ -163,7 +176,7 @@ export function SettingsPage() {
                   onClick={async () => {
                     const ok = await confirmDialog({
                       title: 'Apagar receitas e estoque antigo',
-                      message: `Apaga ${whose} as receitas, as marmitas, o catálogo de produtos, o estoque antigo (com quantidades) e o histórico de compras. As refeições do cardápio que usavam receita continuam, escritas com o mesmo nome. O Estoque e as Compras novos, as tarefas, o calendário e a aba Montessori não mudam. Faça um backup antes, se quiser guardar.`,
+                      message: `Apaga ${whose} as receitas, as marmitas, o catálogo de produtos, o estoque antigo (com quantidades) e o histórico de compras. As refeições do cardápio que usavam receita continuam, escritas com o mesmo nome. O Estoque e as Compras novos, as tarefas, o calendário${montessori ? ' e a aba Montessori' : ''} não mudam. Faça um backup antes, se quiser guardar.`,
                       confirmLabel: 'Apagar',
                       danger: true,
                     });
@@ -182,7 +195,7 @@ export function SettingsPage() {
                 onClick={async () => {
                   const ok = await confirmDialog({
                     title: 'Começar do zero',
-                    message: `Apaga cardápios, estoque, compras e tarefas ${whose}. Tarefas salvas, calendário, layouts do display e a aba Montessori são mantidos.`,
+                    message: `Apaga cardápios, estoque, compras e tarefas ${whose}. Tarefas salvas, calendário${montessori ? ', layouts do display e a aba Montessori são mantidos' : ' e layouts do display são mantidos'}.`,
                     confirmLabel: 'Apagar',
                     danger: true,
                   });
