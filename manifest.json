@@ -1,0 +1,13 @@
+{
+  "name": "PanelAI Tela",
+  "version": "1.8.1",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 20,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [{ "path": "panelai-tela.factory.bin", "offset": 0 }],
+      "ota": { "path": "panelai-tela.ota.bin", "md5": "cadf37bc190b45eaf610b7440c2b5e43", "summary": "PanelAI Tela 1.8.1 (a9f62cb)" }
+    }
+  ]
+}
