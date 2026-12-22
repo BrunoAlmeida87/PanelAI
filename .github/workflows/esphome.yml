@@ -29,14 +29,14 @@ jobs:
     env:
       ESPHOME_VERSION: 2026.11.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Testar as regras do aparelho (C++)
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I esphome esphome/testes/panelai_tela_teste.cpp -o "$RUNNER_TEMP/teste"
           "$RUNNER_TEMP/teste"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -44,7 +44,7 @@ jobs:
         run: pip install "esphome==$ESPHOME_VERSION"
 
       - name: Cache das ferramentas de compilação
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.platformio
@@ -98,7 +98,7 @@ jobs:
           cat "$RUNNER_TEMP/firmware/manifest.json"
 
       - name: Guardar o firmware desta execução
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-panelai-tela
           path: ${{ steps.firmware.outputs.dir }}
@@ -116,7 +116,7 @@ jobs:
       group: firmware-da-tela
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: firmware-panelai-tela
           path: firmware

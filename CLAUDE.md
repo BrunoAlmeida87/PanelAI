@@ -369,6 +369,19 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 - Testes da nuvem (`run-display.mjs`) às vezes demoram na primeira sincronização da conta de tela no
   emulador; o gerador recarrega a página uma vez se ficar em "Aguardando a primeira sincronização".
 
+- **Servidor dos testes** (`tests/servidor.mjs`, 1.14.1): os testes de tela e da nuvem ligam o `vite preview` direto
+  pelo Node, **não pelo `npx`** — com o `npx` só o "embrulho" morria e o servidor ficava ligado depois do teste; desde o
+  Vite 8.4 um servidor esquecido impede o próximo de subir ("Found another Vite preview process for this project") e o
+  teste seguinte falhava com "conexão recusada" (o `run-display` depois do `run-login`).
+- **Playwright fica em 1.63.0** no CI e no `display.yml` (é o navegador que fotografa a tela e-ink, e é a versão
+  instalada no ambiente do Claude). Trocar muda o Chromium e pode mudar a imagem: só com conferência pixel a pixel.
+- **Atualizar dependências (1.14.1, 22/12/2026):** pacotes npm dentro das faixas (`npm update` + `npm audit fix`, sem
+  `--force`: a "correção" sugerida para os avisos moderados que sobram — só em ferramentas de build: `css-what`, `glob`,
+  `minimatch` — seria voltar o `@preact/preset-vite` e o `vite-plugin-pwa` para versões antigas). Fontes novas
+  conferidas: só a Inter mudou de arquivo, e o texto em 1 bit (limiar 150) saiu igual pixel a pixel. Actions do GitHub
+  nas versões com Node 24 (checkout v7, setup-node v7, setup-java v6, setup-python v7, cache v6, upload-artifact v7,
+  download-artifact v8, upload-pages-artifact v5 — este não envia arquivos com ponto no nome; o `dist` não tem —,
+  deploy-pages v5).
 - Workflows agendados (`schedule`) só rodam a partir da branch `main`; o GitHub desativa agendamentos
   após 60 dias sem atividade no repositório (o workflow tenta se reativar via API).
 - Deploys do Pages: `deploy.yml` e `display.yml` compartilham o grupo de concorrência `pages-deploy`.

@@ -1,7 +1,7 @@
 {
   "name": "panelai",
   "private": true,
-  "version": "1.14.0",
+  "version": "1.14.1",
   "description": "PanelAI — planejamento de refeições, receitas, lista de compras e despensa.",
   "type": "module",
   "engines": {
@@ -15,34 +15,34 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node tests/e2e/run-e2e.mjs",
-    "test:cloud": "npx --yes firebase-tools@15.36.0 emulators:exec --only auth,firestore --project demo-panelai \"node tests/cloud/run-cloud.mjs && node tests/cloud/run-login.mjs && node tests/cloud/run-display.mjs && node tests/cloud/run-agent.mjs\"",
+    "test:cloud": "npx --yes firebase-tools@15.40.0 emulators:exec --only auth,firestore --project demo-panelai \"node tests/cloud/run-cloud.mjs && node tests/cloud/run-login.mjs && node tests/cloud/run-display.mjs && node tests/cloud/run-agent.mjs\"",
     "lint": "eslint .",
     "icons": "node scripts/generate-icons.mjs",
     "emojis": "node scripts/emojis.mjs",
     "display:png": "node scripts/display-png.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
-    "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/lexend": "^5.3.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource-variable/noto-emoji": "^5.3.3",
-    "@fontsource-variable/nunito": "^5.3.0",
-    "@fontsource-variable/roboto-condensed": "^5.3.0",
-    "@fontsource-variable/source-serif-4": "^5.3.1",
-    "firebase": "^13.3.0",
-    "lucide-preact": "^1.70.0",
-    "preact": "^11.2.0"
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource-variable/roboto-condensed": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "firebase": "^13.5.1",
+    "lucide-preact": "^1.95.0",
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@preact/preset-vite": "^2.10.6",
     "emojibase-data": "^18.0.0",
-    "eslint": "^10.15.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "fake-indexeddb": "^6.2.8",
-    "globals": "^17.14.0",
-    "vite": "^8.3.7",
+    "fake-indexeddb": "^6.2.9",
+    "globals": "^17.15.1",
+    "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
