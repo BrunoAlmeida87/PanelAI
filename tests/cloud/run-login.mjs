@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startPreview } from '../servidor.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -83,15 +84,7 @@ async function signIn(page, email) {
 }
 
 await run('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir'], { VITE_FIREBASE_CONFIG: CONFIG, VITE_FIREBASE_EMULATOR: HOST });
-const server = spawn('npx', ['vite', 'preview', '--outDir', outDir, '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore', shell: process.platform === 'win32' });
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(BASE)).ok) break;
-  } catch {
-    /* ainda subindo */
-  }
-  await new Promise((r) => setTimeout(r, 200));
-}
+const server = await startPreview({ port: PORT, url: BASE, outDir });
 
 await createVerifiedUser('dona@exemplo.com');
 await createVerifiedUser('visita@exemplo.com');
@@ -188,7 +181,7 @@ await step('sem erros na página', async () => {
 });
 
 await browser.close();
-server.kill();
+server.stop();
 await rm(outDir, { recursive: true, force: true });
 const failed = results.filter((ok) => !ok).length;
 console.log(`\n${results.length - failed}/${results.length} verificações do login passaram`);

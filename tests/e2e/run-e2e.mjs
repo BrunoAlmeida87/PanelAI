@@ -3,11 +3,11 @@
 // Requer o pacote "playwright" com Chromium disponível no ambiente
 // (não é dependência do projeto para manter o CI leve).
 
-import { spawn } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startPreview } from '../servidor.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -35,21 +35,6 @@ async function step(name, fn) {
 }
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
-}
-
-async function startServer() {
-  const proc = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
-  for (let i = 0; i < 50; i++) {
-    try {
-      const res = await fetch(BASE);
-      if (res.ok) return proc;
-    } catch {
-      /* aguardando */
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  proc.kill();
-  throw new Error('Servidor de preview não iniciou');
 }
 
 /** Arrasta `from` até `to`: com o mouse, ou segurando o dedo (toque de verdade, via CDP). */
@@ -1091,7 +1076,7 @@ async function offline(browser) {
 }
 
 await mkdir(outDir, { recursive: true });
-const server = await startServer();
+const server = await startPreview({ port: PORT, url: BASE });
 const browser = await chromium.launch();
 try {
   await flows(browser, 'desktop', { viewport: { width: 1440, height: 900 } });
@@ -1100,7 +1085,7 @@ try {
   await offline(browser);
 } finally {
   await browser.close();
-  server.kill();
+  server.stop();
 }
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} verificações passaram.`);

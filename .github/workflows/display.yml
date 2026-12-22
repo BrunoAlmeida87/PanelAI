@@ -95,7 +95,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Versão publicada do site: $sha"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.TEM_CONTA == 'true'
         with:
           ref: ${{ steps.versao.outputs.sha }}
@@ -112,7 +112,7 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.suporte.outputs.ok == 'true'
         with:
           node-version: 22 # igual ao .nvmrc (aqui o código é o da última publicação, que pode não ter o arquivo)
@@ -130,7 +130,7 @@ jobs:
 
       - name: Cache do navegador (Playwright)
         if: steps.suporte.outputs.ok == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-1.63.0-${{ runner.os }}
@@ -153,7 +153,7 @@ jobs:
 
       - name: Enviar artefato do site com a imagem
         if: steps.suporte.outputs.ok == 'true'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
           retention-days: 1
@@ -186,7 +186,7 @@ jobs:
     steps:
       - name: Publicar no GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   limpar:
     # O artefato tem a imagem e o código do endereço: some assim que não é mais necessário.

@@ -21,6 +21,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startPreview } from '../servidor.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -117,15 +118,7 @@ const AGENDA_ICS = [
   'END:VCALENDAR',
 ].join('\r\n');
 await writeFile(path.join(outDir, 'agenda-teste.ics'), AGENDA_ICS);
-const server = spawn('npx', ['vite', 'preview', '--outDir', outDir, '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore', shell: process.platform === 'win32' });
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(BASE)).ok) break;
-  } catch {
-    /* ainda subindo */
-  }
-  await new Promise((r) => setTimeout(r, 200));
-}
+const server = await startPreview({ port: PORT, url: BASE, outDir });
 
 await createVerifiedUser(OWNER);
 await createVerifiedUser(SCREEN);
@@ -566,7 +559,7 @@ await step('sem os segredos: falha explicando o que configurar', async () => {
 });
 
 await browser.close();
-server.kill();
+server.stop();
 await rm(outDir, { recursive: true, force: true });
 await rm(tmp, { recursive: true, force: true });
 const failed = results.filter((ok) => !ok).length;
