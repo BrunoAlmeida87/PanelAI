@@ -97,6 +97,11 @@ por `allow create: if canCreateHousehold(casa);`, publique, crie a casa no app (
 > lançando cardápio, tarefas, compras e recados com uma conta só dele, com permissão limitada). Sem
 > isso o resto continua igual; só "Adicionar assistente" mostra "Sem permissão no Firestore".
 > Passo a passo e o que ele pode e não pode fazer em [ASSISTENTE.md](ASSISTENTE.md).
+>
+> **Versão 1.15 (assistente troca cards do display):** publique as regras de novo para o assistente
+> poder **alterar** os layouts do display que já existem (ex.: pôr o recado "Feliz Natal" no lugar do
+> card do cardápio e depois voltar). Ele continua **sem** poder criar nem apagar layouts. Sem publicar,
+> o resto continua igual; só os comandos `display-recado`/`display-voltar` dizem "sem permissão".
 
 ### 6. Colocar a configuração no PanelAI
 

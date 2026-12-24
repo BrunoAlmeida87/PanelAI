@@ -15,7 +15,7 @@ repositório nem para o chat: fica nas configurações do ambiente das sessões 
 | Ver e lançar o **cardápio** (escrever, trocar, "fora de casa", limpar uma refeição ou o dia) | Apagar semanas do cardápio |
 | Ver, criar e mudar **tarefas** (feita, adiar, mudar de dia, pendência, comentário, apagar) | Mexer nas **configurações** (horários da tela, fuso, grupos do estoque…) |
 | **Compras e estoque**: pôr na lista, "comprei", "acabou", pôr e tirar do estoque, limpar comprados | Criar ou renomear **grupos** do estoque (só pelo app) |
-| **Recados**: escrever, mudar, marcar itens, apagar | Mudar **layouts** do display ou pôr um recado num card |
+| **Recados**: escrever, mudar, marcar itens, apagar, e **pôr um recado no lugar de um card** do display (e voltar o card de antes) | **Criar ou apagar layouts** do display |
 | **Calendário**: compromissos e aniversários | Ver ou mudar as **agendas do Google** (endereços secretos) |
 | Pedir **"atualizar a tela agora"** | Ver **fotos**, **crianças** ou registros **Montessori** |
 | Ler as configurações (para saber o fuso e os grupos) e a chave do GitHub (que só tem permissão de "Actions", para pedir a imagem) | Mudar as **pessoas da casa**, as contas de tela ou a chave do GitHub; virar pessoa da casa |
@@ -121,12 +121,16 @@ node scripts/agente.mjs <comando> '<dados em JSON>' [--simular] [--tela]
 | `limpar-comprados` | `{}` |
 | `ver-recados` / `recado` / `recado-item` / `recado-apagar` | `{"titulo":"Mercado","itens":["ovos","café"]}` |
 | `ver-calendario` / `compromisso` / `compromisso-apagar` | `{"titulo":"Pediatra","data":"20/12","hora":"15h"}` |
+| `ver-display` | `{}` — os cards do layout que está na tela, com o id de cada um |
+| `display-recado` | `{"recado":"Feliz Natal","card":"cardápio"}` — o card passa a mostrar o recado, no mesmo lugar e tamanho; o card de antes fica guardado nele |
+| `display-voltar` | `{"card":"card_…"}` — devolve o card de antes, com todas as opções (desfaz o `display-recado`) |
 | `atualizar-tela` | `{}` |
 
 ## Como funciona (para quem mexe no código)
 
 - `firestore.rules`: lista `agentEmails` na casa (até 2, fora das pessoas e das contas de tela; só o
-  responsável muda) e as funções `agentReads`, `agentWrites` e `agentDeletes`.
+  responsável muda) e as funções `agentReads`, `agentWrites`, `agentUpdates` (layouts do display: só
+  alterar os que existem, desde a 1.15) e `agentDeletes`.
 - `scripts/agente.mjs`: entra pela API REST do Firebase (sem o SDK), lê só o que pode, monta o
   estado como o app (`src/storage/store.js`) e roda o comando com as **mesmas ações dos botões do
   app** (`src/agent/commands.js`). Grava no mesmo formato (`src/cloud/layout.js`, marcações com o

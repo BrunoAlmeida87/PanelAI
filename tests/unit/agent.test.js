@@ -57,7 +57,13 @@ describe('assistente: datas, refeições e comidas', () => {
 describe('assistente: o que pode gravar (igual a firestore.rules)', () => {
   it('grava só as coleções liberadas', () => {
     for (const coll of ['weeks', 'tasks', 'taskTemplates', 'items', 'notes', 'events']) expect(agentMayWrite({ coll, id: 'x', raw: '{}' })).toBe(true);
-    for (const coll of ['photos', 'children', 'montessoriLogs', 'displayLayouts', 'weeksArchive', 'recipes']) expect(agentMayWrite({ coll, id: 'x', raw: '{}' })).toBe(false);
+    for (const coll of ['photos', 'children', 'montessoriLogs', 'weeksArchive', 'recipes']) expect(agentMayWrite({ coll, id: 'x', raw: '{}' })).toBe(false);
+  });
+
+  it('layouts do display: só altera os que existem (não cria nem apaga)', () => {
+    expect(agentMayWrite({ coll: 'displayLayouts', id: 'x', raw: '{}', exists: true })).toBe(true);
+    expect(agentMayWrite({ coll: 'displayLayouts', id: 'x', raw: '{}', exists: false })).toBe(false);
+    expect(agentMayWrite({ coll: 'displayLayouts', id: 'x', raw: null })).toBe(false);
   });
 
   it('em meta, só o histórico de comidas e o pedido da tela', () => {
@@ -213,5 +219,54 @@ describe('comandos do assistente', () => {
     expect(writes.filter((w) => !agentMayWrite(w))).toEqual([]);
     expect(writes.map((w) => w.coll)).toEqual(expect.arrayContaining(['weeks', 'tasks', 'taskTemplates', 'items', 'marks']));
     expect(writes.find((w) => w.coll === 'marks').id).toBe(`meta~mealTexts~${AGENT_DEVICE}`);
+  });
+});
+
+describe('assistente: trocar um card do display por um recado', () => {
+  const MENU = { id: 'card_menu', type: 'menuDay', x: 0, y: 1, w: 6, h: 4, title: '', showTitle: true, fontScale: 1.2, border: 'thick', invert: false, options: { day: 'today', foodStyle: 'list', labelStyle: 'band' } };
+  const CLOCK = { id: 'card_clock', type: 'clock', x: 0, y: 0, w: 12, h: 1, title: '', showTitle: false, fontScale: 1, border: 'none', invert: false, options: {} };
+  let written;
+  beforeEach(() => {
+    written = [];
+    setWriter(async (ops) => {
+      written.push(...ops);
+    });
+    loadFromChanges({});
+    setState((s) => ({
+      ready: true,
+      mode: 'cloud',
+      cloud: { ...s.cloud, user: { email: 'claude@exemplo.com', name: 'Claude' }, serverSynced: true, readOnly: false },
+      settings: { ...s.settings, displayLayoutId: 'lay1' },
+      displayLayouts: { lay1: { id: 'lay1', name: 'Cozinha', grid: { cols: 12, rows: 8 }, cards: [CLOCK, MENU] } },
+    }));
+    runCommand('recado', { titulo: 'Feliz Natal', texto: '🎄 Feliz Natal!' });
+  });
+  const card = () => getState().displayLayouts.lay1.cards.find((c) => c.id === 'card_menu');
+
+  it('o card do cardápio passa a mostrar o recado, no mesmo lugar, e volta igual', async () => {
+    expect(runCommand('ver-display', {}).text).toContain('Cardápio do dia');
+    const r = runCommand('display-recado', { recado: 'Feliz Natal', card: 'cardápio' });
+    expect(r.changed).toBe(true);
+    const note = Object.values(getState().notes).find((n) => n.title === 'Feliz Natal');
+    expect(card()).toMatchObject({ type: 'note', x: 0, y: 1, w: 6, h: 4, border: 'thick', fontScale: 1.2, options: { noteId: note.id } });
+    expect(card().before).toEqual(MENU);
+    expect(runCommand('ver-display', {}).text).toContain('no lugar de: Cardápio do dia');
+    await flush();
+    expect(written.some((o) => o.store === 'displayLayouts')).toBe(true);
+
+    runCommand('display-voltar', { card: 'card_menu' });
+    expect(card()).toEqual(MENU);
+  });
+
+  it('trocar de novo guarda o card original (não o recado)', () => {
+    runCommand('recado', { titulo: 'Outro', texto: 'oi' });
+    runCommand('display-recado', { recado: 'Feliz Natal', card: 'cardápio' });
+    runCommand('display-recado', { recado: 'Outro', card: 'card_menu' });
+    expect(card().before).toEqual(MENU);
+  });
+
+  it('recusa card que não existe e "voltar" de card que não foi trocado', () => {
+    expect(() => runCommand('display-recado', { recado: 'Feliz Natal', card: 'clima' })).toThrow(/Não achei o card/);
+    expect(() => runCommand('display-voltar', { card: 'card_clock' })).toThrow(/não foi trocado/);
   });
 });

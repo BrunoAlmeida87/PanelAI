@@ -19,6 +19,8 @@ export const AGENT_META_READ = ['settings', 'mealTexts', 'github', 'agentScreen'
 /** Coleções que o assistente grava. Igual a agentWrites em firestore.rules. */
 export const AGENT_WRITE = ['weeks', 'tasks', 'taskTemplates', 'items', 'notes', 'events'];
 export const AGENT_META_WRITE = ['mealTexts', 'agentScreen'];
+/** Coleções em que o assistente só ALTERA o que já existe (não cria nem apaga). Igual a agentUpdates em firestore.rules. */
+export const AGENT_UPDATE = ['displayLayouts'];
 /** Coleções em que o assistente apaga registros. Igual a agentDeletes em firestore.rules. */
 export const AGENT_DELETE = ['tasks', 'items', 'notes', 'events'];
 const AGENT_MARK_RE = new RegExp(`^(weeks|meta)~[^~]+~${AGENT_DEVICE}$`);
@@ -27,9 +29,10 @@ const AGENT_MARK_RE = new RegExp(`^(weeks|meta)~[^~]+~${AGENT_DEVICE}$`);
  * O assistente pode fazer esta gravação de documento ({ coll, id, raw | null })?
  * O programa confere antes de enviar, para explicar em vez de só levar "sem permissão".
  */
-export function agentMayWrite({ coll, id, raw }) {
+export function agentMayWrite({ coll, id, raw, exists = true }) {
   if (raw == null) return AGENT_DELETE.includes(coll);
   if (AGENT_WRITE.includes(coll)) return true;
+  if (AGENT_UPDATE.includes(coll)) return exists;
   if (coll === 'meta') return AGENT_META_WRITE.includes(id);
   if (coll === 'marks') return AGENT_MARK_RE.test(id);
   return false;
