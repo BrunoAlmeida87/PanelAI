@@ -5,7 +5,7 @@
 // Uso: npm run test:cloud (roda junto com os outros testes da nuvem).
 
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
@@ -124,7 +124,9 @@ await createUser(OWNER);
 await createUser(AGENT);
 await createUser(OUTSIDER);
 await adminSet(`households/${CASA}`, { name: str('Casa do teste do assistente'), ownerEmail: str(OWNER), memberEmails: arr([OWNER]), createdAt: { timestampValue: new Date().toISOString() } });
-await adminRecord('meta', 'settings', { key: 'settings', value: { displayDevice: { timeZone: 'America/Sao_Paulo', code: 'a'.repeat(32) } } });
+await adminRecord('meta', 'settings', { key: 'settings', value: { displayLayoutId: 'lay_cozinha', displayDevice: { timeZone: 'America/Sao_Paulo', code: 'a'.repeat(32) } } });
+const MENU_CARD = { id: 'card_menu', type: 'menuDay', x: 0, y: 1, w: 6, h: 4, title: '', showTitle: true, fontScale: 1, border: 'line', invert: false, options: { day: 'today', foodStyle: 'list' } };
+await adminRecord('displayLayouts', 'lay_cozinha', { id: 'lay_cozinha', name: 'Cozinha', grid: { cols: 12, rows: 8 }, cards: [MENU_CARD] });
 await adminRecord('photos', 'foto_1', { id: 'foto_1', name: 'Família' });
 await adminRecord('children', 'c1', { id: 'c1', name: 'Vicente' });
 
@@ -195,6 +197,25 @@ await step('"atualizar-tela" grava só meta/agentScreen (sem chave do GitHub, s�
   assert(v.value.requestedAt > Date.now() - 60_000, JSON.stringify(v));
 });
 
+await step('troca o card do cardápio por um recado e volta igual (layout que já existe)', async () => {
+  assert((await agente('recado', { titulo: 'Feliz Natal', texto: '🎄 Feliz Natal!' })).ok, 'não criou o recado');
+  const r = await agente('display-recado', { recado: 'Feliz Natal', card: 'cardápio' });
+  assert(r.ok, r.out);
+  const lay = async () => JSON.parse((await adminGet(`households/${CASA}/displayLayouts/lay_cozinha`)).fields.v.stringValue);
+  const card = (await lay()).cards[0];
+  assert(card.type === 'note' && card.x === 0 && card.w === 6 && card.before?.type === 'menuDay', JSON.stringify(card));
+  const v = await agente('display-voltar', { card: 'card_menu' });
+  assert(v.ok, v.out);
+  const back = (await lay()).cards[0];
+  assert(isDeepStrictEqual(back, MENU_CARD), JSON.stringify(back));
+  return 'gravado pela conta do assistente';
+});
+
+await step('o assistente NÃO cria nem apaga layouts', async () => {
+  assert((await writeAs(AGENT, 'displayLayouts', 'lay_novo', { id: 'lay_novo', cards: [] })) === 403, 'criou um layout');
+  assert((await as(AGENT, `/households/${CASA}/displayLayouts/lay_cozinha`, { method: 'DELETE' })) === 403, 'apagou o layout');
+});
+
 await step('o assistente NÃO lê fotos, crianças, nem a lista de meta', async () => {
   for (const path of [`/households/${CASA}/photos/foto_1`, `/households/${CASA}/children`, `/households/${CASA}/meta`, `/households/${CASA}/montessoriLogs`]) {
     const s = await as(AGENT, path);
@@ -202,7 +223,7 @@ await step('o assistente NÃO lê fotos, crianças, nem a lista de meta', async 
   }
 });
 
-await step('o assistente NÃO grava configurações, layouts, fotos nem a chave do GitHub', async () => {
+await step('o assistente NÃO grava configurações, fotos nem a chave do GitHub', async () => {
   for (const [coll, id] of [
     ['meta', 'settings'],
     ['meta', 'github'],

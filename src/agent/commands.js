@@ -23,6 +23,9 @@ import {
 import { buyAdd, clearBoughtItems, itemBought, itemRanOut, itemRemove, stockAdd } from '../storage/itemActions.js';
 import { createNote, deleteNote, setNoteItem, updateNote } from '../storage/noteActions.js';
 import { deleteEvent, saveEvent } from '../storage/calendarActions.js';
+import { saveLayout } from '../storage/displayActions.js';
+import { screenLayout } from '../storage/cardPlacement.js';
+import { cardType, changeCardType } from '../display/model.js';
 import { emptyWeek } from '../services/demand.js';
 import { knownMealTags } from '../services/mealTexts.js';
 import { MEAL_SLOTS, MEAL_SLOT_IDS, slotLabel } from '../models/constants.js';
@@ -354,6 +357,67 @@ function recadoApagar(a) {
   return { text: `Recado apagado: ${noteName(n)}.`, changed: true };
 }
 
+// ---------- Display (só o layout que está na tela; só troca o que um card mostra) ----------
+
+const cardLabel = (c) => {
+  const t = cardType(c.type)?.label ?? c.type;
+  if (c.type === 'note') {
+    const n = getState().notes[c.options?.noteId];
+    return `${t}${n ? ` "${noteName(n)}"` : ''}`;
+  }
+  return c.title ? `${t} "${c.title}"` : t;
+};
+
+function displayLayout() {
+  return screenLayout() ?? fail('Não há layout no display: crie um pelo app.');
+}
+
+/** Card do layout do display: pelo id, ou pelo nome do tipo/título ("cardápio" acha "Cardápio do dia"). */
+function findCard(layout, v) {
+  if (!v) fail('Diga qual card: { "card": "cardápio" } (veja os cards com ver-display).');
+  const byId = layout.cards.find((c) => c.id === v);
+  if (byId) return byId;
+  const q = normalizeText(v);
+  const found = layout.cards.filter((c) => normalizeText(cardLabel(c)).includes(q) || normalizeText(c.title ?? '').includes(q));
+  if (found.length !== 1) fail(found.length ? `Há ${found.length} cards com "${v}": use o "id" (ver-display).` : `Não achei o card "${v}" no display (ver-display mostra os cards).`);
+  return found[0];
+}
+
+function verDisplay() {
+  const layout = displayLayout();
+  const lines = [...layout.cards]
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map((c) => `  ${cardLabel(c)}${c.before ? ` (no lugar de: ${cardLabel(c.before)})` : ''} · id ${c.id}`);
+  return { text: `Display: layout "${layout.name}"\n${lines.join('\n') || '  (sem cards)'}` };
+}
+
+/**
+ * { recado: "título" | id, card: "cardápio" | id } — o card passa a mostrar o recado, no mesmo lugar e
+ * tamanho. O card de antes fica guardado nele (card.before) para "display-voltar" devolver igualzinho.
+ */
+function displayRecado(a) {
+  const note = findNote(a.recado_id ? { id: a.recado_id } : { titulo: a.recado ?? a.titulo });
+  const layout = displayLayout();
+  const card = findCard(layout, a.card);
+  if (card.type === 'note' && card.options?.noteId === note.id) return { text: `O card já mostra "${noteName(note)}".` };
+  const before = card.before ?? card;
+  const fresh = changeCardType(card, 'note');
+  const next = { ...fresh, options: { ...fresh.options, noteId: note.id }, before };
+  saveLayout({ ...layout, cards: layout.cards.map((c) => (c.id === card.id ? next : c)) });
+  return { text: `Display: "${cardLabel(before)}" agora mostra o recado "${noteName(note)}" (mesmo lugar e tamanho). Para voltar: display-voltar { "card": "${card.id}" }.`, changed: true };
+}
+
+/** { card } — devolve o card que estava antes de display-recado (com todas as opções dele). */
+function displayVoltar(a) {
+  const layout = displayLayout();
+  const card = findCard(layout, a.card);
+  if (!card.before) fail(`O card "${cardLabel(card)}" não foi trocado pelo assistente: não há o que voltar (pelo app: editor do Display → "Trocar por").`);
+  const { before } = card;
+  const back = { ...before, id: card.id, x: card.x, y: card.y, w: card.w, h: card.h };
+  saveLayout({ ...layout, cards: layout.cards.map((c) => (c.id === card.id ? back : c)) });
+  return { text: `Display: voltou "${cardLabel(back)}" no lugar de "${cardLabel(card)}".`, changed: true };
+}
+
 // ---------- Calendário ----------
 
 function verCalendario(a) {
@@ -426,6 +490,9 @@ export const COMMANDS = {
   'ver-calendario': { run: verCalendario, help: '{ "de": "hoje", "ate": "31/12" }' },
   compromisso: { run: compromisso, help: '{ "titulo": "...", "data": "20/12", "hora": "15h", "ate": "22/12", "tipo": "compromisso" | "aniversário", "observacoes": "..." } (com "id" altera)' },
   'compromisso-apagar': { run: compromissoApagar, help: '{ "id": "..." }' },
+  'ver-display': { run: verDisplay, help: '{} (os cards do layout que está na tela)' },
+  'display-recado': { run: displayRecado, help: '{ "recado": "título", "card": "cardápio" | id } (o card mostra o recado; o de antes fica guardado)' },
+  'display-voltar': { run: displayVoltar, help: '{ "card": "id" } (desfaz o display-recado)' },
   'atualizar-tela': { run: atualizarTela, help: '{}' },
 };
 

@@ -20,7 +20,9 @@ rules_version = '2';
 //  - Assistente (agentEmails, ex.: a conta que o Claude usa para lançar o cardápio):
 //    lê e grava SÓ cardápio, tarefas, compras/estoque, recados e calendário, e pede
 //    a atualização da tela. Não vê fotos, crianças, Montessori nem as agendas do
-//    Google, não muda as configurações, os layouts nem as pessoas da casa.
+//    Google, não muda as configurações nem as pessoas da casa. Nos layouts do display
+//    só ALTERA os que existem (ex.: trocar o card do cardápio por um recado); não cria
+//    nem apaga layouts.
 //    Só o responsável adiciona ou remove o assistente. Detalhes em docs/ASSISTENTE.md.
 //  - Ninguém de fora das listas vê nada.
 
@@ -64,6 +66,11 @@ service cloud.firestore {
       return colecao in ['weeks', 'tasks', 'taskTemplates', 'items', 'notes', 'events']
         || (colecao == 'meta' && id in ['mealTexts', 'agentScreen'])
         || (colecao == 'marks' && id.matches('^(weeks|meta)~[^~]+~agente$'));
+    }
+
+    // O que o assistente só altera (não cria nem apaga): os layouts do display.
+    function agentUpdates(colecao) {
+      return colecao == 'displayLayouts';
     }
 
     // O que o assistente apaga (cardápio e tarefas salvas não se apagam por ele).
@@ -175,6 +182,13 @@ service cloud.firestore {
         allow delete: if isAgent(casa) && agentDeletes(colecao);
         allow create, update: if isAgent(casa)
           && agentWrites(colecao, id)
+          && request.resource.data.keys().hasOnly(['v', 't', 'by'])
+          && request.resource.data.v is string
+          && request.resource.data.v.size() < 1000000
+          && request.resource.data.by == myEmail()
+          && request.resource.data.t == request.time;
+        allow update: if isAgent(casa)
+          && agentUpdates(colecao)
           && request.resource.data.keys().hasOnly(['v', 't', 'by'])
           && request.resource.data.v is string
           && request.resource.data.v.size() < 1000000

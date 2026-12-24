@@ -268,7 +268,7 @@ async function main() {
 
     const { writes, errors } = mirror.plan(ops, { device: AGENT_DEVICE, now: Date.now() });
     if (errors.length) throw new UserError(errors.join('\n'));
-    const refused = writes.find((w) => !agentMayWrite(w));
+    const refused = writes.find((w) => !agentMayWrite({ ...w, exists: versions.has(`${w.coll}\u0000${w.id}`) }));
     if (refused) throw new UserError(`Não gravei nada: ${refusalReason(refused)}`);
 
     if (simulate) {

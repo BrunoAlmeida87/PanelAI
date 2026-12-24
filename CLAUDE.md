@@ -500,7 +500,10 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   taskTemplates, items, notes, events, marks, displayLayouts e meta/settings, mealTexts, github, agentScreen (um por
   um; listar `meta` é recusado). Grava: weeks, tasks, taskTemplates, items, notes, events, meta/mealTexts,
   meta/agentScreen e marcações `(weeks|meta)~chave~agente`. Apaga: tasks, items, notes, events. **Não** vê fotos,
-  crianças, Montessori nem `meta/calendars`; não muda settings, layouts nem a casa.
+  crianças, Montessori nem `meta/calendars`; não muda settings nem a casa. **Layouts (1.15, 24/12/2026, pedido do dono):**
+  só **altera** os que existem (`agentUpdates` nas regras, `AGENT_UPDATE` + `exists` em `agentMayWrite`; não cria nem apaga):
+  `display-recado` põe um recado no lugar de um card do layout do display (mesmo lugar/tamanho, via `changeCardType`) e guarda
+  o card de antes em `card.before`; `display-voltar` devolve ele igual; `ver-display` lista os cards.
 - **Programa `scripts/agente.mjs`** (`node scripts/agente.mjs ajuda`): API REST do Firebase (sem SDK; Referer do site
   por causa da chave restrita), lê o permitido para um `Mirror`, monta o estado com `loadFromChanges` e roda
   **as mesmas ações dos botões** (`src/agent/commands.js`, comandos em português com JSON). Grava com
