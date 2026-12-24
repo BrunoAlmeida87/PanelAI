@@ -71,7 +71,7 @@ const ERRORS = {
  * `keepalive`: o pedido segue mesmo se a página for fechada logo depois.
  */
 export async function requestImageGeneration({ token, repo = DEFAULT_REPO, fetchImpl = globalThis.fetch, keepalive = false }) {
-  if (!isValidGithubToken(token)) return { ok: false, status: 0, message: 'Falta a chave do GitHub (Configurações → Tela e-ink).' };
+  if (!isValidGithubToken(token)) return { ok: false, status: 0, message: 'Falta a chave do GitHub (Configurações → Avançado → Tela e-ink).' };
   try {
     const r = await fetchImpl(`${GITHUB_API}/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, {
       method: 'POST',

@@ -1,5 +1,7 @@
 // Configurações → Sincronização na nuvem (Firebase).
 // O módulo do Firebase é carregado só quando necessário.
+// Com a casa aberta, o Básico mostra só a casa, a conta e "Sair"; pessoas, contas de tela e o assistente
+// ficam no Avançado (`advanced`). A tela de entrar (`gate`) e os passos de login mostram tudo.
 
 import { useEffect, useState } from 'preact/hooks';
 import { Bot, Cloud, CloudOff, FlaskConical, LogIn, LogOut, Mail, MonitorSmartphone, RefreshCw, Trash2, UserPlus, Users } from 'lucide-preact';
@@ -29,7 +31,7 @@ const AUTH_ERRORS = {
 
 const errorText = (err) => AUTH_ERRORS[err?.code] ?? err?.message ?? String(err);
 
-export function CloudSection({ gate = false }) {
+export function CloudSection({ gate = false, advanced = true }) {
   const s = useStore();
   const c = s.cloud;
   const [busy, setBusy] = useState(false);
@@ -83,7 +85,7 @@ export function CloudSection({ gate = false }) {
           </>
         )}
       </h2>
-      <Body s={s} c={c} busy={busy} run={run} found={found} setFound={setFound} afterLogin={afterLogin} gate={gate} />
+      <Body s={s} c={c} busy={busy} run={run} found={found} setFound={setFound} afterLogin={afterLogin} gate={gate} advanced={advanced} />
       {(error || c.error) && (
         <div class="notice" role="alert" style="background:var(--danger-light);color:var(--danger)">
           {error || c.error}
@@ -93,7 +95,7 @@ export function CloudSection({ gate = false }) {
   );
 }
 
-function Body({ s, c, busy, run, found, setFound, afterLogin, gate }) {
+function Body({ s, c, busy, run, found, setFound, afterLogin, gate, advanced }) {
   if (!c.configured) {
     return (
       <div class="notice info">
@@ -123,7 +125,7 @@ function Body({ s, c, busy, run, found, setFound, afterLogin, gate }) {
     );
   }
   if (c.status === 'checking') return <p class="small muted">Verificando a conta…</p>;
-  if (s.mode === 'cloud') return <ActiveHousehold s={s} c={c} busy={busy} run={run} />;
+  if (s.mode === 'cloud') return <ActiveHousehold s={s} c={c} busy={busy} run={run} advanced={advanced} />;
   if (!c.user) return <SignIn busy={busy} run={run} afterLogin={afterLogin} gate={gate} />;
   if (!c.user.verified) {
     return (
@@ -275,7 +277,8 @@ function NoHouseholdYet({ c, busy, run, found, setFound, gate }) {
         <div class="notice" style="background:var(--amber-light);color:var(--amber)">
           <Users size={18} />
           <span>
-            O e-mail <strong>{c.user.email}</strong> ainda não tem acesso. Peça para o responsável pela casa adicioná-lo em <strong>Configurações → Pessoas da casa</strong>{' '}
+            O e-mail <strong>{c.user.email}</strong> ainda não tem acesso. Peça para o responsável pela casa adicioná-lo em{' '}
+            <strong>Configurações → Avançado → Pessoas da casa</strong>{' '}
             e depois toque em "Procurar de novo".
           </span>
         </div>
@@ -332,7 +335,7 @@ function NoHouseholdYet({ c, busy, run, found, setFound, gate }) {
   );
 }
 
-function ActiveHousehold({ s, c, busy, run }) {
+function ActiveHousehold({ s, c, busy, run, advanced }) {
   const [email, setEmail] = useState('');
   const h = c.household;
   const isOwner = h && c.user && h.ownerEmail === c.user.email;
@@ -369,7 +372,7 @@ function ActiveHousehold({ s, c, busy, run }) {
         Conectado como <strong>{c.user?.email}</strong>
         {isOwner ? ' · responsável pela casa' : ''}
       </p>
-      {h && (
+      {advanced && h && (
         <div class="field">
           <span class="label">Pessoas da casa</span>
           <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">
@@ -389,9 +392,9 @@ function ActiveHousehold({ s, c, busy, run }) {
           </ul>
         </div>
       )}
-      {h && (isOwner || h.viewerEmails?.length > 0) && <ViewerAccounts h={h} isOwner={isOwner} busy={busy} run={run} />}
-      {h && (isOwner || h.agentEmails?.length > 0) && <AgentAccounts h={h} isOwner={isOwner} busy={busy} run={run} />}
-      {isOwner && (
+      {advanced && h && (isOwner || h.viewerEmails?.length > 0) && <ViewerAccounts h={h} isOwner={isOwner} busy={busy} run={run} />}
+      {advanced && h && (isOwner || h.agentEmails?.length > 0) && <AgentAccounts h={h} isOwner={isOwner} busy={busy} run={run} />}
+      {advanced && isOwner && (
         <form class="field" onSubmit={add}>
           <span class="label">Convidar pessoa</span>
           <div class="input-group" style="display:flex;gap:8px;flex-wrap:wrap">
@@ -413,7 +416,7 @@ function ActiveHousehold({ s, c, busy, run }) {
         </form>
       )}
       <div class="toolbar">
-        {h && !isOwner && <LeaveButton busy={busy} run={run} name={h.name} />}
+        {advanced && h && !isOwner && <LeaveButton busy={busy} run={run} name={h.name} />}
         <SignOutButton busy={busy} run={run} label="Sair da conta neste aparelho" />
       </div>
     </>

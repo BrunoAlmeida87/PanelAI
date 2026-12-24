@@ -79,9 +79,9 @@ const RECIPE = 'Frango teste E2E';
 /** Links do menu (de cima e de baixo) para a aba Montessori. */
 const montessoriLinks = (page) => page.locator('nav[aria-label="Módulos"] a[href="#/montessori"]');
 
-/** Liga ou desliga a aba Montessori em Configurações → Preferências (desligada desde a 1.14). */
+/** Liga ou desliga a aba Montessori em Configurações → Avançado → Preferências (desligada desde a 1.14). */
 async function setMontessori(page, on) {
-  await page.goto(`${BASE}#/ajustes`);
+  await page.goto(`${BASE}#/ajustes?avancado=1`);
   const box = page.getByRole('checkbox', { name: /Mostrar a aba Montessori/ });
   await box.setChecked(on);
   await page.waitForFunction((n) => document.querySelectorAll('nav[aria-label="Módulos"] a[href="#/montessori"]').length === n, on ? 2 : 0);
@@ -438,10 +438,44 @@ async function flows(browser, label, opts) {
     await page.getByRole('heading', { name: 'Bia', level: 2 }).waitFor();
   });
 
+  await step(`[${label}] 11z. Configurações abre no Básico; a chave Avançado mostra o resto (nada some)`, async () => {
+    const advanced = {
+      'Botões KEY1 e KEY2': () => page.getByText('Botões KEY1 e KEY2', { exact: true }),
+      'bateria no canto': () => page.getByRole('checkbox', { name: /Mostrar a bateria no canto da tela/ }),
+      'aba Montessori': () => page.getByRole('checkbox', { name: /Mostrar a aba Montessori/ }),
+      Importar: () => page.getByRole('button', { name: 'Importar' }),
+      'Começar do zero': () => page.getByRole('button', { name: 'Começar do zero' }),
+      'Atalhos de teclado': () => page.getByRole('button', { name: 'Atalhos de teclado' }),
+    };
+    const hidden = async () => {
+      for (const [t, find] of Object.entries(advanced)) assert((await find().count()) === 0, `"${t}" deveria ficar no Avançado`);
+    };
+    await page.goto(`${BASE}#/ajustes`);
+    await page.getByRole('button', { name: 'Fazer backup' }).waitFor();
+    await page.getByRole('button', { name: 'Adicionar horário' }).waitFor();
+    assert((await page.getByRole('tab', { name: 'Básico' }).getAttribute('aria-selected')) === 'true', 'deveria abrir no Básico');
+    await hidden();
+    const basicHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    await shot('ajustes-basico');
+    await page.getByRole('tab', { name: 'Avançado' }).click();
+    // No celular o botão dos atalhos fica escondido mesmo no Avançado (não há teclado).
+    for (const [t, find] of Object.entries(advanced)) if (!(mobile && t === 'Atalhos de teclado')) await find().first().waitFor({ state: 'attached' });
+    const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    assert(fullHeight > basicHeight, `o Básico deveria ser mais curto (${basicHeight} × ${fullHeight} px)`);
+    // Sair e voltar: abre no Básico de novo; o endereço com ?avancado=1 abre direto no Avançado.
+    await page.goto(`${BASE}#/estoque`);
+    await page.goto(`${BASE}#/ajustes`);
+    await page.getByRole('button', { name: 'Fazer backup' }).waitFor();
+    await hidden();
+    await page.goto(`${BASE}#/ajustes?avancado=1`);
+    await advanced['Começar do zero']().waitFor();
+    return `Básico ${basicHeight} px, Avançado ${fullHeight} px`;
+  });
+
   let exported = null;
   await step(`[${label}] 12. exportar dados`, async () => {
     await page.goto(`${BASE}#/ajustes`);
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar (JSON)' }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Fazer backup' }).click()]);
     exported = path.join(outDir, `${label}-backup.json`);
     await download.saveAs(exported);
     const json = JSON.parse(await readFile(exported, 'utf8'));
@@ -452,6 +486,8 @@ async function flows(browser, label, opts) {
   });
 
   await step(`[${label}] 13. importar dados (inválido é recusado; válido restaura)`, async () => {
+    // Importar e começar do zero ficam no Avançado (1.16): a chave no topo mostra.
+    await page.getByRole('tab', { name: 'Avançado' }).click();
     await page.getByLabel('Arquivo de backup').setInputFiles({ name: 'ruim.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') });
     await page.getByText('O arquivo não foi importado:').waitFor();
     // Começa do zero e importa o backup: o estoque e a refeição escrita voltam.
@@ -461,7 +497,7 @@ async function flows(browser, label, opts) {
     await page.goto(`${BASE}#/estoque`);
     await page.getByRole('heading', { name: 'Estoque', level: 1 }).waitFor();
     assert(!(await page.getByRole('button', { name: 'Editar Sabão de coco E2E' }).count()), 'começar do zero não limpou o estoque');
-    await page.goto(`${BASE}#/ajustes`);
+    await page.goto(`${BASE}#/ajustes?avancado=1`);
     await page.getByLabel('Arquivo de backup').setInputFiles(exported);
     await page.getByRole('dialog').getByRole('button', { name: 'Substituir dados' }).click();
     await page.getByText('Dados importados').waitFor();
@@ -672,8 +708,8 @@ async function flows(browser, label, opts) {
     await page.getByText('Este é o layout do').waitFor();
     assert((await select.locator('option:checked').innerText()).includes('(KEY2)'), 'rótulo do layout');
     await shot('calendario-display');
-    // Ajustes → Tela e-ink: KEY2 com o layout; KEY1 só atualiza.
-    await page.goto(`${BASE}#/ajustes`);
+    // Configurações → Avançado → Tela e-ink: KEY2 com o layout; KEY1 só atualiza.
+    await page.goto(`${BASE}#/ajustes?avancado=1`);
     const section = page.locator('section[aria-labelledby="tela-eink"]');
     await section.getByText(`mostra o layout ${name}`, { exact: false }).waitFor();
     await section.getByText('só atualiza a tela').first().waitFor();
@@ -685,7 +721,8 @@ async function flows(browser, label, opts) {
     await more.click();
     await menuItem('Excluir layout').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
-    await page.goto(`${BASE}#/ajustes`);
+    await page.goto(`${BASE}#/ajustes?avancado=1`);
+    await section.getByText('Botões KEY1 e KEY2').waitFor();
     assert((await section.getByText(`mostra o layout ${name}`).count()) === 0, 'o layout apagado continuou no KEY2');
     // O compromisso fica no backup (usado pelos testes de importação depois).
     return `compromisso, aniversário e "${name}" no KEY2 por 5 min`;

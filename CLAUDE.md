@@ -282,6 +282,26 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   display (`isBelowMin`, `prepTasks`). O catálogo de receitas/ingredientes de exemplo virou dado de teste
   (`tests/unit/dados/`).
 
+## Configurações: Básico e Avançado (1.16.0, 24/12/2026, pedido do dono — não refazer sem ele pedir)
+
+Pedido: "configurações simples", seguindo a simplificação da 1.9 ("app muito poluído"). A página **abre no Básico**
+(chave `Segmented` "Básico | Avançado" no topo; **não fica salva**: toda visita começa no Básico; `#/ajustes?avancado=1`
+abre direto no Avançado, usado pelo toast "Falta a chave do GitHub" do editor do Display). **Nada saiu do app**: o
+Avançado é a página antiga inteira, cada coisa no seu cartão.
+
+- **Básico:** seu nome, "Cardápio no celular abre em"; a casa, "Conectado como" e **Sair da conta**; Tela e-ink com
+  bateria (`ScreenHealth`), **Atualizar a tela agora**, horários e "Próximas", layout mostrado (`LayoutCheck`); **Fazer
+  backup** (era "Exportar (JSON)"); versão do app (e "Instalar PanelAI" quando o navegador oferece).
+- **Só no Avançado:** aba Montessori; pessoas da casa, convidar, contas de tela, assistente, "Sair da casa"
+  (`CloudSection advanced`; a tela de entrar `gate` e os passos de login mostram tudo); fuso e explicação dos horários,
+  botões KEY1/KEY2, bateria no canto, chave do GitHub, conferência de pedidos, geração automática e endereço da imagem
+  (`DisplayDeviceSection advanced`); importar, uso de espaço, apagar dados antigos, começar do zero; atalhos de teclado,
+  link do Display e instruções de instalar.
+- Sem a chave do GitHub, o Básico mostra "Abrir as opções avançadas" (abre e leva até `#chave-github`). Enquanto o
+  endereço da imagem não foi ativado (ou sem a nuvem), o bloco `Publish` aparece também no Básico: sem ele a tela não
+  funciona. Testes: tela 11z (Básico esconde, Avançado mostra, volta ao Básico), nuvem (`run-display` confere o Básico;
+  com `PANELAI_CAPTURA=pasta` grava `ajustes-basico-*.png` e `ajustes-avancado-*.png`; `run-login` acha Importar no Avançado).
+
 ## Arrastar e soltar (30/11/2026, pedido do dono)
 
 - **Cardápio:** arrastar uma refeição para outro dia/refeição **copia** (a original fica): `copyMealTo`
@@ -312,7 +332,7 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 ## Montessori (decisões já tomadas)
 
 - **Desligada desde a 1.14.0 (22/12/2026, pedido do dono: "simplifique retirando a parte do Montessori; não quero que
-  delete, apenas deixe inativo")**. Interruptor **Configurações → Preferências → Mostrar a aba Montessori**
+  delete, apenas deixe inativo")**. Interruptor **Configurações → Avançado → Preferências → Mostrar a aba Montessori**
   (`settings.montessori`, padrão `false`, vale para a casa toda; `montessoriOn` em `src/models/constants.js`). Desligada:
   some do menu (4 módulos; atalhos 1–4), `#/montessori` abre o Cardápio (`effectiveRoute` no `App.jsx`), o card
   "Montessori hoje" sai do Cardápio, e o editor do display não oferece o card `montessori` (`needs: 'montessori'`,
@@ -493,7 +513,7 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
 ## Assistente (1.13.0, 17/12/2026, pedido do dono: "quero poder te mandar cardápio, tarefas, atualizar a tela")
 
 - **Conta só do assistente**, lista **`agentEmails`** na casa (até 2, fora de `memberEmails`/`viewerEmails`; só o
-  responsável muda, em Configurações → Nuvem → **Assistente (Claude)**, `AgentAccounts` em CloudSection.jsx,
+  responsável muda, em Configurações → Avançado → Nuvem → **Assistente (Claude)**, `AgentAccounts` em CloudSection.jsx,
   `addAgent`/`removeAgent` em cloud.js e session.js). **Regras mudaram: o dono precisa publicar.** Funções
   `agentReads`/`agentWrites`/`agentDeletes` em `firestore.rules`, espelhadas em `src/agent/agent.js`
   (`AGENT_READ`, `AGENT_WRITE`, `agentMayWrite`: mudou uma, mude a outra). Lê: weeks(+Archive), tasks(+Archive),

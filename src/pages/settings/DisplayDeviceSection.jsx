@@ -1,6 +1,9 @@
 // Configurações → Tela e-ink: horários em que o aparelho (kit TRMNL 7,5" DIY da Seeed, com o programa do PanelAI)
 // atualiza, o botão "Atualizar a tela agora" (com a chave do GitHub) e o endereço secreto da imagem que o
 // GitHub publica para ele. Como tudo funciona: docs/DISPLAY.md.
+// Básico (1.16): bateria, "Atualizar a tela agora", horários e o layout mostrado. Avançado (`advanced`): fuso,
+// botões KEY1/KEY2, bateria no canto, chave do GitHub, conferência de pedidos e o endereço da imagem. Enquanto o
+// endereço não foi ativado, o passo de ativar aparece também no Básico (sem ele a tela não funciona).
 
 import { useEffect, useState } from 'preact/hooks';
 import {
@@ -63,7 +66,7 @@ const FIRMWARE_MANIFEST = 'https://raw.githubusercontent.com/BrunoAlmeida87/Pane
 const FOLLOW_REQUEST_MS = 15 * 60_000;
 const hhmmHere = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-export function DisplayDeviceSection() {
+export function DisplayDeviceSection({ advanced = true, onAdvanced = () => {} }) {
   const s = useStore();
   const device = normalizeDisplayDevice(s.settings.displayDevice);
   const now = useNow();
@@ -100,13 +103,12 @@ export function DisplayDeviceSection() {
         <MonitorSmartphone size={18} /> Tela e-ink
       </h2>
       <p class="small muted" style="margin:0">
-        O aparelho fica desligado e acorda sozinho nos horários abaixo: baixa a imagem da tela pela internet, mostra e volta a dormir. O botão KEY3
-        do aparelho atualiza na hora.
+        O aparelho acorda sozinho nos horários abaixo, baixa a imagem pela internet e volta a dormir. O botão KEY3 dele atualiza na hora.
       </p>
 
-      {url && <ScreenHealth code={device.code} now={now.getTime()} />}
+      {url && <ScreenHealth code={device.code} now={now.getTime()} advanced={advanced} />}
 
-      {url && <UpdateNow device={device} token={s.githubToken} status={status} following={following} />}
+      {url && <UpdateNow device={device} token={s.githubToken} status={status} following={following} advanced={advanced} onAdvanced={onAdvanced} />}
 
       <div class="field">
         <span class="label with-icon" id="horarios-label">
@@ -141,47 +143,57 @@ export function DisplayDeviceSection() {
           </button>
         </form>
         {upcoming.length > 0 && <span class="hint">Próximas: {upcoming.map((ms) => describeUpdate(ms, now.getTime(), device.timeZone)).join(' · ')}.</span>}
-        <span class="hint">
-          Fuso horário: {device.timeZone}.
-          {hereTz !== device.timeZone && (
-            <>
-              {' '}
-              <button type="button" class="btn-link" onClick={() => updateDisplayDevice({ timeZone: hereTz })}>
-                Usar o fuso deste aparelho ({hereTz})
-              </button>
-            </>
-          )}
-        </span>
-        <span class="hint">
-          O aparelho relê os horários sempre que acorda (nas conferências de pedidos ou, sem elas, pelo menos a cada 6 horas), então uma mudança
-          aqui vale a partir da próxima vez que ele acordar. Para valer na hora, aperte o botão do aparelho.
-        </span>
+        {advanced && (
+          <>
+            <span class="hint">
+              Fuso horário: {device.timeZone}.
+              {hereTz !== device.timeZone && (
+                <>
+                  {' '}
+                  <button type="button" class="btn-link" onClick={() => updateDisplayDevice({ timeZone: hereTz })}>
+                    Usar o fuso deste aparelho ({hereTz})
+                  </button>
+                </>
+              )}
+            </span>
+            <span class="hint">
+              O aparelho relê os horários sempre que acorda (nas conferências de pedidos ou, sem elas, pelo menos a cada 6 horas), então uma mudança
+              aqui vale a partir da próxima vez que ele acordar. Para valer na hora, aperte o botão do aparelho.
+            </span>
+          </>
+        )}
       </div>
 
       <LayoutCheck layout={layout} />
 
-      <ButtonScreen device={device} main={layout} layouts={s.displayLayouts} />
+      {advanced && <ButtonScreen device={device} main={layout} layouts={s.displayLayouts} />}
 
-      <label class="switch">
-        <input type="checkbox" checked={device.showBattery} onChange={(e) => updateDisplayDevice({ showBattery: e.currentTarget.checked })} />
-        <span>
-          Mostrar a bateria no canto da tela
-          <span class="xsmall muted" style="display:block">
-            Desligado, a tela não desenha mais o % no canto de baixo (vale a partir da próxima vez que ela redesenhar; precisa do programa 1.8.1, que
-            chega sozinho). A bateria continua aparecendo aqui, e o app avisa quando ela ficar abaixo de {BATTERY_ALERT}%.
+      {advanced && (
+        <label class="switch">
+          <input type="checkbox" checked={device.showBattery} onChange={(e) => updateDisplayDevice({ showBattery: e.currentTarget.checked })} />
+          <span>
+            Mostrar a bateria no canto da tela
+            <span class="xsmall muted" style="display:block">
+              Desligado, a tela não desenha mais o % no canto de baixo (vale a partir da próxima vez que ela redesenhar; precisa do programa 1.8.1, que
+              chega sozinho). A bateria continua aparecendo aqui, e o app avisa quando ela ficar abaixo de {BATTERY_ALERT}%.
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      )}
 
-      {url && (
+      {advanced && url && (
         <>
           <div class="divider" />
           <RequestOptions device={device} token={s.githubToken} />
         </>
       )}
 
-      <div class="divider" />
-      <Publish device={device} cloud={cloud} url={url} status={status} />
+      {(advanced || !url) && (
+        <>
+          <div class="divider" />
+          <Publish device={device} cloud={cloud} url={url} status={status} />
+        </>
+      )}
     </section>
   );
 }
@@ -190,7 +202,7 @@ export function DisplayDeviceSection() {
  * Bateria, última notícia e versão do programa, mandadas pela própria tela (src/display/status.js).
  * Aparece só com a nuvem e o endereço ativado.
  */
-function ScreenHealth({ code, now }) {
+function ScreenHealth({ code, now, advanced }) {
   const raw = useScreenStatus(code);
   const latest = useLatestFirmware();
   if (raw === undefined) return null; // ainda carregando
@@ -201,7 +213,7 @@ function ScreenHealth({ code, now }) {
         <BatteryMedium size={18} />
         <span>
           A tela ainda não mandou notícia. Ela manda a bateria a partir do programa 1.8.0 (instale pelo botão <strong>Instalar o programa na tela</strong>,
-          mais abaixo) e depois de as regras do Firebase serem publicadas de novo (docs/FIREBASE.md, versão 1.8). Esta página já
+          {advanced ? ' mais abaixo' : ' em Avançado'}) e depois de as regras do Firebase serem publicadas de novo (docs/FIREBASE.md, versão 1.8). Esta página já
           deixou o registro da tela pronto para ela.
         </span>
       </div>
@@ -487,7 +499,7 @@ function Publish({ device, cloud, url, status }) {
  * "Atualizar a tela agora": pede ao GitHub a imagem nova e marca o pedido; a
  * tela, na próxima conferência, vê o pedido no config.json e redesenha.
  */
-function UpdateNow({ device, token, status, following }) {
+function UpdateNow({ device, token, status, following, advanced, onAdvanced }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sentAt, setSentAt] = useState(0);
@@ -513,11 +525,19 @@ function UpdateNow({ device, token, status, following }) {
           {busy ? <Loader2 size={16} class="spin" /> : <RefreshCw size={16} />} Atualizar a tela agora
         </button>
       </div>
-      {!ready && (
-        <span class="hint">
-          Para usar este botão, salve a chave do GitHub em <strong>Atualizar sem esperar o horário</strong>, mais abaixo (uma vez só).
-        </span>
-      )}
+      {!ready &&
+        (advanced ? (
+          <span class="hint">
+            Para usar este botão, salve a chave do GitHub em <strong>Atualizar sem esperar o horário</strong>, mais abaixo (uma vez só).
+          </span>
+        ) : (
+          <span class="hint">
+            Para usar este botão, salve a chave do GitHub (uma vez só).{' '}
+            <button type="button" class="btn-link" onClick={() => onAdvanced('chave-github')}>
+              Abrir as opções avançadas
+            </button>
+          </span>
+        ))}
       {error && (
         <div class="notice" role="alert">
           <RefreshCw size={18} />

@@ -1,4 +1,8 @@
 // Configurações, dados (exportar/importar) e informações do aplicativo.
+//
+// Abre no **Básico** (1.16, pedido do dono: o app "muito poluído visualmente"): só o do dia a dia. Em
+// **Avançado** (chave no topo, ou o endereço #/ajustes?avancado=1) aparece o resto, cada coisa no seu lugar:
+// nada saiu do app. A escolha não fica salva: toda vez a tela abre no Básico.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Download, Upload, Keyboard, Eraser, Smartphone, HardDrive, Info, MonitorSmartphone } from 'lucide-preact';
@@ -17,8 +21,9 @@ import { CloudSection } from './settings/CloudSection.jsx';
 import { DisplayDeviceSection } from './settings/DisplayDeviceSection.jsx';
 
 
-export function SettingsPage() {
+export function SettingsPage({ params = {} }) {
   const s = useStore();
+  const [advanced, setAdvanced] = useState(params.avancado === '1');
   const [mobileView, setMobileView] = usePref('menuMobileView', 'day');
   const [shortcuts, setShortcuts] = useState(false);
   const [importErrors, setImportErrors] = useState([]);
@@ -31,6 +36,21 @@ export function SettingsPage() {
   const montessori = montessoriOn(s.settings);
   // Na nuvem, só o responsável pela casa pode substituir ou apagar tudo.
   const isOwner = !shared || (s.cloud.household && s.cloud.user && s.cloud.household.ownerEmail === s.cloud.user.email);
+
+  useEffect(() => {
+    if (params.avancado === '1') setAdvanced(true);
+  }, [params.avancado]);
+
+  /** Abre o Avançado e leva até `id` (ex.: o campo da chave do GitHub). */
+  const openAdvanced = (id) => {
+    setAdvanced(true);
+    if (!id) return;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      el?.scrollIntoView?.({ block: 'center' });
+      el?.focus?.({ preventScroll: true });
+    });
+  };
 
   useEffect(() => {
     navigator.storage?.estimate?.().then((e) => setUsage(e)).catch(() => {});
@@ -47,7 +67,7 @@ export function SettingsPage() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast('Backup exportado');
+    toast('Backup baixado');
   };
 
   const doImport = async (e) => {
@@ -82,8 +102,19 @@ export function SettingsPage() {
       <div class="page-head">
         <div class="grow">
           <h1>Configurações</h1>
-          <p class="sub">Preferências e backup</p>
+          <p class="sub">
+            {advanced ? 'Todas as opções.' : 'O do dia a dia. Pessoas da casa, chave do GitHub, endereço da tela e importar dados ficam em Avançado.'}
+          </p>
         </div>
+        <Segmented
+          options={[
+            { id: 'basico', label: 'Básico' },
+            { id: 'avancado', label: 'Avançado' },
+          ]}
+          value={advanced ? 'avancado' : 'basico'}
+          onChange={(v) => setAdvanced(v === 'avancado')}
+          label="Opções mostradas"
+        />
       </div>
 
       <section class="card card-pad form-section" aria-labelledby="pref">
@@ -114,22 +145,24 @@ export function SettingsPage() {
             label="Visualização padrão no celular"
           />
         </div>
-        {/* Montessori desligada desde a 1.14 (pedido do dono): nada foi apagado, liga de novo aqui. */}
-        <label class="switch">
-          <input type="checkbox" checked={montessori} onChange={(e) => updateSettings({ montessori: e.currentTarget.checked })} />
-          <span>
-            Mostrar a aba Montessori
-            <span class="xsmall muted" style="display:block">
-              Atividades para a criança de 0 a 3 anos. Desligada, ela some do menu, do Cardápio e do editor do display; a criança cadastrada e o
-              histórico continuam guardados{shared ? '. Vale para toda a casa.' : '.'}
+        {/* Montessori desligada desde a 1.14 (pedido do dono): nada foi apagado, liga de novo aqui (Avançado). */}
+        {advanced && (
+          <label class="switch">
+            <input type="checkbox" checked={montessori} onChange={(e) => updateSettings({ montessori: e.currentTarget.checked })} />
+            <span>
+              Mostrar a aba Montessori
+              <span class="xsmall muted" style="display:block">
+                Atividades para a criança de 0 a 3 anos. Desligada, ela some do menu, do Cardápio e do editor do display; a criança cadastrada e o
+                histórico continuam guardados{shared ? '. Vale para toda a casa.' : '.'}
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        )}
       </section>
 
-      <CloudSection />
+      <CloudSection advanced={advanced} />
 
-      <DisplayDeviceSection />
+      <DisplayDeviceSection advanced={advanced} onAdvanced={openAdvanced} />
 
       <section class="card card-pad form-section" style="margin-top:16px" aria-labelledby="dados">
         <h2 id="dados" class="section-title" style="margin:0">Dados e backup</h2>
@@ -137,21 +170,21 @@ export function SettingsPage() {
           <HardDrive size={18} />
           <span>
             {shared
-              ? 'Os dados estão na nuvem e são compartilhados com a casa. O backup em JSON continua útil como cópia de segurança.'
-              : 'Tudo fica salvo neste navegador (IndexedDB) e funciona sem internet. Para compartilhar entre aparelhos, use a sincronização na nuvem abaixo, ou exporte aqui e importe lá.'}
-            {usage?.usage != null && ` Uso atual: ${fmtMB(usage.usage)}.`}
+              ? 'Os dados ficam na nuvem da casa. O backup baixa um arquivo com tudo, para guardar como cópia de segurança.'
+              : 'Tudo fica salvo neste navegador e funciona sem internet. Para compartilhar entre aparelhos, use a sincronização na nuvem (acima), ou faça o backup aqui e importe lá.'}
+            {advanced && usage?.usage != null && ` Uso atual: ${fmtMB(usage.usage)}.`}
           </span>
         </div>
         <div class="toolbar">
           <button type="button" class="btn btn-primary" onClick={doExport}>
-            <Download size={16} /> Exportar (JSON)
+            <Download size={16} /> Fazer backup
           </button>
-          {isOwner && (
+          {advanced && isOwner && (
             <button type="button" class="btn btn-secondary" onClick={() => fileRef.current?.click()}>
               <Upload size={16} /> Importar
             </button>
           )}
-          <input ref={fileRef} type="file" accept="application/json,.json" class="sr-only" onChange={doImport} aria-label="Arquivo de backup" />
+          {advanced && <input ref={fileRef} type="file" accept="application/json,.json" class="sr-only" onChange={doImport} aria-label="Arquivo de backup" />}
         </div>
         {importErrors.length > 0 && (
           <div class="notice" role="alert" style="background:var(--danger-light);color:var(--danger)">
@@ -165,7 +198,7 @@ export function SettingsPage() {
             </div>
           </div>
         )}
-        {isOwner ? (
+        {!advanced ? null : isOwner ? (
           <>
             <div class="divider" />
             <div class="toolbar">
@@ -218,29 +251,35 @@ export function SettingsPage() {
 
       <section class="card card-pad form-section" style="margin-top:16px" aria-labelledby="app">
         <h2 id="app" class="section-title" style="margin:0">Aplicativo</h2>
-        <div class="toolbar">
-          {installable && (
-            <button
-              type="button"
-              class="btn btn-soft"
-              onClick={async () => {
-                const p = getInstallPrompt();
-                if (!p) return;
-                p.prompt();
-                await p.userChoice.catch(() => {});
-              }}
-            >
-              <Smartphone size={16} /> Instalar PanelAI
-            </button>
-          )}
-          <a class="btn btn-secondary" href="#/display">
-            <MonitorSmartphone size={16} /> Display e-ink
-          </a>
-          <button type="button" class="btn btn-secondary hide-mobile" onClick={() => setShortcuts(true)}>
-            <Keyboard size={16} /> Atalhos de teclado
-          </button>
-        </div>
-        {!installable && (
+        {(installable || advanced) && (
+          <div class="toolbar">
+            {installable && (
+              <button
+                type="button"
+                class="btn btn-soft"
+                onClick={async () => {
+                  const p = getInstallPrompt();
+                  if (!p) return;
+                  p.prompt();
+                  await p.userChoice.catch(() => {});
+                }}
+              >
+                <Smartphone size={16} /> Instalar PanelAI
+              </button>
+            )}
+            {advanced && (
+              <>
+                <a class="btn btn-secondary" href="#/display">
+                  <MonitorSmartphone size={16} /> Display e-ink
+                </a>
+                <button type="button" class="btn btn-secondary hide-mobile" onClick={() => setShortcuts(true)}>
+                  <Keyboard size={16} /> Atalhos de teclado
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {advanced && !installable && (
           <p class="small muted">
             Para instalar: no Android/Chrome use "Instalar app" no menu do navegador; no iPhone, toque em Compartilhar → "Adicionar à Tela de Início".
           </p>

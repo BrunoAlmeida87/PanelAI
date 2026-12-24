@@ -590,7 +590,10 @@ function SendToScreen({ layoutId, isActive }) {
   const ready = isValidGithubToken(s.githubToken);
   const send = async () => {
     if (!ready) {
-      toast('Falta a chave do GitHub: salve uma vez em Ajustes → Tela e-ink.', { type: 'error', action: { label: 'Abrir', onClick: () => (location.hash = '#/ajustes') } });
+      toast('Falta a chave do GitHub: salve uma vez em Configurações → Avançado → Tela e-ink.', {
+        type: 'error',
+        action: { label: 'Abrir', onClick: () => (location.hash = '#/ajustes?avancado=1') },
+      });
       return;
     }
     if (Date.now() - sentAt < 60_000) return toast('Pedido já enviado há menos de 1 minuto. A imagem fica pronta em uns 3 minutos.');
@@ -629,7 +632,7 @@ function ButtonLayoutNotice({ keyNumber, layout, active }) {
       <MousePointerClick size={18} />
       <span>
         Este é o layout do <strong>KEY{keyNumber}</strong>: apertando esse botão no aparelho, ele aparece por {minutes} minutos e depois a tela volta
-        sozinha para a principal{active ? ` ("${active.name}")` : ''}. Apertar de novo volta na hora. O tempo fica em Ajustes → Tela e-ink.
+        sozinha para a principal{active ? ` ("${active.name}")` : ''}. Apertar de novo volta na hora. O tempo fica em Configurações → Avançado → Tela e-ink.
         {!sameSize && ` Atenção: o tamanho (${b.w} × ${b.h}) é diferente do layout principal (${a.w} × ${a.h}); a imagem do botão não é gerada assim.`}
       </span>
     </div>

@@ -23,7 +23,7 @@ export function ViewerNotice() {
           </p>
           <p class="small muted" style="margin:0">
             Para usar o PanelAI, saia desta conta e entre com o seu e-mail. As contas de tela são cadastradas pelo responsável em Configurações →
-            Sincronização na nuvem.
+            Avançado → Sincronização na nuvem.
           </p>
           <div class="toolbar">
             <a class="btn btn-primary" href="#/display/tela">

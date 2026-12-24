@@ -175,7 +175,7 @@ Pronto: o que um altera aparece no aparelho do outro em segundos. O topo da tela
 - Se duas pessoas alterarem **o cardápio da mesma semana** exatamente ao mesmo tempo, vale a última gravação. Na prática, com o app aberto, cada um já vê a mudança do outro antes de editar.
 - **Primeira abertura num aparelho novo sem internet:** o PanelAI espera os dados da casa chegarem em vez de abrir vazio.
 - Um mesmo e-mail participa de uma casa. Até 10 pessoas por casa.
-- **Contas de tela** (Configurações → Sincronização na nuvem → Contas de tela): contas só de leitura, usadas para gerar a imagem da tela e-ink pelo GitHub. Leem os dados da casa, mas as regras não deixam gravar, apagar nem mexer na casa. Só o responsável adiciona e remove (até 3). Passo a passo em [DISPLAY.md](DISPLAY.md).
+- **Contas de tela** (Configurações → Avançado → Sincronização na nuvem → Contas de tela): contas só de leitura, usadas para gerar a imagem da tela e-ink pelo GitHub. Leem os dados da casa, mas as regras não deixam gravar, apagar nem mexer na casa. Só o responsável adiciona e remove (até 3). Passo a passo em [DISPLAY.md](DISPLAY.md).
 
 ### Quanto da cota gratuita a casa usa
 
@@ -212,7 +212,7 @@ antigos ficam nos pacotes mensais e a imagem da receita fica em `recipeImages`. 
 | "Este endereço não está autorizado no Firebase" | Passo 3.3: adicionar `brunoalmeida87.github.io` em Domínios autorizados. |
 | "Esse tipo de login não está ativado" | Passo 3.2: ativar Google e/ou E-mail/senha. |
 | "Sem permissão no Firestore" | Passo 5: publicar as regras. Ao criar uma casa: a criação está bloqueada nas regras (veja "Criação de casas"). |
-| "O e-mail … ainda não tem acesso" | O responsável precisa adicionar esse e-mail em Configurações → Pessoas da casa; depois tocar em "Procurar de novo". |
+| "O e-mail … ainda não tem acesso" | O responsável precisa adicionar esse e-mail em Configurações → Avançado → Pessoas da casa; depois tocar em "Procurar de novo". |
 | Convidado(a) não encontra a casa | Conferir se o e-mail adicionado é exatamente o da conta usada; tocar em "Procurar de novo". |
 | A janela do Google não abre no iPhone | Use "Entrar com e-mail e senha". |
 

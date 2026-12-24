@@ -170,7 +170,11 @@ await step('com login, o app reabre direto na casa', async () => {
 
 await step('responsável vê importar e restaurar; sair volta para a tela de entrar', async () => {
   await page.goto(`${BASE}#/ajustes`);
-  await page.getByRole('button', { name: 'Importar' }).waitFor({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Fazer backup' }).waitFor({ timeout: 20000 });
+  // Importar fica no Avançado (1.16).
+  assert((await page.getByRole('button', { name: 'Importar' }).count()) === 0, 'Importar deveria ficar no Avançado');
+  await page.getByRole('tab', { name: 'Avançado' }).click();
+  await page.getByRole('button', { name: 'Importar' }).waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: 'Sair da conta neste aparelho' }).click();
   await page.locator('dialog[open]').getByRole('button', { name: 'Sair', exact: true }).click();
   await page.getByRole('heading', { name: 'Entrar no PanelAI' }).waitFor({ timeout: 30000 });

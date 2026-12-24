@@ -312,7 +312,7 @@ function Route({ route, weekId }) {
     case 'estoque':
       return <StockPage />;
     case 'ajustes':
-      return <SettingsPage />;
+      return <SettingsPage params={route.params} />;
     case 'tarefas':
       return <TasksPage tab={route.arg} params={route.params} />;
     case 'montessori':

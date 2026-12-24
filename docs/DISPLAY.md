@@ -6,6 +6,11 @@ O kit vem com o programa do TRMNL, que depende do serviço pago deles; o PanelAI
 programa pelo seu próprio** (feito com o [ESPHome](https://esphome.io), firmware aberto com suporte
 oficial da Seeed para este kit). Não é preciso conta nem licença do TRMNL.
 
+> **Configurações abre no Básico (1.16):** lá ficam a bateria da tela, **Atualizar a tela agora**, os
+> horários e o layout mostrado. O resto (contas de tela, chave do GitHub, endereço da imagem, botões KEY1 e
+> KEY2, conferência de pedidos, bateria no canto) aparece tocando em **Avançado**, no topo da página. Os
+> caminhos abaixo marcados com **Avançado** estão lá.
+
 A tela mostra o layout montado na aba **Display** e se atualiza sozinha, **nos horários escolhidos em
 Configurações → Tela e-ink**, buscando a imagem pela internet. Fora dos horários, o botão **Atualizar a
 tela agora** do site (ou o botão KEY3 do aparelho) atualiza na hora. Os botões **KEY1 e KEY2** mostram,
@@ -95,7 +100,7 @@ seu provedor aceitar, ou um e-mail novo).
 
 ### 3. Cadastrar a conta de tela na casa (responsável)
 
-PanelAI → **Configurações → Sincronização na nuvem → Contas de tela (só leitura)** → digite o e-mail da
+PanelAI → **Configurações → Avançado → Sincronização na nuvem → Contas de tela (só leitura)** → digite o e-mail da
 tela → **Adicionar tela**.
 
 ### 4. Guardar a conta de tela no GitHub
@@ -114,7 +119,7 @@ Sem esses dois segredos, o workflow "Imagem do display" não faz nada (e não fa
 PanelAI → **Configurações → Tela e-ink**:
 
 1. **Horários de atualização**: adicione um ou mais (ex.: 06:00 e 18:00).
-2. **Ativar endereço da imagem**.
+2. **Ativar endereço da imagem** (enquanto não estiver ativado, aparece também no Básico).
 3. Confira na aba **Display** se o layout escolhido para o display está no modelo **7,5" — 800 × 480**
    e com as cores **Preto e branco** (a seção Tela e-ink avisa se não estiver).
 
@@ -123,7 +128,7 @@ PanelAI → **Configurações → Tela e-ink**:
 A chave deixa o site pedir a imagem nova ao GitHub na hora. Ela só consegue rodar o GitHub Actions do
 PanelAI: não mexe no código, nos segredos nem nos dados da casa.
 
-1. PanelAI → Configurações → Tela e-ink → **Atualizar sem esperar o horário** → **Como criar a chave**
+1. PanelAI → Configurações → **Avançado** → Tela e-ink → **Atualizar sem esperar o horário** → **Como criar a chave**
    → **a página do GitHub que cria a chave**. Ela já abre preenchida: nome "PanelAI tela", sem data para
    vencer e com a permissão **Actions: Read and write**.
 2. Em **Repository access**, escolha **Only select repositories** e selecione **PanelAI**.
@@ -150,7 +155,7 @@ publicada** mostra a imagem.
 
 Sem instalar nada no computador: só o **Chrome** ou o **Edge** e um cabo USB-C **de dados**.
 
-1. PanelAI → Configurações → Tela e-ink → **Instalar o programa na tela** (abre
+1. PanelAI → Configurações → **Avançado** → Tela e-ink → **Instalar o programa na tela** (abre
    `<site>/instalar-tela.html`).
 2. Ligue a placa da tela no computador pelo cabo (chave em ON) e clique em **Instalar o PanelAI na
    tela** → escolha o aparelho na lista → marque **Apagar o aparelho** (remove o programa do TRMNL)
@@ -161,7 +166,7 @@ Sem instalar nada no computador: só o **Chrome** ou o **Edge** e um cabo USB-C 
      nome). No fim da instalação, aperte RESET uma vez se a tela não mudar.
 3. **Wi-Fi**: na mesma janela, escolha a rede da casa (2,4 GHz) e a senha.
 4. **Visitar o aparelho** (ou abra o `http://…` que aparece na tela) → no campo **Endereço da
-   imagem**, cole o endereço de Configurações → Tela e-ink → **Copiar endereço**.
+   imagem**, cole o endereço de Configurações → **Avançado** → Tela e-ink → **Copiar endereço**.
 5. Em poucos segundos a tela mostra o PanelAI. Pode tirar o cabo.
 
 Se a janela fechar antes do Wi-Fi, a própria tela mostra o caminho: no celular, conecte-se à rede

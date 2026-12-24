@@ -58,7 +58,7 @@ Use um e-mail **só para o assistente**, que você consiga abrir para confirmar.
 
 ### 4. Cadastrar o assistente na casa
 
-No seu PanelAI (como responsável): **Configurações → Nuvem → Assistente (Claude) → Adicionar
+No seu PanelAI (como responsável): **Configurações → Avançado → Nuvem → Assistente (Claude) → Adicionar
 assistente**, com o e-mail do passo 3.
 
 ### 5. Guardar o e-mail e a senha nas sessões do Claude Code
@@ -87,7 +87,7 @@ Numa sessão nova, peça: "mostre o cardápio de hoje no PanelAI". O Claude roda
 
 ## Como desligar
 
-- **Na hora:** Configurações → Nuvem → Assistente → lixeira. A conta perde o acesso imediatamente.
+- **Na hora:** Configurações → Avançado → Nuvem → Assistente → lixeira. A conta perde o acesso imediatamente.
 - Apague as duas variáveis do ambiente (passo 5).
 - Se quiser, apague a conta em Firebase → **Authentication → Usuários**.
 

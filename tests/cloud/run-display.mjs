@@ -99,6 +99,18 @@ async function adminList(p) {
   return (await r.json()).documents ?? [];
 }
 
+/** Fotos da tela de Configurações (computador e celular), só com PANELAI_CAPTURA=pasta. */
+async function capturarAjustes(page, nome) {
+  const pasta = process.env.PANELAI_CAPTURA;
+  const antes = page.viewportSize();
+  await page.screenshot({ path: path.join(pasta, `${nome}-computador.png`), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(pasta, `${nome}-celular.png`), fullPage: true });
+  await page.setViewportSize(antes);
+  await page.waitForTimeout(300);
+}
+
 const publishScript = (dir, env = {}) =>
   run('node', ['scripts/display-png.mjs', '--publicar', dir, '--site', BASE], { PANELAI_TELA_EMAIL: SCREEN, PANELAI_TELA_SENHA: PASSWORD, GITHUB_ACTIONS: '', GITHUB_OUTPUT: '', ...env }, { capture: true });
 
@@ -390,10 +402,28 @@ await step('"Atualizar a tela agora": salva a chave do GitHub, pede a imagem e m
       const text = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
       throw new Error(`${e.message.split('\n')[0]} — na página: ${text.slice(0, 400)}`);
     });
-  // Bateria mandada pela tela (passo anterior) e a tela do botão.
+  // Bateria mandada pela tela (passo anterior).
   await tela.getByText('Bateria da tela: 64%').waitFor({ timeout: 15000 });
   await tela.getByText('Programa da tela: 1.8.0').waitFor({ timeout: 5000 });
+  // Básico (1.16): o do dia a dia; chave, endereço, botões KEY1/KEY2 e pessoas ficam no Avançado.
+  await tela.getByRole('button', { name: 'Remover o horário 06:00' }).waitFor({ timeout: 5000 });
+  for (const hidden of ['Chave do GitHub', 'Endereço para o aparelho', 'Botões KEY1 e KEY2', 'Mostrar a bateria no canto da tela']) {
+    assert((await tela.getByText(hidden).count()) === 0, `"${hidden}" deveria ficar no Avançado`);
+  }
+  for (const hidden of ['Pessoas da casa', 'Contas de tela (só leitura)', 'Assistente (Claude)', 'Convidar pessoa']) {
+    assert((await page.getByText(hidden, { exact: true }).count()) === 0, `"${hidden}" deveria ficar no Avançado`);
+  }
+  assert((await page.getByRole('button', { name: 'Importar' }).count()) === 0, 'Importar deveria ficar no Avançado');
+  await page.getByRole('button', { name: 'Sair da conta neste aparelho' }).waitFor();
+  await page.getByRole('button', { name: 'Fazer backup' }).waitFor();
+  if (process.env.PANELAI_CAPTURA) await capturarAjustes(page, 'ajustes-basico');
+  // Avançado: tudo aparece no seu lugar.
+  await page.getByRole('tab', { name: 'Avançado' }).click();
+  await page.getByText('Pessoas da casa', { exact: true }).waitFor({ timeout: 5000 });
+  await page.getByText('Contas de tela (só leitura)').waitFor();
   await tela.getByText('Semana teste').first().waitFor({ timeout: 5000 });
+  await tela.getByText('Endereço para o aparelho').waitFor();
+  if (process.env.PANELAI_CAPTURA) await capturarAjustes(page, 'ajustes-avancado');
   // A chave da casa aparece só mascarada.
   await tela.getByText(`github_pat_…${seed.githubToken.slice(-4)}`).waitFor({ timeout: 10000 });
   assert(!(await page.content()).includes(seed.githubToken), 'a chave apareceu inteira na página');
@@ -460,7 +490,8 @@ await step('geração automática: sair do app com mudança pendente pede na hor
   };
   await uiSignIn(page, OWNER);
   await page.getByRole('heading', { name: 'Cardápio' }).first().waitFor({ timeout: 30000 });
-  await page.goto(`${BASE}#/ajustes`);
+  // Já no Avançado: o passo 2 muda a conferência de pedidos, que fica lá (1.16).
+  await page.goto(`${BASE}#/ajustes?avancado=1`);
   const tela = page.locator('section[aria-labelledby="tela-eink"]');
   await tela.getByRole('button', { name: 'Atualizar a tela agora' }).waitFor({ timeout: 30000 });
   // 1. Toca em "Atualizar a tela agora" e sai do app logo em seguida: um pedido só.
