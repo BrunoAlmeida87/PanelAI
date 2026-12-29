@@ -25,7 +25,7 @@ import { createNote, deleteNote, setNoteItem, updateNote } from '../storage/note
 import { deleteEvent, saveEvent } from '../storage/calendarActions.js';
 import { saveLayout } from '../storage/displayActions.js';
 import { screenLayout } from '../storage/cardPlacement.js';
-import { cardType, changeCardType } from '../display/model.js';
+import { cardType, changeCardType, newCard } from '../display/model.js';
 import { emptyWeek } from '../services/demand.js';
 import { knownMealTags } from '../services/mealTexts.js';
 import { MEAL_SLOTS, MEAL_SLOT_IDS, slotLabel } from '../models/constants.js';
@@ -442,14 +442,40 @@ function displayContagem(a) {
     return { text: `Display: contagem regressiva alterada (id ${card.id}).`, changed: true };
   }
   if (!opts.target) fail('Diga a data: { "data": "01/01/2027" }.');
+  if (a.embaixo != null) return splitCard(layout, card, Number(a.embaixo), opts);
   replaceCard(layout, card, 'countdown', opts);
   return { text: `Display: "${cardLabel(card.before ?? card)}" agora é uma contagem regressiva até ${formatDayMonth(opts.target)} (mesmo lugar e tamanho). Para voltar: display-voltar { "card": "${card.id}" }.`, changed: true };
+}
+
+/**
+ * Abre espaço: o card diminui de baixo para cima `rows` linhas e a contagem entra no espaço que sobrou,
+ * com a mesma largura. O tamanho de antes fica guardado na contagem (splitFrom); display-voltar tira a
+ * contagem e devolve o tamanho.
+ */
+function splitCard(layout, card, rows, opts) {
+  if (!Number.isInteger(rows) || rows < 1 || rows >= card.h) fail(`"embaixo": de 1 a ${card.h - 1} linhas (o card "${cardLabel(card)}" tem ${card.h}).`);
+  const cd = newCard('countdown', { x: card.x, y: card.y + card.h - rows, w: card.w, h: rows });
+  const added = { ...cd, border: card.border ?? cd.border, options: { ...cd.options, ...opts }, splitFrom: { id: card.id, y: card.y, h: card.h } };
+  const cards = layout.cards.map((c) => (c.id === card.id ? { ...c, h: c.h - rows } : c));
+  saveLayout({ ...layout, cards: [...cards, added] });
+  return {
+    text: `Display: "${cardLabel(card)}" ficou com ${card.h - rows} linhas e a contagem regressiva até ${formatDayMonth(opts.target)} entrou embaixo (${rows} linhas). Para voltar: display-voltar { "card": "${added.id}" }.`,
+    changed: true,
+  };
 }
 
 /** { card } — devolve o card que estava antes de display-recado (com todas as opções dele). */
 function displayVoltar(a) {
   const layout = displayLayout();
   const card = findCard(layout, a.card);
+  if (card.splitFrom) {
+    // Contagem que abriu espaço num card: sai, e o card volta ao tamanho de antes.
+    const { id, y, h } = card.splitFrom;
+    const cards = layout.cards.filter((c) => c.id !== card.id).map((c) => (c.id === id ? { ...c, y, h } : c));
+    saveLayout({ ...layout, cards });
+    const owner = cards.find((c) => c.id === id);
+    return { text: `Display: tirei "${cardLabel(card)}"${owner ? ` e "${cardLabel(owner)}" voltou ao tamanho de antes` : ''}.`, changed: true };
+  }
   if (!card.before) fail(`O card "${cardLabel(card)}" não foi trocado pelo assistente: não há o que voltar (pelo app: editor do Display → "Trocar por").`);
   const { before } = card;
   const back = { ...before, id: card.id, x: card.x, y: card.y, w: card.w, h: card.h };
@@ -531,7 +557,7 @@ export const COMMANDS = {
   'compromisso-apagar': { run: compromissoApagar, help: '{ "id": "..." }' },
   'ver-display': { run: verDisplay, help: '{} (os cards do layout que está na tela)' },
   'display-recado': { run: displayRecado, help: '{ "recado": "título", "card": "cardápio" | id } (o card mostra o recado; o de antes fica guardado)' },
-  'display-contagem': { run: displayContagem, help: '{ "card": "imagem" | id, "data": "01/01/2027", "texto": "para 2027", "no_dia": "Feliz 2027!", "todo_ano": false } (o card vira contagem regressiva; o de antes fica guardado)' },
+  'display-contagem': { run: displayContagem, help: '{ "card": "imagem" | id, "data": "01/01/2027", "texto": "para 2027", "no_dia": "Feliz 2027!", "todo_ano": false } (o card vira contagem regressiva; o de antes fica guardado). Com "embaixo": 4, o card diminui 4 linhas e a contagem entra embaixo' },
   'display-voltar': { run: displayVoltar, help: '{ "card": "id" } (desfaz o display-recado)' },
   'atualizar-tela': { run: atualizarTela, help: '{}' },
 };

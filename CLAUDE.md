@@ -462,7 +462,8 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `countdownView` em `src/display/countdown.js` (testes `tests/unit/countdown.test.js`): conta pelo `data.today` (dia da imagem,
   fuso da casa); `yearly` conta para o próximo ano e 29/02 vira 28/02. Número grande com container query (`cqh`/`cqw`) em
   display.css. Campo `type: 'date'` no editor (`OptionField`). Assistente: `display-contagem` (troca um card, guarda o de antes;
-  "01/01" sem ano = o próximo). Teste de tela 14d3.
+  "01/01" sem ano = o próximo; com `embaixo: N` o card diminui N linhas e a contagem entra embaixo, guardando o tamanho em
+  `splitFrom` — pedido do dono: "abra um espaço, diminua a imagem e coloque embaixo"). Teste de tela 14d3.
 - **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).
   Teste de tela 14d2.
 
