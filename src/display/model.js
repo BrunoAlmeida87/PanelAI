@@ -460,6 +460,19 @@ export const CARD_TYPES = [
     options: [{ key: 'noteId', label: 'Recado', type: 'note', default: null }],
   },
   {
+    // Quantos dias faltam para uma data (regras em countdown.js). Pedido do dono, 29/12/2026.
+    id: 'countdown',
+    label: 'Contagem regressiva',
+    description: 'Quantos dias faltam para uma data: Ano Novo, aniversário, viagem, volta às aulas.',
+    size: { w: 4, h: 3 },
+    options: [
+      { key: 'target', label: 'Data', type: 'date', default: '' },
+      { key: 'text', label: 'Depois do número (ex.: para 2027)', type: 'text', default: '' },
+      { key: 'todayText', label: 'No dia (ex.: Feliz 2027! 🎆)', type: 'text', default: 'É hoje!' },
+      { key: 'yearly', label: 'Repetir todo ano (aniversário)', type: 'toggle', default: false },
+    ],
+  },
+  {
     // Foto enviada em Display → Imagens, desenhada em preto e branco (regras em photo.js).
     id: 'photo',
     label: 'Imagem',
@@ -496,7 +509,7 @@ export function newCard(type, rect = {}) {
     w: rect.w ?? t.size.w,
     h: rect.h ?? t.size.h,
     title: '',
-    showTitle: type !== 'clock' && type !== 'note' && type !== 'photo',
+    showTitle: !['clock', 'note', 'photo', 'countdown'].includes(type),
     fontScale: 1,
     border: 'line',
     invert: false,

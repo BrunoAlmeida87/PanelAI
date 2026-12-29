@@ -612,6 +612,41 @@ async function flows(browser, label, opts) {
     return '1 dia (hoje) no card; o botão de diminuir para em 1';
   });
 
+  await step(`[${label}] 14d3. contagem regressiva: data, texto e o número grande`, async () => {
+    await page.goto(`${BASE}#/display`);
+    const insp = page.locator('.display-inspector');
+    const list = insp.getByRole('list', { name: 'Cards nesta tela' });
+    await list.waitFor();
+    await list.getByLabel('Trocar Lista de compras por').selectOption('countdown');
+    const cd = page.locator('.display-stage .eink-card[data-type="countdown"]');
+    await cd.getByText('Escolha a data no editor do card.').waitFor();
+    await page.locator('.display-stage .edit-box[aria-label^="Contagem regressiva:"]').click();
+    const now = new Date();
+    const alvo = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3);
+    const iso = `${alvo.getFullYear()}-${String(alvo.getMonth() + 1).padStart(2, '0')}-${String(alvo.getDate()).padStart(2, '0')}`;
+    await insp.getByLabel('Data', { exact: true }).fill(iso);
+    await insp.getByLabel('Depois do número (ex.: para 2027)').fill('para a festa');
+    await insp.getByLabel('Depois do número (ex.: para 2027)').press('Tab');
+    await cd.locator('.cd-num').getByText('3', { exact: true }).waitFor();
+    const txt = (await cd.locator('.eink-countdown').innerText()).replace(/\s+/g, ' ').trim();
+    assert(txt.startsWith('Faltam 3 dias para a festa ') && /, \d\d\/\d\d$/.test(txt), `card: ${txt}`);
+    // O número cresce com o card (container query) e cabe nele.
+    const r = await cd.evaluate((el) => {
+      const n = el.querySelector('.cd-num').getBoundingClientRect();
+      const c = el.getBoundingClientRect();
+      return { num: n.height, card: c.height, inside: n.top >= c.top - 1 && n.bottom <= c.bottom + 1 };
+    });
+    assert(r.inside && r.num > r.card * 0.25, JSON.stringify(r));
+    await shot('contagem-regressiva');
+    // Desfaz (o layout volta como estava para os próximos testes).
+    await insp.getByRole('button', { name: 'Tela', exact: true }).click();
+    for (let i = 0; i < 5 && (await cd.count()); i++) {
+      await page.locator('.display-toolbar').getByRole('button', { name: 'Desfazer' }).click();
+    }
+    await page.locator('.display-stage .eink-card[data-type="shopping"]').waitFor();
+    return `"${txt}"; número com ${Math.round(r.num)}px num card de ${Math.round(r.card)}px`;
+  });
+
   await step(`[${label}] 14e. calendário: compromisso, aniversário e o mês na tela do KEY2`, async () => {
     // Tarefas → Calendário: um compromisso com horário e um aniversário.
     await page.goto(`${BASE}#/tarefas`);

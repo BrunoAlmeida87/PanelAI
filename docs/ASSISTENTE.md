@@ -123,6 +123,7 @@ node scripts/agente.mjs <comando> '<dados em JSON>' [--simular] [--tela]
 | `ver-calendario` / `compromisso` / `compromisso-apagar` | `{"titulo":"Pediatra","data":"20/12","hora":"15h"}` |
 | `ver-display` | `{}` — os cards do layout que está na tela, com o id de cada um |
 | `display-recado` | `{"recado":"Feliz Natal","card":"cardápio"}` — o card passa a mostrar o recado, no mesmo lugar e tamanho; o card de antes fica guardado nele |
+| `display-contagem` | `{"card":"imagem","data":"01/01","texto":"para 2027","no_dia":"Feliz 2027! 🎆"}` — o card vira uma contagem regressiva ("Faltam 3 dias para 2027"), no mesmo lugar; data sem o ano que já passou = a do ano que vem; `"todo_ano":true` para aniversários; com `"embaixo":4` o card **diminui** 4 linhas e a contagem entra no espaço de baixo (o `display-voltar` na contagem tira ela e devolve o tamanho) |
 | `display-voltar` | `{"card":"card_…"}` — devolve o card de antes, com todas as opções (desfaz o `display-recado`) |
 | `atualizar-tela` | `{}` |
 

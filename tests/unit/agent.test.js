@@ -270,3 +270,68 @@ describe('assistente: trocar um card do display por um recado', () => {
     expect(() => runCommand('display-voltar', { card: 'card_clock' })).toThrow(/não foi trocado/);
   });
 });
+
+describe('assistente: contagem regressiva no display', () => {
+  const IMG = { id: 'card_img', type: 'photo', x: 8, y: 1, w: 8, h: 11, title: '', showTitle: false, fontScale: 1, border: 'line', invert: false, options: { photoId: 'f1', fit: 'cover' } };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00'));
+    setWriter(async () => {});
+    loadFromChanges({});
+    setState((s) => ({
+      ready: true,
+      mode: 'cloud',
+      cloud: { ...s.cloud, user: { email: 'claude@exemplo.com', name: 'Claude' }, serverSynced: true, readOnly: false },
+      settings: { ...s.settings, displayLayoutId: 'lay1' },
+      displayLayouts: { lay1: { id: 'lay1', name: 'Cozinha', grid: { cols: 16, rows: 12 }, cards: [IMG] } },
+    }));
+  });
+  afterEach(() => vi.useRealTimers());
+  const card = () => getState().displayLayouts.lay1.cards[0];
+
+  it('troca o card por uma contagem até 01/01 do ano que vem e volta igual', () => {
+    runCommand('display-contagem', { card: 'imagem', data: '01/01', texto: 'para 2027', no_dia: 'Feliz 2027! 🎆' });
+    expect(card()).toMatchObject({ type: 'countdown', x: 8, w: 8, h: 11, showTitle: false, options: { target: '2027-01-01', text: 'para 2027', todayText: 'Feliz 2027! 🎆', yearly: false } });
+    expect(card().before).toEqual(IMG);
+    runCommand('display-contagem', { card: 'card_img', texto: 'para o Ano Novo' });
+    expect(card().options).toMatchObject({ target: '2027-01-01', text: 'para o Ano Novo' });
+    runCommand('display-voltar', { card: 'card_img' });
+    expect(card()).toEqual(IMG);
+  });
+
+  it('pede a data', () => {
+    expect(() => runCommand('display-contagem', { card: 'imagem' })).toThrow(/Diga a data/);
+  });
+});
+
+describe('assistente: contagem embaixo de um card (abre espaço)', () => {
+  const IMG = { id: 'card_img', type: 'photo', x: 8, y: 1, w: 8, h: 11, title: '', showTitle: false, fontScale: 1, border: 'thick', invert: false, options: { photoId: 'f1' } };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00'));
+    setWriter(async () => {});
+    loadFromChanges({});
+    setState((s) => ({
+      ready: true,
+      mode: 'cloud',
+      cloud: { ...s.cloud, user: { email: 'claude@exemplo.com', name: 'Claude' }, serverSynced: true, readOnly: false },
+      settings: { ...s.settings, displayLayoutId: 'lay1' },
+      displayLayouts: { lay1: { id: 'lay1', name: 'Cozinha', grid: { cols: 16, rows: 12 }, cards: [IMG] } },
+    }));
+  });
+  afterEach(() => vi.useRealTimers());
+  const cards = () => getState().displayLayouts.lay1.cards;
+
+  it('a imagem diminui, a contagem entra embaixo, e volta tudo igual', () => {
+    runCommand('display-contagem', { card: 'imagem', data: '01/01', texto: 'para 2027', embaixo: 4 });
+    const [img, cd] = cards();
+    expect(img).toMatchObject({ id: 'card_img', y: 1, h: 7 });
+    expect(cd).toMatchObject({ type: 'countdown', x: 8, y: 8, w: 8, h: 4, border: 'thick', options: { target: '2027-01-01', text: 'para 2027' } });
+    runCommand('display-voltar', { card: cd.id });
+    expect(cards()).toEqual([IMG]);
+  });
+
+  it('recusa tirar o card inteiro', () => {
+    expect(() => runCommand('display-contagem', { card: 'imagem', data: '01/01', embaixo: 11 })).toThrow(/de 1 a 10 linhas/);
+  });
+});
