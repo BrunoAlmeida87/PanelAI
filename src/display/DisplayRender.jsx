@@ -15,6 +15,7 @@ import { formatAge, montessoriCategory } from '../models/montessori.js';
 import { MONTH_NAMES, monthGrid, monthOf } from '../models/calendar.js';
 import { noteName } from '../models/notes.js';
 import { NoteCard } from './NoteRender.jsx';
+import { countdownView } from './countdown.js';
 import { useMonoEmoji } from './monoEmoji.js';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -133,6 +134,8 @@ function CardBody({ card, data }) {
       return <Photo card={card} o={o} data={data} />;
     case 'note':
       return <NoteCard o={o} data={data} />;
+    case 'countdown':
+      return <Countdown o={o} data={data} />;
     default:
       return <Empty>Card desconhecido</Empty>;
   }
@@ -443,6 +446,41 @@ function Prep({ o, data }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// ---------- Contagem regressiva ----------
+
+function Countdown({ o, data }) {
+  const v = countdownView({ today: data.today, target: o.target, yearly: !!o.yearly });
+  if (v.state === 'none') return <Empty>Escolha a data no editor do card.</Empty>;
+  const when = `${weekdayName(v.date).toLowerCase()}, ${formatDayMonth(v.date)}`;
+  if (v.state === 'today') {
+    return (
+      <div class="eink-countdown today">
+        <span class="cd-big">{o.todayText || 'É hoje!'}</span>
+        <span class="cd-date">{when}</span>
+      </div>
+    );
+  }
+  if (v.state === 'past') {
+    return (
+      <div class="eink-countdown past">
+        <span class="cd-text">{o.text ? `${o.text}: ` : ''}foi em {when}</span>
+        <span class="cd-date">há {v.days} {v.days === 1 ? 'dia' : 'dias'}</span>
+      </div>
+    );
+  }
+  return (
+    <div class="eink-countdown">
+      <span class="cd-pre">{v.days === 1 ? 'Falta' : 'Faltam'}</span>
+      <span class="cd-num">{v.days}</span>
+      <span class="cd-text">
+        {v.days === 1 ? 'dia' : 'dias'}
+        {o.text ? ` ${o.text}` : ''}
+      </span>
+      <span class="cd-date">{v.days === 1 ? `amanhã (${when})` : when}</span>
+    </div>
   );
 }
 

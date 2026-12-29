@@ -1239,6 +1239,13 @@ function OptionField({ def, value, onChange, card }) {
           <Stepper value={value} min={def.min ?? 0} max={def.max ?? 100} decimals={0} label={def.label} onChange={onChange} />
         </div>
       );
+    case 'date':
+      return (
+        <label class="field">
+          <span class="label">{def.label}</span>
+          <input class="input" type="date" value={value ?? ''} onChange={(e) => onChange(e.currentTarget.value)} />
+        </label>
+      );
     case 'textarea':
       return (
         <label class="field">

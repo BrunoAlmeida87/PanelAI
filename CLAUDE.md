@@ -457,6 +457,12 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   mesmo pedido do botão de Ajustes → Tela e-ink (`requestScreenUpdate`). Só com a nuvem e sem `readOnly`. Sem
   a chave do GitHub, avisa e oferece abrir Ajustes. Se o layout aberto não é o do display, pergunta e o
   torna ativo antes de pedir. 1 minuto entre pedidos.
+- **Contagem regressiva (1.16.0, 29/12/2026, pedido do dono para o Ano Novo):** card **`countdown`** (opções `target`
+  data AAAA-MM-DD, `text` depois do número, `todayText` no dia, `yearly` repete todo ano; sem título por padrão). Regra pura
+  `countdownView` em `src/display/countdown.js` (testes `tests/unit/countdown.test.js`): conta pelo `data.today` (dia da imagem,
+  fuso da casa); `yearly` conta para o próximo ano e 29/02 vira 28/02. Número grande com container query (`cqh`/`cqw`) em
+  display.css. Campo `type: 'date'` no editor (`OptionField`). Assistente: `display-contagem` (troca um card, guarda o de antes;
+  "01/01" sem ano = o próximo). Teste de tela 14d3.
 - **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).
   Teste de tela 14d2.
 
@@ -503,7 +509,8 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   crianças, Montessori nem `meta/calendars`; não muda settings nem a casa. **Layouts (1.15, 24/12/2026, pedido do dono):**
   só **altera** os que existem (`agentUpdates` nas regras, `AGENT_UPDATE` + `exists` em `agentMayWrite`; não cria nem apaga):
   `display-recado` põe um recado no lugar de um card do layout do display (mesmo lugar/tamanho, via `changeCardType`) e guarda
-  o card de antes em `card.before`; `display-voltar` devolve ele igual; `ver-display` lista os cards.
+  o card de antes em `card.before`; `display-voltar` devolve ele igual; `ver-display` lista os cards (com lugar e tamanho);
+  `display-contagem` (1.16) faz o mesmo com o card de contagem regressiva.
 - **Programa `scripts/agente.mjs`** (`node scripts/agente.mjs ajuda`): API REST do Firebase (sem SDK; Referer do site
   por causa da chave restrita), lê o permitido para um `Mirror`, monta o estado com `loadFromChanges` e roda
   **as mesmas ações dos botões** (`src/agent/commands.js`, comandos em português com JSON). Grava com

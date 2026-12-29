@@ -387,8 +387,9 @@ function verDisplay() {
   const layout = displayLayout();
   const lines = [...layout.cards]
     .sort((a, b) => a.y - b.y || a.x - b.x)
-    .map((c) => `  ${cardLabel(c)}${c.before ? ` (no lugar de: ${cardLabel(c.before)})` : ''} · id ${c.id}`);
-  return { text: `Display: layout "${layout.name}"\n${lines.join('\n') || '  (sem cards)'}` };
+    .map((c) => `  ${cardLabel(c)}${c.before ? ` (no lugar de: ${cardLabel(c.before)})` : ''} · coluna ${c.x + 1}, linha ${c.y + 1}, ${c.w}×${c.h} · id ${c.id}`);
+  const g = layout.grid ?? {};
+  return { text: `Display: layout "${layout.name}" (grade de ${g.cols ?? '?'} colunas × ${g.rows ?? '?'} linhas)\n${lines.join('\n') || '  (sem cards)'}` };
 }
 
 /**
@@ -400,11 +401,49 @@ function displayRecado(a) {
   const layout = displayLayout();
   const card = findCard(layout, a.card);
   if (card.type === 'note' && card.options?.noteId === note.id) return { text: `O card já mostra "${noteName(note)}".` };
-  const before = card.before ?? card;
-  const fresh = changeCardType(card, 'note');
-  const next = { ...fresh, options: { ...fresh.options, noteId: note.id }, before };
+  replaceCard(layout, card, 'note', { noteId: note.id });
+  return { text: `Display: "${cardLabel(card.before ?? card)}" agora mostra o recado "${noteName(note)}" (mesmo lugar e tamanho). Para voltar: display-voltar { "card": "${card.id}" }.`, changed: true };
+}
+
+/** Troca o card por outro tipo (mesmo lugar, tamanho e aparência), guardando o de antes em card.before. */
+function replaceCard(layout, card, type, options) {
+  const fresh = changeCardType(card, type);
+  const next = { ...fresh, options: { ...fresh.options, ...options }, before: card.before ?? card };
   saveLayout({ ...layout, cards: layout.cards.map((c) => (c.id === card.id ? next : c)) });
-  return { text: `Display: "${cardLabel(before)}" agora mostra o recado "${noteName(note)}" (mesmo lugar e tamanho). Para voltar: display-voltar { "card": "${card.id}" }.`, changed: true };
+  return next;
+}
+
+/** Nomes em português das opções do card de contagem regressiva. */
+function countdownOptions(a) {
+  const o = {};
+  if (a.data != null) {
+    let d = day(a.data);
+    // "01/01" sem o ano já passou neste ano: é o do ano que vem.
+    if (/^\d{1,2}\/\d{1,2}$/.test(String(a.data).trim()) && d < todayISO()) d = `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`;
+    o.target = d;
+  }
+  if (a.texto != null) o.text = String(a.texto).trim().slice(0, 60);
+  if (a.no_dia != null) o.todayText = String(a.no_dia).trim().slice(0, 60);
+  if (a.todo_ano != null) o.yearly = !!a.todo_ano;
+  return o;
+}
+
+/**
+ * { card, data: "01/01/2027", texto: "para 2027", no_dia: "Feliz 2027! 🎆", todo_ano: false } — o card passa a ser
+ * uma contagem regressiva no mesmo lugar (o de antes fica guardado; display-voltar devolve). Num card que já é
+ * contagem, só muda as opções dadas.
+ */
+function displayContagem(a) {
+  const layout = displayLayout();
+  const card = findCard(layout, a.card);
+  const opts = countdownOptions(a);
+  if (card.type === 'countdown') {
+    saveLayout({ ...layout, cards: layout.cards.map((c) => (c.id === card.id ? { ...c, options: { ...c.options, ...opts } } : c)) });
+    return { text: `Display: contagem regressiva alterada (id ${card.id}).`, changed: true };
+  }
+  if (!opts.target) fail('Diga a data: { "data": "01/01/2027" }.');
+  replaceCard(layout, card, 'countdown', opts);
+  return { text: `Display: "${cardLabel(card.before ?? card)}" agora é uma contagem regressiva até ${formatDayMonth(opts.target)} (mesmo lugar e tamanho). Para voltar: display-voltar { "card": "${card.id}" }.`, changed: true };
 }
 
 /** { card } — devolve o card que estava antes de display-recado (com todas as opções dele). */
@@ -492,6 +531,7 @@ export const COMMANDS = {
   'compromisso-apagar': { run: compromissoApagar, help: '{ "id": "..." }' },
   'ver-display': { run: verDisplay, help: '{} (os cards do layout que está na tela)' },
   'display-recado': { run: displayRecado, help: '{ "recado": "título", "card": "cardápio" | id } (o card mostra o recado; o de antes fica guardado)' },
+  'display-contagem': { run: displayContagem, help: '{ "card": "imagem" | id, "data": "01/01/2027", "texto": "para 2027", "no_dia": "Feliz 2027!", "todo_ano": false } (o card vira contagem regressiva; o de antes fica guardado)' },
   'display-voltar': { run: displayVoltar, help: '{ "card": "id" } (desfaz o display-recado)' },
   'atualizar-tela': { run: atualizarTela, help: '{}' },
 };

@@ -474,6 +474,40 @@
   margin-bottom: 0.2em;
 }
 
+/* Contagem regressiva: o número cresce com o card (container query). */
+.eink-countdown {
+  height: 100%;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.05;
+  gap: 0.1em;
+}
+.eink-countdown .cd-pre,
+.eink-countdown .cd-date {
+  font-size: 0.8em;
+  font-weight: 500;
+}
+.eink-countdown .cd-num {
+  font-family: var(--title-font);
+  font-weight: 900;
+  font-size: min(48cqh, 55cqw);
+  line-height: 0.95;
+}
+.eink-countdown .cd-text {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  font-size: 1.15em;
+}
+.eink-countdown .cd-big {
+  font-family: var(--title-font);
+  font-weight: 800;
+  font-size: min(26cqh, 14cqw);
+}
+
 .eink-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
