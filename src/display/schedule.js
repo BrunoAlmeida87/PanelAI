@@ -242,9 +242,11 @@ export function zonedDateISO(ms, timeZone) {
  */
 export function nextUpdateTimes(device, fromMs, { days = 8, limit = 24 } = {}) {
   const { times, timeZone } = normalizeDisplayDevice(device);
-  if (!times.length) return [];
+  // Horários extras vindos da página (ex.: véspera de uma contagem regressiva com horas), em ms.
+  const extra = Array.isArray(device?.extraTimes) ? device.extraTimes.filter((t) => Number.isFinite(t) && t > fromMs) : [];
+  if (!times.length && !extra.length) return [];
   const start = zonedParts(fromMs, timeZone);
-  const out = new Set();
+  const out = new Set(extra.map(Math.floor));
   for (let d = 0; d <= days; d++) {
     // Conta os dias em UTC para não depender do fuso de quem roda o código.
     const day = new Date(Date.UTC(start.year, start.month - 1, start.day + d));
@@ -352,7 +354,7 @@ export function buildDeviceConfig({ device, nowMs, referenceMs = nowMs, width, h
     horarios: dev.times,
     fuso: dev.timeZone,
     // Cada horário daqui tem a sua imagem pronta: tela-<horário>.png (slotImageFile).
-    proximas: nextUpdateTimes(dev, nowMs, { limit }).map(sec),
+    proximas: nextUpdateTimes(device, nowMs, { limit }).map(sec),
     // Último "Atualizar a tela agora" (segundos UTC; 0 = nunca). A tela redesenha quando muda.
     pedido: sec(dev.requestedAt),
     // De quanto em quanto tempo conferir pedidos (segundos; 0 = não confere) e em que janelas.

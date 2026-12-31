@@ -464,6 +464,12 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   display.css. Campo `type: 'date'` no editor (`OptionField`). Assistente: `display-contagem` (troca um card, guarda o de antes;
   "01/01" sem ano = o próximo; com `embaixo: N` o card diminui N linhas e a contagem entra embaixo, guardando o tamanho em
   `splitFrom` — pedido do dono: "abra um espaço, diminua a imagem e coloque embaixo"). Teste de tela 14d3.
+  **Véspera com horas e minutos (1.16.1, 31/12/2026, pedido do dono: "de meia em meia hora, quanto tempo falta, hora e
+  minuto, pro ano novo, só hoje"):** opção `lastDayHours` (assistente: `"horas": true`). Na véspera da data o card mostra
+  "Faltam 10h30 … à meia-noite" (conta pelo `data.now`, o momento da imagem) e a página expõe `extraTimes` no
+  `#panelai-publicacao` (`countdownExtraTimes`: :00 e :30 até a meia-noite da data); o gerador soma esses horários aos da casa
+  (`device.extraTimes` → `nextUpdateTimes`, `proximas`, despertador), cada um com a sua imagem pronta. Fora da véspera não
+  há horários extras: a tela volta sozinha ao normal. Firmware e regras não mudaram.
 - **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).
   Teste de tela 14d2.
 

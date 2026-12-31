@@ -340,7 +340,8 @@ async function publish(outRoot) {
 
     await signIn(page, email, password);
     let info = await readScreenInfo(page, screenUrl({ publish: true }));
-    const { device } = info;
+    // Horários extras da página (véspera de uma contagem com horas e minutos) somados aos da casa.
+    const device = { ...info.device, extraTimes: Array.isArray(info.extraTimes) ? info.extraTimes : [] };
     if (!device.code) {
       console.log('Publicação desligada (Configurações → Tela e-ink): nenhuma imagem gravada.');
       await setOutput('publicado', 'false');
@@ -355,6 +356,9 @@ async function publish(outRoot) {
       const cdp = await context.newCDPSession(page);
       await cdp.send('Emulation.setTimezoneOverride', { timezoneId: device.timeZone });
       await page.reload({ waitUntil: 'load' });
+      // Os horários extras dependem do relógio da página: relê com o fuso da casa já aplicado.
+      const fresh = await readScreenInfo(page, screenUrl({ publish: true }));
+      device.extraTimes = Array.isArray(fresh.extraTimes) ? fresh.extraTimes : [];
     }
 
     // Agendas do Google ligadas no calendário: o GitHub baixa e entrega à página.

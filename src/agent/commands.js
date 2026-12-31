@@ -425,6 +425,7 @@ function countdownOptions(a) {
   if (a.texto != null) o.text = String(a.texto).trim().slice(0, 60);
   if (a.no_dia != null) o.todayText = String(a.no_dia).trim().slice(0, 60);
   if (a.todo_ano != null) o.yearly = !!a.todo_ano;
+  if (a.horas != null) o.lastDayHours = !!a.horas;
   return o;
 }
 

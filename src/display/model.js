@@ -470,6 +470,7 @@ export const CARD_TYPES = [
       { key: 'text', label: 'Depois do número (ex.: para 2027)', type: 'text', default: '' },
       { key: 'todayText', label: 'No dia (ex.: Feliz 2027! 🎆)', type: 'text', default: 'É hoje!' },
       { key: 'yearly', label: 'Repetir todo ano (aniversário)', type: 'toggle', default: false },
+      { key: 'lastDayHours', label: 'Na véspera: horas e minutos, atualizando de meia em meia hora', type: 'toggle', default: false },
     ],
   },
   {

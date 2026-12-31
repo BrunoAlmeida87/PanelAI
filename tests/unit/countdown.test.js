@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { countdownView } from '../../src/display/countdown.js';
+import { countdownExtraTimes, countdownView } from '../../src/display/countdown.js';
+import { buildDeviceConfig, nextUpdateTimes } from '../../src/display/schedule.js';
 
 describe('contagem regressiva', () => {
   it('conta os dias até a data (Ano Novo)', () => {
@@ -27,5 +28,40 @@ describe('contagem regressiva', () => {
 
   it('sem data ou com data errada: pede a data', () => {
     for (const target of ['', null, undefined, '2027-13-40', 'amanhã']) expect(countdownView({ today: '2026-12-29', target }).state).toBe('none');
+  });
+});
+
+describe('véspera com horas e minutos (31/12/2026)', () => {
+  const card = { id: 'c1', type: 'countdown', options: { target: '2027-01-01', lastDayHours: true } };
+
+  it('na véspera mostra horas e minutos até a meia-noite', () => {
+    const v = countdownView({ today: '2026-12-31', target: '2027-01-01', now: new Date(2026, 11, 31, 13, 30), hours: true });
+    expect(v).toMatchObject({ state: 'hours', hours: 10, minutes: 30 });
+    expect(countdownView({ today: '2026-12-31', target: '2027-01-01', now: new Date(2026, 11, 31, 23, 30), hours: true })).toMatchObject({ hours: 0, minutes: 30 });
+  });
+
+  it('sem a opção, ou antes da véspera, continua contando dias', () => {
+    expect(countdownView({ today: '2026-12-31', target: '2027-01-01', now: new Date(2026, 11, 31, 13, 30) }).state).toBe('future');
+    expect(countdownView({ today: '2026-12-30', target: '2027-01-01', now: new Date(2026, 11, 30, 13, 30), hours: true }).state).toBe('future');
+  });
+
+  it('horários extras de meia em meia hora só na véspera, até a meia-noite', () => {
+    const times = countdownExtraTimes([card], new Date(2026, 11, 31, 13, 16).getTime());
+    expect(times[0]).toBe(new Date(2026, 11, 31, 13, 30).getTime());
+    expect(times.at(-1)).toBe(new Date(2027, 0, 1, 0, 0).getTime());
+    expect(times).toHaveLength(22);
+    expect(countdownExtraTimes([card], new Date(2026, 11, 30, 20, 0).getTime())).toEqual([]);
+    expect(countdownExtraTimes([card], new Date(2027, 0, 1, 0, 10).getTime())).toEqual([]);
+    expect(countdownExtraTimes([{ ...card, options: { target: '2027-01-01' } }], new Date(2026, 11, 31, 13, 16).getTime())).toEqual([]);
+  });
+
+  it('a agenda da tela soma os horários extras', () => {
+    const from = new Date(2026, 11, 31, 13, 16).getTime();
+    const extraTimes = countdownExtraTimes([card], from);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const next = nextUpdateTimes({ times: ['06:00'], timeZone: tz, extraTimes }, from);
+    expect(next.slice(0, 22)).toEqual(extraTimes);
+    expect(next[22]).toBe(new Date(2027, 0, 1, 6, 0).getTime());
+    expect(buildDeviceConfig({ device: { times: ['06:00'], timeZone: tz, extraTimes }, nowMs: from, width: 800, height: 480 }).proximas[0]).toBe(Math.floor(extraTimes[0] / 1000));
   });
 });
