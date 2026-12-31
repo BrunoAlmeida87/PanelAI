@@ -340,7 +340,8 @@ async function publish(outRoot) {
 
     await signIn(page, email, password);
     let info = await readScreenInfo(page, screenUrl({ publish: true }));
-    const { device } = info;
+    // Horários extras da página (véspera de uma contagem com horas e minutos) somados aos da casa.
+    const device = { ...info.device, extraTimes: Array.isArray(info.extraTimes) ? info.extraTimes : [] };
     if (!device.code) {
       console.log('Publicação desligada (Configurações → Tela e-ink): nenhuma imagem gravada.');
       await setOutput('publicado', 'false');

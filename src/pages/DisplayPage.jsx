@@ -68,6 +68,7 @@ import { DisplayRender, cardTitle } from '../display/DisplayRender.jsx';
 import { searchPlaces, useForecastsReady } from '../display/useWeather.js';
 import { usePhotosDrawn } from '../display/photoCanvas.js';
 import { photoList } from '../display/photo.js';
+import { countdownExtraTimes } from '../display/countdown.js';
 import { isLegacyNoteCard, legacyNoteId, noteList, noteName } from '../models/notes.js';
 import { createNote } from '../storage/noteActions.js';
 
@@ -1345,6 +1346,8 @@ export function DisplayScreen({ params }) {
           // threshold: espessura escolhida em Letras (limiar do preto e branco no gerador).
           layout: { id: layout.id, name: layout.name, width: w, height: h, colorMode: layout.colorMode, threshold: inkThreshold(normalizeTypography(layout.typography).ink) },
           moment: data.now.getTime(),
+          // Horários extras da tela (ms): véspera de uma contagem com horas e minutos (countdown.js).
+          extraTimes: countdownExtraTimes(layout.cards, Date.now()),
           // Para onde a tela manda a bateria (null sem nuvem ou sem endereço).
           report: reportEndpoint({
             projectId: firebaseConfig.projectId,

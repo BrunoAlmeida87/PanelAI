@@ -21,7 +21,7 @@ function sameDayIn(year, iso) {
  *  - 'past': foi há `days` dias (só sem `yearly`; com `yearly` conta para o próximo ano).
  * `date`: o dia contado (com `yearly`, o deste ano ou do próximo).
  */
-export function countdownView({ today, target, yearly = false }) {
+export function countdownView({ today, target, yearly = false, now = null, hours = false }) {
   if (!isValidISODate(target) || !isValidISODate(today)) return { state: 'none', days: 0, date: null };
   let date = target;
   if (yearly) {
@@ -31,6 +31,39 @@ export function countdownView({ today, target, yearly = false }) {
   }
   const days = diffDays(today, date);
   if (days === 0) return { state: 'today', days: 0, date };
+  if (days === 1 && hours && now) {
+    // Véspera (pedido do dono, 31/12/2026: "quanto tempo falta, hora e minuto, pro ano novo").
+    const minutes = Math.max(1, Math.round((midnightOf(date) - now.getTime()) / 60_000));
+    return { state: 'hours', days, date, hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+  }
   if (days > 0) return { state: 'future', days, date };
   return { state: 'past', days: -days, date };
+}
+
+/** Meia-noite (início) do dia `iso` no relógio da página (o gerador põe o fuso da casa). */
+function midnightOf(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+export const COUNTDOWN_STEP_MS = 30 * 60_000;
+
+/**
+ * Horários extras da tela (ms) para os cards de contagem com "lastDayHours": na véspera da data,
+ * de meia em meia hora (:00 e :30) depois de `nowMs` até a meia-noite da data (inclusive). Fora da
+ * véspera, nada: a tela volta aos horários de sempre sozinha. O gerador soma esses horários aos de
+ * Configurações → Tela e-ink (cada um ganha a sua imagem pronta, com as horas daquele instante).
+ */
+export function countdownExtraTimes(cards, nowMs) {
+  const now = new Date(nowMs);
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const out = new Set();
+  for (const c of cards ?? []) {
+    if (c?.type !== 'countdown' || !c.options?.lastDayHours) continue;
+    const v = countdownView({ today, target: c.options.target, yearly: !!c.options.yearly });
+    if (v.state !== 'future' || v.days !== 1) continue;
+    const end = midnightOf(v.date);
+    for (let t = Math.floor(nowMs / COUNTDOWN_STEP_MS) * COUNTDOWN_STEP_MS + COUNTDOWN_STEP_MS; t <= end; t += COUNTDOWN_STEP_MS) out.add(t);
+  }
+  return [...out].sort((a, b) => a - b);
 }

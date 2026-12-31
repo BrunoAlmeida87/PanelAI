@@ -452,7 +452,7 @@ function Prep({ o, data }) {
 // ---------- Contagem regressiva ----------
 
 function Countdown({ o, data }) {
-  const v = countdownView({ today: data.today, target: o.target, yearly: !!o.yearly });
+  const v = countdownView({ today: data.today, target: o.target, yearly: !!o.yearly, now: data.now, hours: !!o.lastDayHours });
   if (v.state === 'none') return <Empty>Escolha a data no editor do card.</Empty>;
   const when = `${weekdayName(v.date).toLowerCase()}, ${formatDayMonth(v.date)}`;
   if (v.state === 'today') {
@@ -468,6 +468,17 @@ function Countdown({ o, data }) {
       <div class="eink-countdown past">
         <span class="cd-text">{o.text ? `${o.text}: ` : ''}foi em {when}</span>
         <span class="cd-date">há {v.days} {v.days === 1 ? 'dia' : 'dias'}</span>
+      </div>
+    );
+  }
+  if (v.state === 'hours') {
+    const num = v.hours ? `${v.hours}h${String(v.minutes).padStart(2, '0')}` : `${v.minutes} min`;
+    return (
+      <div class="eink-countdown hours">
+        <span class="cd-pre">{v.hours === 1 && !v.minutes ? 'Falta' : 'Faltam'}</span>
+        <span class="cd-num">{num}</span>
+        {o.text && <span class="cd-text">{o.text}</span>}
+        <span class="cd-date">à meia-noite ({when})</span>
       </div>
     );
   }

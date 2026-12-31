@@ -638,13 +638,21 @@ async function flows(browser, label, opts) {
     });
     assert(r.inside && r.num > r.card * 0.25, JSON.stringify(r));
     await shot('contagem-regressiva');
+    // Véspera com horas e minutos (pedido do dono, 31/12/2026): amanhã, com a opção ligada.
+    const amanha = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const isoAmanha = `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, '0')}-${String(amanha.getDate()).padStart(2, '0')}`;
+    await insp.getByLabel('Data', { exact: true }).fill(isoAmanha);
+    await insp.getByLabel('Na véspera: horas e minutos, atualizando de meia em meia hora').check();
+    await cd.locator('.eink-countdown.hours').waitFor();
+    const txtH = (await cd.locator('.eink-countdown').innerText()).replace(/\s+/g, ' ').trim();
+    assert(/^Falta(m)? (\d+h\d\d|\d+ min) para a festa à meia-noite \(/.test(txtH), `véspera: ${txtH}`);
     // Desfaz (o layout volta como estava para os próximos testes).
     await insp.getByRole('button', { name: 'Tela', exact: true }).click();
-    for (let i = 0; i < 5 && (await cd.count()); i++) {
+    for (let i = 0; i < 10 && (await cd.count()); i++) {
       await page.locator('.display-toolbar').getByRole('button', { name: 'Desfazer' }).click();
     }
     await page.locator('.display-stage .eink-card[data-type="shopping"]').waitFor();
-    return `"${txt}"; número com ${Math.round(r.num)}px num card de ${Math.round(r.card)}px`;
+    return `"${txt}"; véspera: "${txtH}"; número com ${Math.round(r.num)}px num card de ${Math.round(r.card)}px`;
   });
 
   await step(`[${label}] 14e. calendário: compromisso, aniversário e o mês na tela do KEY2`, async () => {
