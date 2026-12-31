@@ -642,7 +642,7 @@ async function flows(browser, label, opts) {
     const amanha = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const isoAmanha = `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, '0')}-${String(amanha.getDate()).padStart(2, '0')}`;
     await insp.getByLabel('Data', { exact: true }).fill(isoAmanha);
-    await insp.getByLabel('Na véspera: horas e minutos, atualizando de meia em meia hora').check();
+    await insp.getByLabel('Na véspera: horas e minutos, atualizando de 10 em 10 minutos').check();
     await cd.locator('.eink-countdown.hours').waitFor();
     const txtH = (await cd.locator('.eink-countdown').innerText()).replace(/\s+/g, ' ').trim();
     assert(/^Falta(m)? (\d+h\d\d|\d+ min) para a festa à meia-noite \(/.test(txtH), `véspera: ${txtH}`);

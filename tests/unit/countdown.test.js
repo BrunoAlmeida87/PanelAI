@@ -45,11 +45,12 @@ describe('véspera com horas e minutos (31/12/2026)', () => {
     expect(countdownView({ today: '2026-12-30', target: '2027-01-01', now: new Date(2026, 11, 30, 13, 30), hours: true }).state).toBe('future');
   });
 
-  it('horários extras de meia em meia hora só na véspera, até a meia-noite', () => {
+  it('horários extras de 10 em 10 minutos só na véspera, até a meia-noite', () => {
     const times = countdownExtraTimes([card], new Date(2026, 11, 31, 13, 16).getTime());
-    expect(times[0]).toBe(new Date(2026, 11, 31, 13, 30).getTime());
+    expect(times[0]).toBe(new Date(2026, 11, 31, 13, 20).getTime());
+    expect(times[1] - times[0]).toBe(10 * 60_000);
     expect(times.at(-1)).toBe(new Date(2027, 0, 1, 0, 0).getTime());
-    expect(times).toHaveLength(22);
+    expect(times).toHaveLength(65);
     expect(countdownExtraTimes([card], new Date(2026, 11, 30, 20, 0).getTime())).toEqual([]);
     expect(countdownExtraTimes([card], new Date(2027, 0, 1, 0, 10).getTime())).toEqual([]);
     expect(countdownExtraTimes([{ ...card, options: { target: '2027-01-01' } }], new Date(2026, 11, 31, 13, 16).getTime())).toEqual([]);
@@ -60,8 +61,10 @@ describe('véspera com horas e minutos (31/12/2026)', () => {
     const extraTimes = countdownExtraTimes([card], from);
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const next = nextUpdateTimes({ times: ['06:00'], timeZone: tz, extraTimes }, from);
-    expect(next.slice(0, 22)).toEqual(extraTimes);
-    expect(next[22]).toBe(new Date(2027, 0, 1, 6, 0).getTime());
+    expect(next).toEqual(extraTimes.slice(0, 24));
+    const late = new Date(2026, 11, 31, 23, 35).getTime();
+    const tail = nextUpdateTimes({ times: ['06:00'], timeZone: tz, extraTimes: countdownExtraTimes([card], late) }, late);
+    expect(tail.slice(0, 4)).toEqual([new Date(2026, 11, 31, 23, 40), new Date(2026, 11, 31, 23, 50), new Date(2027, 0, 1, 0, 0), new Date(2027, 0, 1, 6, 0)].map((d) => d.getTime()));
     expect(buildDeviceConfig({ device: { times: ['06:00'], timeZone: tz, extraTimes }, nowMs: from, width: 800, height: 480 }).proximas[0]).toBe(Math.floor(extraTimes[0] / 1000));
   });
 });
