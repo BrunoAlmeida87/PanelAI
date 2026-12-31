@@ -47,10 +47,12 @@ function midnightOf(iso) {
 }
 
 export const COUNTDOWN_STEP_MS = 10 * 60_000;
+/** Última parte antes da meia-noite em que a tela atualiza de minuto em minuto. */
+export const COUNTDOWN_FINAL_MS = 30 * 60_000;
 
 /**
  * Horários extras da tela (ms) para os cards de contagem com "lastDayHours": na véspera da data,
- * de 10 em 10 minutos depois de `nowMs` até a meia-noite da data (inclusive). Fora da
+ * de 10 em 10 minutos (na última meia hora, de minuto em minuto) depois de `nowMs` até a meia-noite da data (inclusive). Fora da
  * véspera, nada: a tela volta aos horários de sempre sozinha. O gerador soma esses horários aos de
  * Configurações → Tela e-ink (cada um ganha a sua imagem pronta, com as horas daquele instante).
  */
@@ -64,6 +66,8 @@ export function countdownExtraTimes(cards, nowMs) {
     if (v.state !== 'future' || v.days !== 1) continue;
     const end = midnightOf(v.date);
     for (let t = Math.floor(nowMs / COUNTDOWN_STEP_MS) * COUNTDOWN_STEP_MS + COUNTDOWN_STEP_MS; t <= end; t += COUNTDOWN_STEP_MS) out.add(t);
+    // Na última meia hora, de minuto em minuto (pedido do dono, 31/12/2026, 20h54: "nos últimos 30 minutos eu quero por minuto").
+    for (let t = Math.max(end - COUNTDOWN_FINAL_MS, Math.floor(nowMs / 60_000) * 60_000 + 60_000); t <= end; t += 60_000) out.add(t);
   }
   return [...out].sort((a, b) => a - b);
 }

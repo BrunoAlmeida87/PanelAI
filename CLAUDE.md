@@ -467,7 +467,7 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   **Véspera com horas e minutos (1.16.1, 31/12/2026, pedido do dono: "de meia em meia hora, quanto tempo falta, hora e
   minuto, pro ano novo, só hoje"):** opção `lastDayHours` (assistente: `"horas": true`). Na véspera da data o card mostra
   "Faltam 10h30 … à meia-noite" (conta pelo `data.now`, o momento da imagem) e a página expõe `extraTimes` no
-  `#panelai-publicacao` (`countdownExtraTimes`: de 10 em 10 minutos até a meia-noite da data; era de meia em meia hora até o dono pedir 10 min às 20h37 de 31/12); o gerador soma esses horários aos da casa
+  `#panelai-publicacao` (`countdownExtraTimes`: de 10 em 10 minutos até a meia-noite da data; era de meia em meia hora até o dono pedir 10 min às 20h37 de 31/12; na última meia hora, de minuto em minuto, `COUNTDOWN_FINAL_MS`, 1.16.3 — o aparelho dorme no mínimo 60 s, `SONECA_MIN`, então atualiza a cada ~1 min, às vezes pulando um); o gerador soma esses horários aos da casa
   (`device.extraTimes` → `nextUpdateTimes`, `proximas`, despertador), cada um com a sua imagem pronta. Fora da véspera não
   há horários extras: a tela volta sozinha ao normal. Firmware e regras não mudaram.
 - **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).

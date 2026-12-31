@@ -50,7 +50,10 @@ describe('véspera com horas e minutos (31/12/2026)', () => {
     expect(times[0]).toBe(new Date(2026, 11, 31, 13, 20).getTime());
     expect(times[1] - times[0]).toBe(10 * 60_000);
     expect(times.at(-1)).toBe(new Date(2027, 0, 1, 0, 0).getTime());
-    expect(times).toHaveLength(65);
+    expect(times).toHaveLength(65 + 31 - 4); // de 10 em 10, mais de minuto em minuto de 23:30 a 00:00 (4 coincidem)
+    expect(times.filter((t) => t >= new Date(2026, 11, 31, 23, 30).getTime())).toHaveLength(31);
+    expect(times).toContain(new Date(2026, 11, 31, 23, 59).getTime());
+    expect(times).not.toContain(new Date(2026, 11, 31, 23, 29).getTime());
     expect(countdownExtraTimes([card], new Date(2026, 11, 30, 20, 0).getTime())).toEqual([]);
     expect(countdownExtraTimes([card], new Date(2027, 0, 1, 0, 10).getTime())).toEqual([]);
     expect(countdownExtraTimes([{ ...card, options: { target: '2027-01-01' } }], new Date(2026, 11, 31, 13, 16).getTime())).toEqual([]);
@@ -64,7 +67,9 @@ describe('véspera com horas e minutos (31/12/2026)', () => {
     expect(next).toEqual(extraTimes.slice(0, 24));
     const late = new Date(2026, 11, 31, 23, 35).getTime();
     const tail = nextUpdateTimes({ times: ['06:00'], timeZone: tz, extraTimes: countdownExtraTimes([card], late) }, late);
-    expect(tail.slice(0, 4)).toEqual([new Date(2026, 11, 31, 23, 40), new Date(2026, 11, 31, 23, 50), new Date(2027, 0, 1, 0, 0), new Date(2027, 0, 1, 6, 0)].map((d) => d.getTime()));
+    expect(tail[0]).toBe(new Date(2026, 11, 31, 23, 36).getTime());
+    expect(tail).toHaveLength(24);
+    expect(tail[23]).toBe(new Date(2026, 11, 31, 23, 59).getTime());
     expect(buildDeviceConfig({ device: { times: ['06:00'], timeZone: tz, extraTimes }, nowMs: from, width: 800, height: 480 }).proximas[0]).toBe(Math.floor(extraTimes[0] / 1000));
   });
 });
