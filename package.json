@@ -1,7 +1,7 @@
 {
   "name": "panelai",
   "private": true,
-  "version": "1.16.2",
+  "version": "1.16.3",
   "description": "PanelAI — planejamento de refeições, receitas, lista de compras e despensa.",
   "type": "module",
   "engines": {
