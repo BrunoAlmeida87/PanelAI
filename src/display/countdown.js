@@ -46,11 +46,11 @@ function midnightOf(iso) {
   return new Date(y, m - 1, d).getTime();
 }
 
-export const COUNTDOWN_STEP_MS = 30 * 60_000;
+export const COUNTDOWN_STEP_MS = 10 * 60_000;
 
 /**
  * Horários extras da tela (ms) para os cards de contagem com "lastDayHours": na véspera da data,
- * de meia em meia hora (:00 e :30) depois de `nowMs` até a meia-noite da data (inclusive). Fora da
+ * de 10 em 10 minutos depois de `nowMs` até a meia-noite da data (inclusive). Fora da
  * véspera, nada: a tela volta aos horários de sempre sozinha. O gerador soma esses horários aos de
  * Configurações → Tela e-ink (cada um ganha a sua imagem pronta, com as horas daquele instante).
  */
