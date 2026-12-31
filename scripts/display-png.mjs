@@ -356,6 +356,9 @@ async function publish(outRoot) {
       const cdp = await context.newCDPSession(page);
       await cdp.send('Emulation.setTimezoneOverride', { timezoneId: device.timeZone });
       await page.reload({ waitUntil: 'load' });
+      // Os horários extras dependem do relógio da página: relê com o fuso da casa já aplicado.
+      const fresh = await readScreenInfo(page, screenUrl({ publish: true }));
+      device.extraTimes = Array.isArray(fresh.extraTimes) ? fresh.extraTimes : [];
     }
 
     // Agendas do Google ligadas no calendário: o GitHub baixa e entrega à página.
