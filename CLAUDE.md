@@ -470,6 +470,9 @@ O dono achou o app "muito poluído visualmente e com muita coisa para se fazer".
   `#panelai-publicacao` (`countdownExtraTimes`: de 10 em 10 minutos até a meia-noite da data; era de meia em meia hora até o dono pedir 10 min às 20h37 de 31/12; na última meia hora, de minuto em minuto, `COUNTDOWN_FINAL_MS`, 1.16.3 — o aparelho dorme no mínimo 60 s, `SONECA_MIN`, então atualiza a cada ~1 min, às vezes pulando um); o gerador soma esses horários aos da casa
   (`device.extraTimes` → `nextUpdateTimes`, `proximas`, despertador), cada um com a sua imagem pronta. Fora da véspera não
   há horários extras: a tela volta sozinha ao normal. Firmware e regras não mudaram.
+  **1.16.4 (31/12, 21h, queixa do dono: "está cortando"):** o número tem `--cd-len` (nº de letras) e a letra é
+  `min(48cqh, 130cqw / --cd-len)`, então "2h50" e "29 min" cabem na largura (o 14d3 confere). Assistente: `display-contagem`
+  com `"sozinho": true` deixa só a contagem na tela toda (os outros cards ficam em `aloneFrom`; `display-voltar` devolve).
 - **Cardápio da semana com 1 dia (1.10.3, pedido do dono):** a opção `days` do card `menuWeek` vai de **1** a 7 (era 2).
   Teste de tela 14d2.
 
