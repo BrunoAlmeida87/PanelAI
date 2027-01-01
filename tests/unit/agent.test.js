@@ -335,3 +335,32 @@ describe('assistente: contagem embaixo de um card (abre espaço)', () => {
     expect(() => runCommand('display-contagem', { card: 'imagem', data: '01/01', embaixo: 11 })).toThrow(/de 1 a 10 linhas/);
   });
 });
+
+describe('assistente: só a contagem na tela', () => {
+  const DATE = { id: 'card_data', type: 'date', x: 0, y: 0, w: 16, h: 1, title: '', showTitle: false, fontScale: 1, border: 'none', invert: false, options: {} };
+  const CD = { id: 'card_cd', type: 'countdown', x: 0, y: 1, w: 8, h: 11, title: '', showTitle: false, fontScale: 1, border: 'thick', invert: false, options: { target: '2027-01-01' } };
+  const IMG = { id: 'card_img', type: 'photo', x: 8, y: 1, w: 8, h: 11, title: '', showTitle: false, fontScale: 1, border: 'thick', invert: false, options: { photoId: 'f1' } };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T21:00:00'));
+    setWriter(async () => {});
+    loadFromChanges({});
+    setState((s) => ({
+      ready: true,
+      mode: 'cloud',
+      cloud: { ...s.cloud, user: { email: 'claude@exemplo.com', name: 'Claude' }, serverSynced: true, readOnly: false },
+      settings: { ...s.settings, displayLayoutId: 'lay1' },
+      displayLayouts: { lay1: { id: 'lay1', name: 'Cozinha', grid: { cols: 16, rows: 12 }, cards: [DATE, CD, IMG] } },
+    }));
+  });
+  afterEach(() => vi.useRealTimers());
+  const cards = () => getState().displayLayouts.lay1.cards;
+
+  it('a contagem ocupa a tela toda e display-voltar devolve tudo', () => {
+    runCommand('display-contagem', { card: 'card_cd', sozinho: true });
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toMatchObject({ id: 'card_cd', x: 0, y: 0, w: 16, h: 12 });
+    runCommand('display-voltar', { card: 'card_cd' });
+    expect(cards()).toEqual([DATE, IMG, CD]);
+  });
+});

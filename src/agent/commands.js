@@ -439,7 +439,17 @@ function displayContagem(a) {
   const card = findCard(layout, a.card);
   const opts = countdownOptions(a);
   if (card.type === 'countdown') {
-    saveLayout({ ...layout, cards: layout.cards.map((c) => (c.id === card.id ? { ...c, options: { ...c.options, ...opts } } : c)) });
+    const updated = { ...card, options: { ...card.options, ...opts } };
+    if (a.sozinho && !card.aloneFrom) {
+      // Tela só com a contagem (pedido do dono, 31/12/2026: "deixe somente o card regressivo"): os outros cards
+      // ficam guardados nela (aloneFrom) e display-voltar devolve tudo como estava.
+      const g = layout.grid ?? {};
+      const others = layout.cards.filter((c) => c.id !== card.id);
+      const alone = { ...updated, x: 0, y: 0, w: g.cols ?? card.w, h: g.rows ?? card.h, aloneFrom: { x: card.x, y: card.y, w: card.w, h: card.h, cards: others } };
+      saveLayout({ ...layout, cards: [alone] });
+      return { text: `Display: a tela ficou só com a contagem regressiva (${others.length} card(s) guardados). Para voltar: display-voltar { "card": "${card.id}" }.`, changed: true };
+    }
+    saveLayout({ ...layout, cards: layout.cards.map((c) => (c.id === card.id ? updated : c)) });
     return { text: `Display: contagem regressiva alterada (id ${card.id}).`, changed: true };
   }
   if (!opts.target) fail('Diga a data: { "data": "01/01/2027" }.');
@@ -469,6 +479,13 @@ function splitCard(layout, card, rows, opts) {
 function displayVoltar(a) {
   const layout = displayLayout();
   const card = findCard(layout, a.card);
+  if (card.aloneFrom) {
+    // Contagem sozinha na tela: os outros cards voltam e ela volta ao lugar e tamanho de antes.
+    const { cards: others, ...geo } = card.aloneFrom;
+    const { aloneFrom: _drop, ...rest } = card;
+    saveLayout({ ...layout, cards: [...others, { ...rest, ...geo }] });
+    return { text: `Display: voltaram ${others.length} card(s); a contagem voltou ao lugar de antes.`, changed: true };
+  }
   if (card.splitFrom) {
     // Contagem que abriu espaço num card: sai, e o card volta ao tamanho de antes.
     const { id, y, h } = card.splitFrom;

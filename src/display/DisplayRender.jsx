@@ -476,7 +476,9 @@ function Countdown({ o, data }) {
     return (
       <div class="eink-countdown hours">
         <span class="cd-pre">{v.hours === 1 && !v.minutes ? 'Falta' : 'Faltam'}</span>
-        <span class="cd-num">{num}</span>
+        <span class="cd-num" style={{ '--cd-len': Math.max(2, [...num].length) }}>
+          {num}
+        </span>
         {o.text && <span class="cd-text">{o.text}</span>}
         <span class="cd-date">à meia-noite ({when})</span>
       </div>
@@ -485,7 +487,9 @@ function Countdown({ o, data }) {
   return (
     <div class="eink-countdown">
       <span class="cd-pre">{v.days === 1 ? 'Falta' : 'Faltam'}</span>
-      <span class="cd-num">{v.days}</span>
+      <span class="cd-num" style={{ '--cd-len': Math.max(2, String(v.days).length) }}>
+        {v.days}
+      </span>
       <span class="cd-text">
         {v.days === 1 ? 'dia' : 'dias'}
         {o.text ? ` ${o.text}` : ''}

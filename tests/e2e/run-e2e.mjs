@@ -646,6 +646,14 @@ async function flows(browser, label, opts) {
     await cd.locator('.eink-countdown.hours').waitFor();
     const txtH = (await cd.locator('.eink-countdown').innerText()).replace(/\s+/g, ' ').trim();
     assert(/^Falta(m)? (\d+h\d\d|\d+ min) para a festa à meia-noite \(/.test(txtH), `véspera: ${txtH}`);
+    // O número "2h50" cabe inteiro na largura do card (pedido do dono, 31/12: "está cortando").
+    const fitH = await cd.evaluate((el) => {
+      const n = el.querySelector('.cd-num');
+      const c = el.getBoundingClientRect();
+      const r = n.getBoundingClientRect();
+      return { ok: n.scrollWidth <= n.clientWidth + 1 && r.left >= c.left - 1 && r.right <= c.right + 1, w: r.width, card: c.width };
+    });
+    assert(fitH.ok, `número da véspera cortado: ${JSON.stringify(fitH)}`);
     // Desfaz (o layout volta como estava para os próximos testes).
     await insp.getByRole('button', { name: 'Tela', exact: true }).click();
     for (let i = 0; i < 10 && (await cd.count()); i++) {
